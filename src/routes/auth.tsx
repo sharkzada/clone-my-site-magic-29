@@ -4,12 +4,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { capturarRef, prepararContaCliente } from "@/lib/conta-cliente";
 
-type Busca = { voltar?: string };
+type Busca = { voltar?: string | undefined };
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (s: Record<string, unknown>): Busca => ({
-    voltar: typeof s.voltar === "string" && s.voltar.startsWith("/") && !s.voltar.startsWith("//") ? s.voltar : undefined,
-  }),
+  validateSearch: (s: Record<string, unknown>): Busca => {
+    const v = s["voltar"];
+    return { voltar: typeof v === "string" && v.startsWith("/") && !v.startsWith("//") ? v : undefined };
+  },
   head: () => ({
     meta: [
       { title: "Entrar ou criar conta — ValidDoc" },
