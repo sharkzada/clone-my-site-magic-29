@@ -251,6 +251,12 @@ export const minhaConta = createServerFn({ method: "POST" })
         .eq("cliente_id", context.userId)
         .order("created_at", { ascending: false })
         .limit(100),
+      supabase
+        .from("saques")
+        .select("id,valor,chave_tipo,chave_pix,documento,status,created_at")
+        .eq("cliente_id", context.userId)
+        .order("created_at", { ascending: false })
+        .limit(100),
     ]);
     const conf = cfg as { indicacao_minimo: number; indicacao_valor: number } | null;
     return {
@@ -266,5 +272,6 @@ export const minhaConta = createServerFn({ method: "POST" })
         created_at: g.created_at,
       })),
       atestados: ((ats ?? []) as MinhaConta["atestados"]).map((a) => ({ ...a, valor: Number(a.valor) })),
+      saques: ((saqs ?? []) as unknown as Saque[]).map((s) => ({ ...s, valor: Number(s.valor) })),
     };
   });
