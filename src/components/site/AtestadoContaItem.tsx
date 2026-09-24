@@ -32,7 +32,8 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
     try {
       const r = await meuAtestado({ data: { codigo } });
       if (!r) throw new Error("Atestado não encontrado.");
-      const s = (k: string) => (r[k as keyof typeof r] as string | null) ?? null;
+      const c = r.campos;
+      const s = (k: string) => (c[k] as string | null) ?? null;
       setDoc({
         dados: {
           codigo: s("codigo") ?? codigo,
@@ -44,7 +45,7 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
           cidade: s("cidade") ?? undefined,
           estado: s("estado") ?? undefined,
           hospital: s("hospital") ?? undefined,
-          dias: Number(r["dias"] ?? 1),
+          dias: Number(c["dias"] ?? 1),
           inicio: s("inicio_sintomas") ?? "",
           cid: s("cid"),
           medicoNome: s("medico_nome"),

@@ -294,14 +294,14 @@ export const meuAtestado = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!linha) return null;
     const r = linha as Record<string, unknown>;
-    let modelo: Record<string, unknown> | null = null;
+    let modelo: Record<string, string | number | boolean | string[] | null> | null = null;
     if (r["modelo_id"]) {
       const { data: m } = await supabase
         .from("modelos_atestado")
         .select("*")
         .eq("id", r["modelo_id"] as string)
         .maybeSingle();
-      modelo = (m as Record<string, unknown> | null) ?? null;
+      modelo = (m as typeof modelo) ?? null;
     }
-    return { ...(r as Record<string, string | number | null>), modelo, pago: r["pagamento_status"] === "pago" };
+    return { campos: r as Record<string, string | number | null>, modelo, pago: r["pagamento_status"] === "pago" };
   });
