@@ -69,6 +69,18 @@ function Conta() {
           <button onClick={() => void sair()} className="rounded-xl border border-border px-4 py-2 text-sm">Sair</button>
         </div>
 
+        <div className="flex items-center justify-between rounded-3xl bg-background p-5 shadow-sm">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Saldo disponível</p>
+            <p className="text-2xl font-extrabold text-primary">{brl(conta.saldo)}</p>
+          </div>
+          <div className="text-right text-xs text-muted-foreground">
+            <p>Total ganho</p>
+            <p className="text-base font-bold text-foreground">{brl(conta.ganhos.reduce((a, g) => a + g.valor, 0))}</p>
+          </div>
+        </div>
+
+
         <nav aria-label="Seções da conta" className="flex gap-2 overflow-x-auto pb-1">
           {ABAS.map((t) => (
             <button
@@ -202,6 +214,10 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
   return (
     <section className="grid gap-6 md:grid-cols-2">
       <form onSubmit={enviar} className="rounded-3xl bg-background p-6 shadow-sm">
+        <div className="mb-3 flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
+          <span className="text-sm font-semibold text-muted-foreground">Saldo disponível</span>
+          <span className="text-lg font-extrabold text-primary">{brl(conta.saldo)}</span>
+        </div>
         <h2 className="text-lg font-bold">Sacar saldo</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           Sem taxa. Mínimo {brl(MIN_SAQUE)} · máximo {brl(Math.min(conta.saldo, 5000))}
