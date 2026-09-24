@@ -1,6 +1,86 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { clienteAdmin } from "./atestados.server";
+import { clienteAdmin, exigirAdmin } from "./atestados.server";
+
+export type Saque = {
+  id: string;
+  valor: number;
+  chave_tipo: string;
+  chave_pix: string;
+  documento: string;
+  status: string;
+  created_at: string;
+};
+
+/** Solicita saque do saldo de indicações via Pix (mínimo R$ 15, sem taxa). */
+export const solicitarSaque = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { valor: number; chaveTipo: string; chavePix: string; documento: string }) => ({
+    valor: Number(input?.valor ?? 0),
+    chaveTipo: String(input?.chaveTipo ?? "CPF").slice(0, 20),
+    chavePix: String(input?.chavePix ?? "").slice(0, 140),
+    documento: String(input?.documento ?? "").slice(0, 18),
+  }))
+  .handler(async ({ data, context }) => {
+    // A função do banco valida saldo/mínimo e debita de forma atômica com o usuário logado.
+    const { error } = await context.supabase.rpc("solicitar_saque", {
+      p_valor: data.valor,
+      p_chave_tipo: data.chaveTipo,
+      p_chave_pix: data.chavePix,
+      p_documento: data.documento.replace(/\D/g, ""),
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Lista de saques para a equipe (admin). */
+export const listarSaques = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await exigirAdmin(context.supabase, context.userId);
+    const supabase = await clienteAdmin();
+    const { data } = await supabase
+      .from("saques")
+      .select("id,valor,chave_tipo,chave_pix,documento,status,created_at,cliente_id")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    const linhas = (data ?? []) as (Saque & { cliente_id: string })[];
+    const ids = [...new Set(linhas.map((s) => s.cliente_id))];
+    const { data: cls } = ids.length
+      ? await supabase.from("clientes").select("user_id,nome,email").in("user_id", ids)
+      : { data: [] };
+    const mapa = new Map(
+      ((cls ?? []) as { user_id: string; nome: string | null; email: string | null }[]).map((c) => [
+        c.user_id,
+        c.nome ?? c.email ?? "Cliente",
+      ]),
+    );
+    return linhas.map((s) => ({
+      ...s,
+      valor: Number(s.valor),
+      cliente: mapa.get(s.cliente_id) ?? "Cliente",
+    }));
+  });
+
+/** Marca um saque como pago ou recusado (recusado estorna o saldo automaticamente). */
+export const atualizarSaque = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string; status: string }) => ({
+    id: String(input?.id ?? ""),
+    status: String(input?.status ?? ""),
+  }))
+  .handler(async ({ data, context }) => {
+    await exigirAdmin(context.supabase, context.userId);
+    if (!["pago", "recusado"].includes(data.status)) throw new Error("Status inválido.");
+    const supabase = await clienteAdmin();
+    const { error } = await supabase
+      .from("saques")
+      .update({ status: data.status } as never)
+      .eq("id", data.id)
+      .eq("status", "pendente");
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
 
 function novoCodigo() {
   const alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
