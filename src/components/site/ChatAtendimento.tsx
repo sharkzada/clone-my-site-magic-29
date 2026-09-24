@@ -78,7 +78,7 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
     return () => clearInterval(id);
   }, [aberto, chamar]);
 
-  useEffect(() => fim.current?.scrollIntoView({ block: "end" }), [msgs.length, aberto]);
+  useEffect(() => { fim.current?.scrollIntoView({ block: "end" }); }, [msgs.length, aberto]);
 
   if (!embutido && (caminho.startsWith("/pipa") || caminho.startsWith("/minha-conta"))) return null;
 

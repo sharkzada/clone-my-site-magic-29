@@ -36,7 +36,7 @@ export function ChatEquipe() {
     return () => clearInterval(id);
   }, [ativa]);
 
-  useEffect(() => fim.current?.scrollIntoView({ block: "end" }), [msgs.length]);
+  useEffect(() => { fim.current?.scrollIntoView({ block: "end" }); }, [msgs.length]);
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
