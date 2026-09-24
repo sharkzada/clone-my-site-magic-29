@@ -29,10 +29,20 @@ const STATUS_SAQUE: Record<string, string> = {
   recusado: "Recusado (valor estornado)",
 };
 
+type Aba = "atestados" | "solicitar" | "saques" | "afiliado";
+
+const ABAS: { id: Aba; rotulo: string }[] = [
+  { id: "atestados", rotulo: "Histórico de atestados" },
+  { id: "solicitar", rotulo: "Solicitar atestado" },
+  { id: "saques", rotulo: "Saques" },
+  { id: "afiliado", rotulo: "Área do afiliado" },
+];
+
 function Conta() {
   const navigate = useNavigate();
   const [conta, setConta] = useState<MinhaConta | null | undefined>(undefined);
   const [copiado, setCopiado] = useState(false);
+  const [aba, setAba] = useState<Aba>("atestados");
 
   function carregar() {
     void prepararContaCliente().then(() => minhaConta()).then(setConta).catch(() => setConta(null));
@@ -51,58 +61,110 @@ function Conta() {
 
   const link = linkIndicacao(conta.codigo);
   return (
-    <main className="min-h-screen bg-surface px-4 py-10">
-      <div className="mx-auto max-w-3xl space-y-6">
+    <main className="min-h-screen bg-surface px-4 py-8">
+      <div className="mx-auto max-w-3xl space-y-5">
         <div className="flex flex-wrap items-center gap-3">
           <Link to="/" className="text-sm text-primary underline">← Início</Link>
           <h1 className="mr-auto text-2xl font-extrabold">Olá{conta.nome ? `, ${conta.nome}` : ""}</h1>
-          <Link to="/solicitar-atestado" className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Novo atestado</Link>
           <button onClick={() => void sair()} className="rounded-xl border border-border px-4 py-2 text-sm">Sair</button>
         </div>
 
-        <section className="rounded-3xl bg-background p-6 shadow-sm">
-          <h2 className="text-lg font-bold">Indique e ganhe</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Você ganha {brl(conta.valorIndicacao)} a cada atestado pago por quem se cadastrar pelo seu link.
-            Use o saldo como desconto a partir de {brl(conta.minimo)} ou saque via Pix a partir de {brl(MIN_SAQUE)}.
-          </p>
-          <div className="mt-4 flex gap-2">
-            <input readOnly value={link} className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm" />
+        <nav aria-label="Seções da conta" className="flex gap-2 overflow-x-auto pb-1">
+          {ABAS.map((t) => (
             <button
-              onClick={() => { void navigator.clipboard.writeText(link); setCopiado(true); setTimeout(() => setCopiado(false), 2000); }}
-              className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
-            >{copiado ? "Copiado!" : "Copiar"}</button>
-          </div>
-          <div className="mt-5 grid grid-cols-3 gap-3 text-center">
-            <div className="rounded-2xl bg-surface p-4"><p className="text-xs text-muted-foreground">Saldo disponível</p><p className="text-xl font-extrabold text-primary">{brl(conta.saldo)}</p></div>
-            <div className="rounded-2xl bg-surface p-4"><p className="text-xs text-muted-foreground">Indicados</p><p className="text-xl font-extrabold">{conta.indicados}</p></div>
-            <div className="rounded-2xl bg-surface p-4"><p className="text-xs text-muted-foreground">Total ganho</p><p className="text-xl font-extrabold">{brl(conta.ganhos.reduce((a, g) => a + g.valor, 0))}</p></div>
-          </div>
-        </section>
+              key={t.id}
+              onClick={() => setAba(t.id)}
+              aria-current={aba === t.id ? "page" : undefined}
+              className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+                aba === t.id
+                  ? "bg-primary text-primary-foreground"
+                  : "border border-border bg-background text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t.rotulo}
+            </button>
+          ))}
+        </nav>
 
-        <SaqueSecao conta={conta} onAtualizado={carregar} />
+        {aba === "atestados" && (
+          <section className="rounded-3xl bg-background p-6 shadow-sm">
+            <h2 className="text-lg font-bold">Meus atestados</h2>
+            {conta.atestados.length === 0 ? (
+              <div className="mt-4 rounded-2xl bg-surface p-5 text-center">
+                <p className="text-sm text-muted-foreground">Nenhum atestado ainda.</p>
+                <Link to="/solicitar-atestado" className="mt-3 inline-block rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+                  Solicitar o primeiro
+                </Link>
+              </div>
+            ) : (
+              <ul className="mt-3 divide-y divide-border">
+                {conta.atestados.map((a) => (
+                  <li key={a.codigo} className="flex flex-wrap items-center gap-3 py-3 text-sm">
+                    <span className="font-mono font-bold">{a.codigo}</span>
+                    <span className="text-muted-foreground">{new Date(a.created_at).toLocaleDateString("pt-BR")}</span>
+                    <span>{a.dias} dia(s)</span>
+                    <span className="mr-auto">{brl(a.valor)}</span>
+                    <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-semibold">
+                      {a.pagamento_status === "pago" ? "Pago" : "Aguardando pagamento"} · {a.status}
+                    </span>
+                    <Link to="/consultar/$codigo" params={{ codigo: a.codigo }} className="text-primary underline">Ver</Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
-        <section className="rounded-3xl bg-background p-6 shadow-sm">
-          <h2 className="text-lg font-bold">Meus atestados</h2>
-          {conta.atestados.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">Nenhum atestado ainda.</p>
-          ) : (
-            <ul className="mt-3 divide-y divide-border">
-              {conta.atestados.map((a) => (
-                <li key={a.codigo} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-                  <span className="font-mono font-bold">{a.codigo}</span>
-                  <span className="text-muted-foreground">{new Date(a.created_at).toLocaleDateString("pt-BR")}</span>
-                  <span>{a.dias} dia(s)</span>
-                  <span className="mr-auto">{brl(a.valor)}</span>
-                  <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-semibold">
-                    {a.pagamento_status === "pago" ? "Pago" : "Aguardando pagamento"} · {a.status}
-                  </span>
-                  <Link to="/consultar/$codigo" params={{ codigo: a.codigo }} className="text-primary underline">Ver</Link>
+        {aba === "solicitar" && (
+          <section className="rounded-3xl bg-background p-6 shadow-sm">
+            <h2 className="text-lg font-bold">Solicitar atestado</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Preencha o formulário em poucos minutos: escolha o hospital ou UBS, informe o CID ou os
+              sintomas e receba o atestado com QR Code válido para apresentar.
+            </p>
+            <ol className="mt-4 space-y-2 text-sm">
+              {[
+                "Escolha onde será apresentado (empresa, escola ou faculdade).",
+                "Informe o CID ou descreva os sintomas.",
+                "Gere o Pix, pague e receba o atestado em PDF assinado.",
+              ].map((passo, i) => (
+                <li key={i} className="flex items-start gap-3 rounded-2xl bg-surface p-3">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{i + 1}</span>
+                  <span>{passo}</span>
                 </li>
               ))}
-            </ul>
-          )}
-        </section>
+            </ol>
+            <Link to="/solicitar-atestado" className="mt-5 block w-full rounded-xl bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground">
+              Novo atestado
+            </Link>
+          </section>
+        )}
+
+        {aba === "saques" && (
+          <SaqueSecao conta={conta} onAtualizado={carregar} />
+        )}
+
+        {aba === "afiliado" && (
+          <section className="rounded-3xl bg-background p-6 shadow-sm">
+            <h2 className="text-lg font-bold">Indique e ganhe</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Você ganha {brl(conta.valorIndicacao)} a cada atestado pago por quem se cadastrar pelo seu link.
+              Use o saldo como desconto a partir de {brl(conta.minimo)} ou saque via Pix a partir de {brl(MIN_SAQUE)}.
+            </p>
+            <div className="mt-4 flex gap-2">
+              <input readOnly value={link} className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm" />
+              <button
+                onClick={() => { void navigator.clipboard.writeText(link); setCopiado(true); setTimeout(() => setCopiado(false), 2000); }}
+                className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+              >{copiado ? "Copiado!" : "Copiar"}</button>
+            </div>
+            <div className="mt-5 grid grid-cols-3 gap-3 text-center">
+              <div className="rounded-2xl bg-surface p-4"><p className="text-xs text-muted-foreground">Saldo disponível</p><p className="text-xl font-extrabold text-primary">{brl(conta.saldo)}</p></div>
+              <div className="rounded-2xl bg-surface p-4"><p className="text-xs text-muted-foreground">Indicados</p><p className="text-xl font-extrabold">{conta.indicados}</p></div>
+              <div className="rounded-2xl bg-surface p-4"><p className="text-xs text-muted-foreground">Total ganho</p><p className="text-xl font-extrabold">{brl(conta.ganhos.reduce((a, g) => a + g.valor, 0))}</p></div>
+            </div>
+          </section>
+        )}
       </div>
     </main>
   );
