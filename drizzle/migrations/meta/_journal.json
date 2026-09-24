@@ -8,6 +8,13 @@
       "when": 1790254890852,
       "tag": "0000_sistema_indicacao",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1790259091828,
+      "tag": "0001_saques_indicacoes",
+      "breakpoints": true
     }
   ]
 }
