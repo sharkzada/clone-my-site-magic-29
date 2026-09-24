@@ -275,3 +275,33 @@ export const minhaConta = createServerFn({ method: "POST" })
       saques: ((saqs ?? []) as unknown as Saque[]).map((s) => ({ ...s, valor: Number(s.valor) })),
     };
   });
+
+/** Dados completos de um atestado do próprio cliente (para ver/baixar após o pagamento). */
+export const meuAtestado = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { codigo: string }) => ({
+    codigo: String(input?.codigo ?? "").trim().slice(0, 16).toUpperCase(),
+  }))
+  .handler(async ({ data, context }) => {
+    const supabase = await clienteAdmin();
+    const { data: linha } = await supabase
+      .from("atestados")
+      .select(
+        "codigo,status,pagamento_status,paciente_nome,cpf,nascimento,endereco,cep,cidade,estado,hospital,dias,inicio_sintomas,cid,medico_nome,medico_crm,medico_uf,data_emissao,emitido_em,modelo_id",
+      )
+      .eq("codigo", data.codigo)
+      .eq("cliente_id", context.userId)
+      .maybeSingle();
+    if (!linha) return null;
+    const r = linha as Record<string, unknown>;
+    let modelo: Record<string, string | number | boolean | string[] | null> | null = null;
+    if (r["modelo_id"]) {
+      const { data: m } = await supabase
+        .from("modelos_atestado")
+        .select("*")
+        .eq("id", r["modelo_id"] as string)
+        .maybeSingle();
+      modelo = (m as typeof modelo) ?? null;
+    }
+    return { campos: r as Record<string, string | number | null>, modelo, pago: r["pagamento_status"] === "pago" };
+  });

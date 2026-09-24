@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { minhaConta, solicitarSaque, type MinhaConta, type Saque } from "@/lib/clientes.functions";
+import { AtestadoAcoes } from "@/components/site/AtestadoContaItem";
 import { ChatAtendimento } from "@/components/site/ChatAtendimento";
 import { linkIndicacao, prepararContaCliente } from "@/lib/conta-cliente";
 
@@ -121,7 +122,7 @@ function Conta() {
                     <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-semibold">
                       {a.pagamento_status === "pago" ? "Pago" : "Aguardando pagamento"} · {a.status}
                     </span>
-                    <Link to="/consultar/$codigo" params={{ codigo: a.codigo }} className="text-primary underline">Ver</Link>
+                    <AtestadoAcoes codigo={a.codigo} pago={a.pagamento_status === "pago"} onPago={carregar} />
                   </li>
                 ))}
               </ul>
