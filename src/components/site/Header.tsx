@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
+import { capturarRef } from "@/lib/conta-cliente";
 
 const links = [
   { label: "Como funciona", href: "/#como-funciona" },
@@ -30,6 +31,10 @@ function Logo() {
 export function Header() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    capturarRef();
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -68,6 +73,12 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-3">
+          <Link
+            to="/minha-conta"
+            className={`text-[15px] font-semibold ${solid ? "text-foreground" : "text-deep-foreground"}`}
+          >
+            Minha conta
+          </Link>
           <Link
             to="/solicitar-atestado"
             className="hidden rounded-lg bg-primary px-5 py-2.5 text-[15px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 sm:inline-flex"
