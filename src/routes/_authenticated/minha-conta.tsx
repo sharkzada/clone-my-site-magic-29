@@ -138,7 +138,8 @@ function Conta() {
               {[
                 "Escolha onde será apresentado (empresa, escola ou faculdade).",
                 "Informe o CID ou descreva os sintomas.",
-                "Gere o Pix, pague e receba o atestado em PDF assinado.",
+                "Gere o Pix e pague.",
+                "Pronto! Logo após o pagamento você recebe o atestado assinado automaticamente, sem precisar falar com ninguém.",
               ].map((passo, i) => (
                 <li key={i} className="flex items-start gap-3 rounded-2xl bg-surface p-3">
                   <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{i + 1}</span>
@@ -146,6 +147,9 @@ function Conta() {
                 </li>
               ))}
             </ol>
+            <p className="mt-3 text-xs text-muted-foreground">
+              O WhatsApp só é necessário se você quiser alguma personalização ou tirar outras dúvidas — nesse caso, você fala direto com o atendente da sua região.
+            </p>
             <Link to="/solicitar-atestado" className="mt-5 block w-full rounded-xl bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground">
               Novo atestado
             </Link>
