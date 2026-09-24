@@ -598,6 +598,50 @@ export type Database = {
         }
         Relationships: []
       }
+      saques: {
+        Row: {
+          atualizado_em: string
+          chave_pix: string
+          chave_tipo: string
+          cliente_id: string
+          created_at: string
+          documento: string
+          id: string
+          status: string
+          valor: number
+        }
+        Insert: {
+          atualizado_em?: string
+          chave_pix: string
+          chave_tipo?: string
+          cliente_id: string
+          created_at?: string
+          documento: string
+          id?: string
+          status?: string
+          valor: number
+        }
+        Update: {
+          atualizado_em?: string
+          chave_pix?: string
+          chave_tipo?: string
+          cliente_id?: string
+          created_at?: string
+          documento?: string
+          id?: string
+          status?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saques_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       site_config: {
         Row: {
           avaliacoes_nota: number
@@ -780,6 +824,15 @@ export type Database = {
         Returns: boolean
       }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
+      solicitar_saque: {
+        Args: {
+          p_chave_pix: string
+          p_chave_tipo: string
+          p_documento: string
+          p_valor: number
+        }
+        Returns: string
+      }
     }
     Enums: {
       app_role: "admin" | "operador"

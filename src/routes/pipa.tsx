@@ -76,6 +76,7 @@ import { PreviaAtestado } from "@/components/atestado/PreviaAtestado";
 import { ModelosPainel } from "@/components/admin/ModelosPainel";
 import { AtestadoRjPainel } from "@/components/admin/AtestadoRjPainel";
 import { OperadoresPainel } from "@/components/admin/OperadoresPainel";
+import { SaquesPainel } from "@/components/admin/SaquesPainel";
 import { useModeloPorId } from "@/lib/modelos";
 import { useNomesOperadores } from "@/lib/operadores";
 
@@ -403,6 +404,7 @@ const ABAS = [
   { chave: "personalizavel", rotulo: "Personalizável" },
   { chave: "atestado-rj", rotulo: "Atestado RJ" },
   { chave: "operadores", rotulo: "Operadores" },
+  { chave: "saques", rotulo: "Saques" },
   { chave: "acessos", rotulo: "Acessos" },
 ] as const;
 
@@ -418,6 +420,7 @@ const ABAS_DONO: AbaChave[] = [
   "logs",
   "site",
   "personalizavel",
+  "saques",
 ];
 
 function Painel({
@@ -702,6 +705,7 @@ function Painel({
         {aba === "operadores" && (podeVerOperadores || ehOperador) && (
           <OperadoresPainel restrito={!podeVerOperadores} />
         )}
+        {aba === "saques" && ehAdmin && podeVerOperadores && <SaquesPainel />}
         {aba === "acessos" && ehAdmin && podeVerOperadores && <Acessos />}
 
         <div
