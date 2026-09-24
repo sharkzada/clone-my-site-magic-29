@@ -214,6 +214,10 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
   return (
     <section className="grid gap-6 md:grid-cols-2">
       <form onSubmit={enviar} className="rounded-3xl bg-background p-6 shadow-sm">
+        <div className="mb-3 flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
+          <span className="text-sm font-semibold text-muted-foreground">Saldo disponível</span>
+          <span className="text-lg font-extrabold text-primary">{brl(conta.saldo)}</span>
+        </div>
         <h2 className="text-lg font-bold">Sacar saldo</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           Sem taxa. Mínimo {brl(MIN_SAQUE)} · máximo {brl(Math.min(conta.saldo, 5000))}
