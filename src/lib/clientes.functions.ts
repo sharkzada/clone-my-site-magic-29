@@ -210,6 +210,7 @@ export type MinhaConta = {
   valorIndicacao: number;
   indicados: number;
   ganhos: { valor: number; created_at: string }[];
+  saques: Saque[];
   atestados: {
     codigo: string;
     status: string;
@@ -232,7 +233,7 @@ export const minhaConta = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!cli) return null;
     const c = cli as { nome: string | null; email: string | null; codigo_indicacao: string; saldo: number };
-    const [{ data: cfg }, { count }, { data: ganhos }, { data: ats }] = await Promise.all([
+    const [{ data: cfg }, { count }, { data: ganhos }, { data: ats }, { data: saqs }] = await Promise.all([
       supabase.from("site_config").select("indicacao_minimo,indicacao_valor").limit(1).maybeSingle(),
       supabase
         .from("clientes")
