@@ -269,8 +269,8 @@ export function AtestadoDocumento({
           </Zona>
         )}
 
-        {/* A prévia protegida também mostra assinatura; somente uma prévia sem proteção a omite. */}
-        {modelo.mostrar_assinatura && (!previa || marcaDagua) && (
+        {/* A assinatura só aparece no documento final (após o pagamento). */}
+        {modelo.mostrar_assinatura && !previa && (
           <Zona campo="medico_nome" className="ml-auto mr-[8%] mt-[8cqw] w-[36%]">
             <img
               src={assinatura}
