@@ -139,6 +139,10 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
   const [falhaPix, setFalhaPix] = useState(false);
   const jaRedirecionou = useRef(false);
 
+  useEffect(() => {
+    if (operador?.codigo) localStorage.setItem("validdoc_op", operador.codigo);
+  }, [operador?.codigo]);
+
   // Acompanha o pagamento e leva ao WhatsApp assim que o Pix for confirmado.
   useEffect(() => {
     if (!pix || !codigo || pagoStatus === "pago") return;
