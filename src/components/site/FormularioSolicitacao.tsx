@@ -32,6 +32,7 @@ import { prepararContaCliente } from "@/lib/conta-cliente";
 import { rotuloCid, sugerirCid } from "@/lib/cid";
 import { useAdicionais, usePrecosDias, useSiteConfig } from "@/lib/site-config";
 import { conversaoGoogleAds, eventoGoogle } from "@/components/site/Rastreamento";
+import { abrirChat } from "@/components/site/ChatAtendimento";
 import type { Operador } from "@/lib/operadores.functions";
 
 
@@ -317,13 +318,7 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
       }`,
       `*Total:* R$ ${total.toFixed(2).replace(".", ",")}`,
     ];
-    const numeroWpp = (
-      operador?.whatsapp ||
-      configSite.whatsapp_pedidos ||
-      configSite.whatsapp_numero
-    ).replace(/\D/g, "");
-    const url = `https://wa.me/${numeroWpp}?text=${encodeURIComponent(linhas.join("\n"))}`;
-    window.open(url, "_blank", "noopener,noreferrer");
+abrirChat({ mensagem: linhas.join("\n"), ...(operador?.codigo ? { operador: operador.codigo } : {}) });
   }
 
   async function registrarPedido() {
@@ -381,7 +376,7 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
         } catch {
           setFalhaPix(true);
           setErroEnvio(
-            "Não foi possível gerar o Pix agora. Finalize o pagamento pelo WhatsApp com a Doutora.",
+            "Não foi possível gerar o Pix agora. Finalize o pagamento pelo chat com a Doutora.",
           );
         }
       } else {
@@ -1032,14 +1027,14 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
                   </p>
                   <p className="text-sm text-muted-foreground">
                     Seu pedido já está registrado{codigo ? ` (código ${codigo})` : ""}. Fale com a
-                    Doutora no WhatsApp para receber o Pix manualmente e concluir o pagamento.
+                    Doutora no chat para receber o Pix manualmente e concluir o pagamento.
                   </p>
                   <button
                     type="button"
                     onClick={() => abrirWhatsapp(codigo)}
                     className="w-full rounded-full bg-primary px-6 py-4 text-base font-semibold text-primary-foreground"
                   >
-                    Pagar pelo WhatsApp com a Doutora
+                    Pagar pelo chat com a Doutora
                   </button>
                   <button
                     type="button"
@@ -1096,7 +1091,7 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
                 <div className="space-y-3 rounded-2xl border-2 border-primary bg-primary/10 p-5 text-center">
                   <p className="text-base font-bold text-primary">Pagamento confirmado!</p>
                   <p className="text-sm text-muted-foreground">
-                    Agora envie o <strong>comprovante do Pix</strong> no WhatsApp para a confirmação
+                    Agora envie o <strong>comprovante do Pix</strong> no chat para a confirmação
                     do seu atestado.
                   </p>
                   <button
@@ -1104,7 +1099,7 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
                     onClick={() => abrirWhatsapp(codigo, true)}
                     className="animate-pulse w-full rounded-full bg-primary px-6 py-4 text-base font-semibold text-primary-foreground"
                   >
-                    Enviar comprovante no WhatsApp e confirmar meu atestado
+                    Enviar comprovante no chat e confirmar meu atestado
                   </button>
                 </div>
               )}

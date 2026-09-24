@@ -14,6 +14,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Rastreamento } from "@/components/site/Rastreamento";
 import { CookieConsent } from "@/components/site/CookieConsent";
 import { Toaster } from "@/components/ui/sonner";
+import { ChatAtendimento } from "@/components/site/ChatAtendimento";
 
 
 function NotFoundComponent() {
@@ -143,6 +144,7 @@ function RootComponent() {
       <Rastreamento />
       <CookieConsent />
       <Toaster position="top-right" richColors />
+      <ChatAtendimento />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
     </QueryClientProvider>

@@ -38,9 +38,9 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
     const r = await chatPaciente({
       data: {
         token: token(),
-        jwt: data.session?.access_token,
+        jwt: data.session?.access_token ?? "",
         operador: localStorage.getItem(CHAVE_OP) ?? "",
-        texto: t,
+        texto: t ?? "",
       },
     });
     setMsgs(r.mensagens);
