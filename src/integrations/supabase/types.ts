@@ -357,6 +357,36 @@ export type Database = {
           },
         ]
       }
+      conversas: {
+        Row: {
+          cliente_id: string | null
+          created_at: string
+          id: string
+          nome: string
+          operador_codigo: string | null
+          token_acesso: string | null
+          ultima_mensagem_em: string
+        }
+        Insert: {
+          cliente_id?: string | null
+          created_at?: string
+          id?: string
+          nome?: string
+          operador_codigo?: string | null
+          token_acesso?: string | null
+          ultima_mensagem_em?: string
+        }
+        Update: {
+          cliente_id?: string | null
+          created_at?: string
+          id?: string
+          nome?: string
+          operador_codigo?: string | null
+          token_acesso?: string | null
+          ultima_mensagem_em?: string
+        }
+        Relationships: []
+      }
       indicacoes_ganhos: {
         Row: {
           atestado_id: string
@@ -429,6 +459,44 @@ export type Database = {
           url?: string
         }
         Relationships: []
+      }
+      mensagens_chat: {
+        Row: {
+          autor: string
+          autor_nome: string | null
+          conversa_id: string
+          created_at: string
+          id: string
+          lida: boolean
+          texto: string
+        }
+        Insert: {
+          autor: string
+          autor_nome?: string | null
+          conversa_id: string
+          created_at?: string
+          id?: string
+          lida?: boolean
+          texto: string
+        }
+        Update: {
+          autor?: string
+          autor_nome?: string | null
+          conversa_id?: string
+          created_at?: string
+          id?: string
+          lida?: boolean
+          texto?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mensagens_chat_conversa_id_fkey"
+            columns: ["conversa_id"]
+            isOneToOne: false
+            referencedRelation: "conversas"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       modelos_atestado: {
         Row: {
