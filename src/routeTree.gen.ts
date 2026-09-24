@@ -10,11 +10,15 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as PipaRouteImport } from './routes/pipa'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SolicitarAtestadoRouteImport } from './routes/solicitar-atestado'
 import { Route as TermosRouteImport } from './routes/termos'
+import { Route as AuthenticatedMinhaContaRouteImport } from './routes/_authenticated/minha-conta'
 import { Route as ConsultarCodigoRouteImport } from './routes/consultar.$codigo'
 import { Route as ValidarIndexRouteImport } from './routes/validar.index'
 import { Route as ValidarCodigoRouteImport } from './routes/validar.$codigo'
@@ -23,6 +27,15 @@ import { Route as ApiPublicWebhooksHubpayRouteImport } from './routes/api/public
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CookiesRoute = CookiesRouteImport.update({
@@ -40,6 +53,11 @@ const PrivacidadeRoute = PrivacidadeRouteImport.update({
   path: '/privacidade',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SolicitarAtestadoRoute = SolicitarAtestadoRouteImport.update({
   id: '/solicitar-atestado',
   path: '/solicitar-atestado',
@@ -49,6 +67,11 @@ const TermosRoute = TermosRouteImport.update({
   id: '/termos',
   path: '/termos',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedMinhaContaRoute = AuthenticatedMinhaContaRouteImport.update({
+  id: '/minha-conta',
+  path: '/minha-conta',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const ConsultarCodigoRoute = ConsultarCodigoRouteImport.update({
   id: '/consultar/$codigo',
@@ -73,11 +96,14 @@ const ApiPublicWebhooksHubpayRoute = ApiPublicWebhooksHubpayRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
   '/cookies': typeof CookiesRoute
   '/pipa': typeof PipaRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/solicitar-atestado': typeof SolicitarAtestadoRoute
   '/termos': typeof TermosRoute
+  '/minha-conta': typeof AuthenticatedMinhaContaRoute
   '/consultar/$codigo': typeof ConsultarCodigoRoute
   '/validar/$codigo': typeof ValidarCodigoRoute
   '/validar/': typeof ValidarIndexRoute
@@ -85,11 +111,14 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
   '/cookies': typeof CookiesRoute
   '/pipa': typeof PipaRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/solicitar-atestado': typeof SolicitarAtestadoRoute
   '/termos': typeof TermosRoute
+  '/minha-conta': typeof AuthenticatedMinhaContaRoute
   '/consultar/$codigo': typeof ConsultarCodigoRoute
   '/validar/$codigo': typeof ValidarCodigoRoute
   '/validar': typeof ValidarIndexRoute
@@ -98,11 +127,15 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/auth': typeof AuthRoute
   '/cookies': typeof CookiesRoute
   '/pipa': typeof PipaRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/solicitar-atestado': typeof SolicitarAtestadoRoute
   '/termos': typeof TermosRoute
+  '/_authenticated/minha-conta': typeof AuthenticatedMinhaContaRoute
   '/consultar/$codigo': typeof ConsultarCodigoRoute
   '/validar/$codigo': typeof ValidarCodigoRoute
   '/validar/': typeof ValidarIndexRoute
@@ -112,11 +145,14 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/auth'
     | '/cookies'
     | '/pipa'
     | '/privacidade'
+    | '/reset-password'
     | '/solicitar-atestado'
     | '/termos'
+    | '/minha-conta'
     | '/consultar/$codigo'
     | '/validar/$codigo'
     | '/validar/'
@@ -124,11 +160,14 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/auth'
     | '/cookies'
     | '/pipa'
     | '/privacidade'
+    | '/reset-password'
     | '/solicitar-atestado'
     | '/termos'
+    | '/minha-conta'
     | '/consultar/$codigo'
     | '/validar/$codigo'
     | '/validar'
@@ -136,11 +175,15 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/_authenticated'
+    | '/auth'
     | '/cookies'
     | '/pipa'
     | '/privacidade'
+    | '/reset-password'
     | '/solicitar-atestado'
     | '/termos'
+    | '/_authenticated/minha-conta'
     | '/consultar/$codigo'
     | '/validar/$codigo'
     | '/validar/'
@@ -149,9 +192,12 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AuthRoute: typeof AuthRoute
   CookiesRoute: typeof CookiesRoute
   PipaRoute: typeof PipaRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   SolicitarAtestadoRoute: typeof SolicitarAtestadoRoute
   TermosRoute: typeof TermosRoute
   ConsultarCodigoRoute: typeof ConsultarCodigoRoute
@@ -167,6 +213,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cookies': {
@@ -190,6 +250,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacidadeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/solicitar-atestado': {
       id: '/solicitar-atestado'
       path: '/solicitar-atestado'
@@ -203,6 +270,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/termos'
       preLoaderRoute: typeof TermosRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/minha-conta': {
+      id: '/_authenticated/minha-conta'
+      path: '/minha-conta'
+      fullPath: '/minha-conta'
+      preLoaderRoute: typeof AuthenticatedMinhaContaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/consultar/$codigo': {
       id: '/consultar/$codigo'
@@ -235,11 +309,25 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedMinhaContaRoute: typeof AuthenticatedMinhaContaRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedMinhaContaRoute: AuthenticatedMinhaContaRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AuthRoute: AuthRoute,
   CookiesRoute: CookiesRoute,
   PipaRoute: PipaRoute,
   PrivacidadeRoute: PrivacidadeRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   SolicitarAtestadoRoute: SolicitarAtestadoRoute,
   TermosRoute: TermosRoute,
   ConsultarCodigoRoute: ConsultarCodigoRoute,

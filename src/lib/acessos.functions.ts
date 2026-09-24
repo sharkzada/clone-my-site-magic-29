@@ -58,9 +58,12 @@ export const listarAcessos = createServerFn({ method: "POST" })
     for (const p of ((pendentes ?? []) as PedidoAcesso[]).filter((p) => !mapa.has(p.user_id))) {
       listaPendentes.set(p.user_id, p);
     }
+    const { data: clientesLista } = await supabase.from("clientes").select("user_id");
+    const idsClientes = new Set(((clientesLista ?? []) as { user_id: string }[]).map((c) => c.user_id));
+    for (const id of idsClientes) listaPendentes.delete(id);
     const { data: contas } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
     for (const u of contas?.users ?? []) {
-      if (mapa.has(u.id) || listaPendentes.has(u.id)) continue;
+      if (mapa.has(u.id) || listaPendentes.has(u.id) || idsClientes.has(u.id)) continue;
       const meta = (u.user_metadata ?? {}) as { full_name?: string; name?: string };
       listaPendentes.set(u.id, {
         id: u.id,
