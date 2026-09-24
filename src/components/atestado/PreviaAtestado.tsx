@@ -1,0 +1,163 @@
+import { useEffect, useRef, useState } from "react";
+import { Check, Copy, Download, FileDown } from "lucide-react";
+import { toBlob } from "html-to-image";
+import { baixarComoPdf } from "@/lib/pdf";
+import { AtestadoDocumento, type DadosAtestado } from "./AtestadoDocumento";
+import type { ModeloAtestado } from "@/lib/modelos";
+
+export function PreviaAtestado({
+  dados,
+  previa,
+  validado,
+  acoes,
+  copiarAoAbrir,
+  modelo,
+}: {
+  dados: DadosAtestado;
+  previa: boolean;
+  validado: boolean;
+  acoes?: React.ReactNode;
+  copiarAoAbrir?: boolean;
+  modelo?: ModeloAtestado;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const refMarca = useRef<HTMLDivElement>(null);
+  const refFinal = useRef<HTMLDivElement>(null);
+  const [msg, setMsg] = useState("");
+
+  const nomeArquivo = dados.pacienteNome
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .toLowerCase();
+
+  useEffect(() => {
+    if (!copiarAoAbrir) return;
+    const t = setTimeout(() => void copiar(ref.current, "Prévia protegida"), 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [copiarAoAbrir]);
+
+
+  async function gerarImagem(alvo: HTMLDivElement | null) {
+    if (!alvo) return null;
+    return toBlob(alvo, { pixelRatio: 4, cacheBust: true, backgroundColor: "#ffffff" });
+  }
+
+  async function copiar(alvo: HTMLDivElement | null, rotulo: string) {
+    try {
+      const blob = await gerarImagem(alvo);
+      if (!blob) throw new Error();
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      setMsg(`${rotulo} copiada como imagem!`);
+    } catch {
+      setMsg("Não foi possível copiar. Use o botão de baixar imagem.");
+    }
+    setTimeout(() => setMsg(""), 4000);
+  }
+
+  async function baixar() {
+    const blob = await gerarImagem(ref.current);
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `atestado-${nomeArquivo || "paciente"}-${dados.codigo}.png`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <div className="space-y-4">
+      <p className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold">
+        Paciente: {dados.pacienteNome || "—"} · Código: {dados.codigo}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void copiar(ref.current, "Prévia protegida")}
+          className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+        >
+          <Copy className="size-4" /> Copiar prévia protegida
+        </button>
+        {!validado && (
+          <>
+            <button
+              type="button"
+              onClick={() => void copiar(refMarca.current, "Imagem com marca d'água")}
+              className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
+            >
+              <Copy className="size-4" /> Copiar com marca d&apos;água
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void baixarComoPdf(
+                  refMarca.current,
+                  `atestado-previa-${nomeArquivo || "paciente"}-${dados.codigo}.pdf`,
+                )
+              }
+              className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
+            >
+              <FileDown className="size-4" /> Baixar PDF com marca d&apos;água
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          onClick={() => void baixar()}
+          className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
+        >
+          <Download className="size-4" /> Baixar imagem
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            void baixarComoPdf(
+              refFinal.current,
+              `atestado-${nomeArquivo || "paciente"}-${dados.codigo}.pdf`,
+            )
+          }
+          className="inline-flex items-center gap-2 rounded-full bg-gold px-4 py-2 text-sm font-semibold text-deep"
+        >
+          <FileDown className="size-4" /> Baixar PDF válido
+        </button>
+        {acoes}
+        {msg && (
+          <span className="inline-flex items-center gap-1 text-sm text-primary">
+            <Check className="size-4" /> {msg}
+          </span>
+        )}
+      </div>
+
+      <div ref={ref}>
+        <AtestadoDocumento
+          dados={dados}
+          previa={previa}
+          validado={validado}
+          marcaDagua={!validado}
+          {...(modelo ? { modelo } : {})}
+        />
+      </div>
+
+      {/* Versões fora da tela: prévia protegida e documento final limpo. */}
+      <div className="pointer-events-none absolute -left-[9999px] top-0 w-[820px]" aria-hidden>
+        <div ref={refMarca}>
+          <AtestadoDocumento
+            dados={dados}
+            previa={!validado}
+            validado={false}
+            marcaDagua={!validado}
+            {...(modelo ? { modelo } : {})}
+          />
+        </div>
+        {/* Versão final assinada, usada para o PDF válido */}
+        <div ref={refFinal}>
+          <AtestadoDocumento dados={dados} previa={false} validado {...(modelo ? { modelo } : {})} />
+        </div>
+      </div>
+    </div>
+  );
+}
+

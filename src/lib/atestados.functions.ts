@@ -1,0 +1,401 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Database } from "@/integrations/supabase/types";
+import { clienteAdmin, exigirAdmin, exigirEquipe } from "./atestados.server";
+import { cpfValido } from "./formato";
+
+type ModeloLinha = Database["public"]["Tables"]["modelos_atestado"]["Row"];
+
+type NovoAtestado = {
+  paciente_nome: string;
+  cpf?: string;
+  nascimento?: string;
+  endereco?: string;
+  cep?: string;
+  emitido_em?: string;
+  email?: string;
+  telefone: string;
+  cidade?: string;
+  estado?: string;
+  problema?: string;
+  diagnostico_previo?: string;
+  sintomas?: string[];
+  detalhes?: string;
+  inicio_sintomas?: string;
+  dias?: number;
+  hospital?: string;
+  extras?: string[];
+  valor?: number;
+  cid?: string;
+  modelo_id?: string | null;
+  operador_codigo?: string | null;
+  regiao?: string;
+};
+
+
+export const criarAtestado = createServerFn({ method: "POST" })
+  .inputValidator((input: NovoAtestado) => {
+    const limpo = (v: unknown, max: number) => {
+      if (typeof v !== "string") return undefined;
+      const t = v.trim().slice(0, max);
+      return t === "" ? undefined : t;
+    };
+    const nome = limpo(input.paciente_nome, 120);
+    const telefone = limpo(input.telefone, 30);
+    const cpf = limpo(input.cpf, 20);
+    if (!nome) throw new Error("Informe o nome completo.");
+    if (!telefone) throw new Error("Informe o telefone.");
+    if (cpf && !cpfValido(cpf)) throw new Error("CPF inválido. Verifique os números digitados.");
+    return {
+      paciente_nome: nome,
+      cpf: cpf ?? null,
+      nascimento: limpo(input.nascimento, 10) ?? null,
+      endereco: limpo(input.endereco, 200) ?? null,
+      cep: limpo(input.cep, 12) ?? null,
+      emitido_em: (() => {
+        const manual = limpo(input.emitido_em, 30);
+        if (!manual) return new Date().toISOString();
+        const d = new Date(manual);
+        return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+      })(),
+      email: limpo(input.email, 120) ?? null,
+      telefone,
+      cidade: limpo(input.cidade, 80) ?? null,
+      estado: limpo(input.estado, 2) ?? null,
+      problema: limpo(input.problema, 80) ?? null,
+      diagnostico_previo: limpo(input.diagnostico_previo, 20) ?? null,
+      sintomas: (input.sintomas ?? []).slice(0, 30).map((s) => String(s).slice(0, 80)),
+      detalhes: limpo(input.detalhes, 1000) ?? null,
+      inicio_sintomas: limpo(input.inicio_sintomas, 10) ?? null,
+      dias: Math.min(30, Math.max(1, Number(input.dias) || 1)),
+      hospital: limpo(input.hospital, 120) ?? null,
+      extras: (input.extras ?? []).slice(0, 10).map((s) => String(s).slice(0, 40)),
+      valor: Math.min(9999, Math.max(0, Number(input.valor) || 0)),
+      cid: limpo(input.cid, 12) ?? null,
+      modelo_id: limpo(input.modelo_id ?? undefined, 40) ?? null,
+      operador_codigo: limpo(input.operador_codigo ?? undefined, 24)?.toLowerCase() ?? null,
+      regiao: (limpo(input.regiao, 2) ?? "SP").toUpperCase(),
+    };
+  })
+  .handler(async ({ data }) => {
+    const supabase = await clienteAdmin();
+    const registro = { ...data } as Record<string, unknown>;
+    // Pedidos vindos de um link de operador do RJ usam as matrizes da região.
+    if (data.regiao === "RJ" && !data.modelo_id) {
+      const { data: modelos } = await supabase
+        .from("modelos_atestado")
+        .select("id,hospital_nome")
+        .eq("regiao", "RJ")
+        .order("ordem", { ascending: true });
+      const lista = (modelos ?? []) as { id: string; hospital_nome: string }[];
+      const alvo = (data.hospital ?? "").toLowerCase();
+      const achado =
+        lista.find(
+          (m) =>
+            alvo &&
+            (m.hospital_nome ?? "").toLowerCase().includes(alvo.split(" ")[0] ?? "@@"),
+        ) ?? lista[0];
+      if (achado) registro["modelo_id"] = achado.id;
+    }
+    const { data: linha, error } = await supabase
+      .from("atestados")
+      .insert(registro as never)
+      .select("codigo")
+      .single();
+    if (error)
+      throw new Error(`Não foi possível registrar a solicitação. ${error.message ?? ""}`.trim());
+    const codigo = (linha as { codigo: string }).codigo;
+    const { registrarLog } = await import("./logs.server");
+    await registrarLog({
+      evento: "atestado.solicitado",
+      descricao: `Nova solicitação de ${data.paciente_nome} (${codigo})${
+        data.operador_codigo ? ` — operador ${data.operador_codigo}` : ""
+      }`,
+      entidade: "atestados",
+      entidade_id: codigo,
+      meta: { dias: data.dias, valor: data.valor, operador: data.operador_codigo },
+    });
+    return { codigo };
+  });
+
+
+// Atualiza uma solicitação ainda pendente usando o código gerado (fluxo público).
+export const atualizarSolicitacao = createServerFn({ method: "POST" })
+  .inputValidator(
+    (input: { codigo: string; extras?: string[]; valor?: number; cid?: string; dias?: number }) => ({
+      codigo: String(input.codigo ?? "").trim().slice(0, 12),
+      extras: (input.extras ?? []).slice(0, 10).map((s) => String(s).slice(0, 40)),
+      valor: Math.min(9999, Math.max(0, Number(input.valor) || 0)),
+      cid: typeof input.cid === "string" ? input.cid.trim().slice(0, 12) : "",
+      dias: Math.min(30, Math.max(1, Number(input.dias) || 1)),
+    }),
+  )
+  .handler(async ({ data }) => {
+    if (!data.codigo) throw new Error("Código inválido.");
+    const supabase = await clienteAdmin();
+    const { error } = await supabase
+      .from("atestados")
+      .update({
+        extras: data.extras,
+        valor: data.valor,
+        cid: data.cid || null,
+        dias: data.dias,
+      } as never)
+      .eq("codigo", data.codigo)
+      .eq("status", "pendente");
+    if (error) throw new Error("Não foi possível atualizar a solicitação.");
+    return { ok: true };
+  });
+
+// Marca o pedido como aguardando pagamento assim que o cliente clica em "Pagar agora",
+// garantindo que ele apareça imediatamente na aba Pendentes para atendimento.
+export const marcarAguardandoPagamento = createServerFn({ method: "POST" })
+  .inputValidator((input: { codigo: string }) => ({
+    codigo: String(input.codigo ?? "").trim().slice(0, 16).toUpperCase(),
+  }))
+  .handler(async ({ data }) => {
+    if (!data.codigo) throw new Error("Código inválido.");
+    const supabase = await clienteAdmin();
+    await supabase
+      .from("atestados")
+      .update({ pagamento_status: "aguardando", conferido: false } as never)
+      .eq("codigo", data.codigo)
+      .eq("status", "pendente")
+      .in("pagamento_status", ["nao_iniciado", "aguardando"]);
+    const { registrarLog } = await import("./logs.server");
+    await registrarLog({
+      evento: "pedido.aguardando_pagamento",
+      descricao: `Cliente clicou em pagar no pedido ${data.codigo}`,
+      entidade: "atestados",
+      entidade_id: data.codigo,
+    });
+    return { ok: true };
+  });
+
+
+
+export const consultarAtestado = createServerFn({ method: "GET" })
+  .inputValidator((input: { codigo: string }) => ({
+    codigo: String(input.codigo ?? "")
+      .trim()
+      .slice(0, 16)
+      .toUpperCase(),
+  }))
+  .handler(async ({ data }) => {
+    const supabase = await clienteAdmin();
+    const { data: linha } = await supabase
+      .from("atestados")
+      .select(
+        "codigo,status,paciente_nome,dias,inicio_sintomas,data_emissao,medico_nome,medico_crm,medico_uf,cid,hospital,cidade,estado,problema,modelo_id",
+      )
+      .ilike("codigo", data.codigo)
+      .maybeSingle();
+    if (!linha) return null;
+    const registro = linha as Record<string, unknown>;
+    const valido = registro["status"] === "validado";
+    let modelo: ModeloLinha | null = null;
+    const modeloId = (registro["modelo_id"] as string) ?? null;
+    if (modeloId) {
+      const { data: m } = await supabase
+        .from("modelos_atestado")
+        .select("*")
+        .eq("id", modeloId)
+        .maybeSingle();
+      modelo = (m as ModeloLinha | null) ?? null;
+    }
+    return {
+      modelo,
+      codigo: registro["codigo"] as string,
+      valido,
+      status: registro["status"] as string,
+      paciente_nome: registro["paciente_nome"] as string,
+      dias: registro["dias"] as number,
+      inicio_sintomas: (registro["inicio_sintomas"] as string) ?? null,
+      data_emissao: (registro["data_emissao"] as string) ?? null,
+      medico_nome: (registro["medico_nome"] as string) ?? null,
+      medico_crm: (registro["medico_crm"] as string) ?? null,
+      medico_uf: (registro["medico_uf"] as string) ?? null,
+      hospital: (registro["hospital"] as string) ?? null,
+      cidade: (registro["cidade"] as string) ?? null,
+      estado: (registro["estado"] as string) ?? null,
+      problema: (registro["problema"] as string) ?? null,
+      cid: valido ? ((registro["cid"] as string) ?? null) : null,
+    };
+  });
+
+export const listarAtestados = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { busca?: string; status?: string; pagina?: number; conferido?: boolean }) => ({
+    busca: String(input.busca ?? "").slice(0, 80),
+    status: String(input.status ?? "").slice(0, 20),
+    pagina: Math.max(1, Number(input.pagina) || 1),
+    conferido: typeof input.conferido === "boolean" ? input.conferido : null,
+  }))
+  .handler(async ({ data, context }) => {
+    await exigirEquipe(context.supabase, context.userId);
+    const supabase = await clienteAdmin();
+    const porPagina = 20;
+    const de = (data.pagina - 1) * porPagina;
+    let query = supabase
+      .from("atestados")
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .range(de, de + porPagina - 1);
+    if (data.status) query = query.eq("status", data.status as never);
+    if (data.conferido !== null) query = query.eq("conferido", data.conferido as never);
+    if (data.busca) {
+      const termo = `%${data.busca}%`;
+      query = query.or(
+        `paciente_nome.ilike.${termo},codigo.ilike.${termo},telefone.ilike.${termo},cpf.ilike.${termo}`,
+      );
+    }
+    const { data: linhas, count, error } = await query;
+    if (error) throw new Error("Falha ao carregar atestados.");
+    return { itens: linhas ?? [], total: count ?? 0, porPagina, pagina: data.pagina };
+  });
+
+export const salvarAtestado = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string; campos: Record<string, unknown> }) => input)
+  .handler(async ({ data, context }) => {
+    await exigirEquipe(context.supabase, context.userId);
+    const permitidos = [
+      "paciente_nome",
+      "cpf",
+      "nascimento",
+      "endereco",
+      "cep",
+      "emitido_em",
+      "email",
+      "telefone",
+      "cidade",
+      "estado",
+      "problema",
+      "dias",
+      "hospital",
+      "cid",
+      "medico_nome",
+      "medico_crm",
+      "medico_uf",
+      "data_emissao",
+      "inicio_sintomas",
+      "observacoes_admin",
+      "valor",
+      "status",
+    ];
+    const campos: Record<string, unknown> = {};
+    for (const chave of permitidos) {
+      if (chave in data.campos) campos[chave] = data.campos[chave] === "" ? null : data.campos[chave];
+    }
+    const supabase = await clienteAdmin();
+    const { error } = await supabase.from("atestados").update(campos as never).eq("id", data.id);
+    if (error) throw new Error("Não foi possível salvar as alterações.");
+    const { registrarLog } = await import("./logs.server");
+    await registrarLog({
+      evento: "atestado.editado",
+      descricao: `Atestado editado (${Object.keys(campos).join(", ")})`,
+      ator_id: context.userId,
+      ator_email: (context.claims as { email?: string } | null)?.email ?? null,
+      entidade: "atestados",
+      entidade_id: data.id,
+    });
+    return { ok: true };
+  });
+
+export const definirStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string; status: string }) => input)
+  .handler(async ({ data, context }) => {
+    await exigirEquipe(context.supabase, context.userId);
+    const validos = ["pendente", "validado", "recusado", "cancelado"];
+    if (!validos.includes(data.status)) throw new Error("Status inválido.");
+    const supabase = await clienteAdmin();
+    const campos: Record<string, unknown> = { status: data.status };
+    if (data.status === "validado") {
+      campos["validado_em"] = new Date().toISOString();
+      campos["validado_por"] = context.userId;
+      campos["data_emissao"] = new Date().toISOString().slice(0, 10);
+    } else {
+      campos["validado_em"] = null;
+      campos["validado_por"] = null;
+    }
+    const { error } = await supabase.from("atestados").update(campos as never).eq("id", data.id);
+    if (error) throw new Error("Não foi possível atualizar o status.");
+    const { registrarLog } = await import("./logs.server");
+    await registrarLog({
+      evento: `atestado.${data.status}`,
+      descricao: `Status alterado para ${data.status}`,
+      nivel: data.status === "recusado" ? "alerta" : "info",
+      ator_id: context.userId,
+      ator_email: (context.claims as { email?: string } | null)?.email ?? null,
+      entidade: "atestados",
+      entidade_id: data.id,
+    });
+    return { ok: true };
+  });
+
+export const marcarConferido = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string; conferido?: boolean }) => ({
+    id: String(input.id ?? ""),
+    conferido: input.conferido === false ? false : true,
+  }))
+  .handler(async ({ data, context }) => {
+    await exigirEquipe(context.supabase, context.userId);
+    const supabase = await clienteAdmin();
+    const campos = {
+      conferido: data.conferido,
+      conferido_em: data.conferido ? new Date().toISOString() : null,
+      conferido_por: data.conferido ? context.userId : null,
+    };
+    const { error } = await supabase.from("atestados").update(campos as never).eq("id", data.id);
+    if (error) throw new Error("Não foi possível marcar como conferido.");
+    const { registrarLog } = await import("./logs.server");
+    await registrarLog({
+      evento: data.conferido ? "atestado.conferido" : "atestado.conferencia_desfeita",
+      descricao: data.conferido ? "Atestado marcado como conferido" : "Conferência desfeita",
+      ator_id: context.userId,
+      ator_email: (context.claims as { email?: string } | null)?.email ?? null,
+      entidade: "atestados",
+      entidade_id: data.id,
+    });
+    return { ok: true };
+  });
+
+export const excluirAtestado = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => input)
+  .handler(async ({ data, context }) => {
+    await exigirAdmin(context.supabase, context.userId);
+    const supabase = await clienteAdmin();
+    const { error } = await supabase.from("atestados").delete().eq("id", data.id);
+    if (error) throw new Error("Não foi possível excluir.");
+    const { registrarLog } = await import("./logs.server");
+    await registrarLog({
+      evento: "atestado.excluido",
+      descricao: "Atestado excluído definitivamente",
+      nivel: "alerta",
+      ator_id: context.userId,
+      ator_email: (context.claims as { email?: string } | null)?.email ?? null,
+      entidade: "atestados",
+      entidade_id: data.id,
+    });
+    return { ok: true };
+  });
+
+export const resumoAtestados = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await exigirEquipe(context.supabase, context.userId);
+    const supabase = await clienteAdmin();
+    const { data } = await supabase.from("atestados").select("status,valor,conferido");
+    const linhas = (data ?? []) as { status: string; valor: number; conferido: boolean }[];
+    return {
+      total: linhas.length,
+      pendentes: linhas.filter((l) => l.status === "pendente" && !l.conferido).length,
+      validados: linhas.filter((l) => l.status === "validado").length,
+      faturamento: linhas
+        .filter((l) => l.status === "validado")
+        .reduce((acc, l) => acc + Number(l.valor ?? 0), 0),
+    };
+  });

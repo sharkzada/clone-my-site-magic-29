@@ -1,0 +1,51 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+export const Route = createFileRoute("/api/public/webhooks/hubpay")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const raw = await request.text();
+        const assinatura =
+          request.headers.get("x-hubpay-signature") ?? request.headers.get("X-HubPay-Signature");
+        const { conferirAssinatura, situacaoLocal } = await import("@/lib/pagamentos.server");
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        // Cada operador pode ter a própria conta no gateway, logo o webhook pode vir assinado
+        // com o segredo dele em vez do segredo padrão do site.
+        const { data: segredosLinhas } = await supabaseAdmin
+          .from("operadores")
+          .select("gateway_webhook_secret");
+        const segredosExtras = ((segredosLinhas ?? []) as { gateway_webhook_secret: string }[])
+          .map((l) => l.gateway_webhook_secret)
+          .filter(Boolean);
+        if (!(await conferirAssinatura(raw, assinatura, segredosExtras))) {
+          return new Response("Invalid signature", { status: 401 });
+        }
+
+        let payload: { event?: string; data?: Record<string, unknown> } = {};
+        try {
+          payload = JSON.parse(raw);
+        } catch {
+          return new Response("Invalid body", { status: 400 });
+        }
+
+        const dados = payload.data ?? {};
+        const externalId = String(dados["externalId"] ?? "").trim();
+        const pagamentoId = String(dados["id"] ?? "").trim();
+        if (!externalId && !pagamentoId) return new Response("ok");
+
+        const status = situacaoLocal(String(dados["status"] ?? ""));
+        const campos = {
+          pagamento_status: status,
+          pago_em: status === "pago" ? new Date().toISOString() : null,
+        };
+        const query = supabaseAdmin.from("atestados").update(campos as never);
+        const { error } = externalId
+          ? await query.eq("codigo", externalId)
+          : await query.eq("pagamento_id", pagamentoId);
+        if (error) console.error("[hubpay webhook]", error.message);
+
+        return new Response("ok");
+      },
+    },
+  },
+});

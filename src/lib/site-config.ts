@@ -1,0 +1,250 @@
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+
+export type SiteConfig = {
+  telefone: string;
+  email: string;
+  endereco: string;
+  whatsapp_numero: string;
+  whatsapp_pedidos: string;
+  whatsapp_mensagem: string;
+  avaliacoes_nota: number;
+  avaliacoes_total: number;
+  comunicado_ativo: boolean;
+  comunicado_titulo: string;
+  comunicado_texto: string;
+  comunicado_dominio: string;
+  comunicado_botao: string;
+  rastreamento_ativo: boolean;
+  gtm_id: string;
+  ga_id: string;
+  google_ads_id: string;
+  google_ads_label: string;
+  utmify_pixel_id: string;
+  utmify_ativo: boolean;
+  clarity_id: string;
+  cid_para_todos: boolean;
+  pagamento_pix_ativo: boolean;
+};
+
+
+export type Avaliacao = {
+  id: string;
+  nome: string;
+  tempo: string;
+  texto: string;
+  nota: number;
+  ordem: number;
+  visivel: boolean;
+};
+
+export type Adicional = {
+  id: string;
+  chave: string;
+  titulo: string;
+  descricao: string;
+  preco: number;
+  tag: string;
+  icone: string;
+  ordem: number;
+  visivel: boolean;
+};
+
+export const ADICIONAIS_PADRAO: Adicional[] = [
+  {
+    id: "cid",
+    chave: "cid",
+    titulo: "Incluir CID no atestado",
+    descricao:
+      "Código Internacional da doença (CID-10). Recomendado para INSS, empresas grandes e perícias.",
+    preco: 9.99,
+    tag: "",
+    icone: "plus",
+    ordem: 1,
+    visivel: true,
+  },
+  {
+    id: "qr",
+    chave: "qr",
+    titulo: "Verificação Digital com QR Code",
+    descricao:
+      "QR Code que permite à empresa verificar a autenticidade online. Ideal para RH rigoroso.",
+    preco: 9.99,
+    tag: "",
+    icone: "qr",
+    ordem: 2,
+    visivel: true,
+  },
+  {
+    id: "pacote",
+    chave: "pacote",
+    titulo: "Pacote 3 Atestados",
+    descricao:
+      "Compre 3 atestados pelo preço de 2. Os créditos ficam na sua conta para usar quando precisar.",
+    preco: 39,
+    tag: "ECONOMIZE R$19",
+    icone: "plus",
+    ordem: 3,
+    visivel: true,
+  },
+];
+
+export const CONFIG_PADRAO: SiteConfig = {
+  telefone: "(11) 916557462",
+  email: "contato@qrcodevalid.help",
+  endereco: "Rua Maestro Cardim, 407 – Bela Vista, São Paulo – SP",
+  whatsapp_numero: "5511916557462",
+  whatsapp_pedidos: "5511916557462",
+  whatsapp_mensagem:
+    "Olá! Gostaria de solicitar um atestado médico online.",
+  avaliacoes_nota: 4.9,
+  avaliacoes_total: 1200,
+  comunicado_ativo: true,
+  comunicado_titulo: "COMUNICADO",
+  comunicado_texto: "Cuidado com sites falsos.\nEste é o nosso site oficial.",
+  comunicado_dominio: "qrcodevalid.help",
+  comunicado_botao: "Entendi, continuar",
+
+  rastreamento_ativo: false,
+  gtm_id: "",
+  ga_id: "",
+  google_ads_id: "",
+  google_ads_label: "",
+  utmify_pixel_id: "",
+  utmify_ativo: false,
+  clarity_id: "",
+  cid_para_todos: false,
+  pagamento_pix_ativo: false,
+};
+
+
+export function linkWhatsapp(config: SiteConfig) {
+  const numero = config.whatsapp_numero.replace(/\D/g, "");
+  return `https://wa.me/${numero}?text=${encodeURIComponent(config.whatsapp_mensagem)}`;
+}
+
+export function formatarTotal(n: number) {
+  return n.toLocaleString("pt-BR");
+}
+
+export function useSiteConfig() {
+  const [config, setConfig] = useState<SiteConfig>(CONFIG_PADRAO);
+
+  useEffect(() => {
+    let ativo = true;
+    void supabase
+      .from("site_config")
+      .select("*")
+      .maybeSingle()
+      .then(({ data }) => {
+        if (ativo && data) setConfig({ ...CONFIG_PADRAO, ...(data as Partial<SiteConfig>) });
+      });
+    return () => {
+      ativo = false;
+    };
+  }, []);
+
+  return config;
+}
+
+export function useAvaliacoes(fallback: Omit<Avaliacao, "id" | "nota" | "ordem" | "visivel">[]) {
+  const [itens, setItens] = useState(fallback);
+
+  useEffect(() => {
+    let ativo = true;
+    void supabase
+      .from("avaliacoes")
+      .select("nome,tempo,texto")
+      .eq("visivel", true)
+      .order("ordem", { ascending: true })
+      .then(({ data }) => {
+        if (ativo && data && data.length) setItens(data as typeof fallback);
+      });
+    return () => {
+      ativo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return itens;
+}
+
+export function useAdicionais() {
+  const [itens, setItens] = useState<Adicional[]>(ADICIONAIS_PADRAO);
+
+  useEffect(() => {
+    let ativo = true;
+    void supabase
+      .from("adicionais")
+      .select("*")
+      .eq("visivel", true)
+      .order("ordem", { ascending: true })
+      .then(({ data }) => {
+        if (ativo && data && data.length)
+          setItens(
+            (data as unknown as Adicional[]).map((a) => ({ ...a, preco: Number(a.preco) })),
+          );
+      });
+    return () => {
+      ativo = false;
+    };
+  }, []);
+
+  return itens;
+}
+
+export type PrecoDia = {
+  id: string;
+  dias: number;
+  preco: number;
+  rotulo: string;
+  destaque: boolean;
+  ordem: number;
+  visivel: boolean;
+};
+
+export const PRECOS_PADRAO: PrecoDia[] = [
+  { dias: 1, preco: 39.9 },
+  { dias: 2, preco: 42.9 },
+  { dias: 3, preco: 49.9 },
+  { dias: 5, preco: 59.9 },
+  { dias: 7, preco: 69.9 },
+  { dias: 10, preco: 79.9 },
+  { dias: 14, preco: 99.9 },
+  { dias: 15, preco: 89.9 },
+].map((p, i) => ({
+  id: `padrao-${p.dias}`,
+  rotulo: "",
+  destaque: false,
+  ordem: i + 1,
+  visivel: true,
+  ...p,
+}));
+
+export function usePrecosDias() {
+  const [itens, setItens] = useState<PrecoDia[]>(PRECOS_PADRAO);
+
+  useEffect(() => {
+    let ativo = true;
+    void supabase
+      .from("precos_dias")
+      .select("*")
+      .eq("visivel", true)
+      .order("ordem", { ascending: true })
+      .then(({ data }) => {
+        if (ativo && data && data.length)
+          setItens(
+            (data as unknown as PrecoDia[]).map((p) => ({
+              ...p,
+              preco: Number(p.preco),
+              dias: Number(p.dias),
+            })),
+          );
+      });
+    return () => {
+      ativo = false;
+    };
+  }, []);
+
+  return itens;
+}

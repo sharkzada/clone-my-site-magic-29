@@ -1,0 +1,158 @@
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { matrizHospital } from "@/lib/hospitais";
+
+export type ModeloAtestado = {
+  id: string;
+  nome: string;
+  padrao: boolean;
+  titulo: string;
+  mostrar_instituicao: boolean;
+  texto_corpo: string;
+  rotulo_cid: string;
+  texto_local: string;
+  mostrar_qr: boolean;
+  qr_titulo: string;
+  qr_passos: string[];
+  nota_rodape: string;
+  marca_texto: string;
+  texto_codigo: string;
+  mostrar_codigo: boolean;
+  hospital_nome: string;
+  logo_url: string;
+  medico_nome: string;
+  medico_crm: string;
+  medico_uf: string;
+  assinatura_url: string;
+  mostrar_assinatura: boolean;
+  regiao: string;
+  ordem: number;
+  visivel: boolean;
+};
+
+export const MODELO_PADRAO: ModeloAtestado = {
+  id: "padrao",
+  nome: "Modelo padrão",
+  padrao: true,
+  titulo: "ATESTADO MÉDICO",
+  mostrar_instituicao: true,
+  texto_corpo:
+    "Atesto que atendi nesta data o(a) Sr(a) {paciente}, portador do CPF {cpf}, sendo necessário seu afastamento do local de trabalho por {dias} ({dias_extenso}) dia(s), a partir de {inicio}, tendo como causa do atendimento o código abaixo:",
+  rotulo_cid: "CID 10 - {cid}",
+  texto_local: "{cidade}{estado}, {data_extenso}.",
+  mostrar_qr: true,
+  qr_titulo: "Você sabia que pode validar esse mesmo Atestado no seu celular?",
+  qr_passos: [
+    "Escaneie o QRCODE",
+    'Se solicitado, clique em "Validar documento"',
+    "Confira se as informações batem com o atestado apresentado",
+    "Verifique a assinatura e se os dados correspondem ao documento.",
+  ],
+  nota_rodape:
+    "NOTA: ESTE ATESTADO É VÁLIDO PARA FINALIDADES PREVISTAS NO ARTIGO 27 DE CLIPS, APROVADA PELO DECRETO Nº 89.312 DE 23/01/84, E SERÁ EXPEDIDO PARA JUSTIFICATIVA DE 1 A 15 DIAS DE AFASTAMENTO DO TRABALHO.",
+  marca_texto: "PRÉVIA — NÃO PAGO",
+  texto_codigo: "Código: {codigo}",
+  mostrar_codigo: true,
+  hospital_nome: "",
+  logo_url: "",
+  medico_nome: "Dra. Helena Cristina Amorim Prado",
+  medico_crm: "197965",
+  medico_uf: "",
+  assinatura_url: "",
+  mostrar_assinatura: true,
+  regiao: "SP",
+  ordem: 0,
+  visivel: true,
+};
+
+export const PLACEHOLDERS: { chave: string; descricao: string }[] = [
+  { chave: "{paciente}", descricao: "Nome do paciente" },
+  { chave: "{cpf}", descricao: "CPF formatado" },
+  { chave: "{dias}", descricao: "Quantidade de dias" },
+  { chave: "{dias_extenso}", descricao: "Dias por extenso" },
+  { chave: "{inicio}", descricao: "Data de início" },
+  { chave: "{cidade}", descricao: "Cidade" },
+  { chave: "{estado}", descricao: "UF (com traço)" },
+  { chave: "{data_extenso}", descricao: "Data de emissão por extenso" },
+  { chave: "{hospital}", descricao: "Instituição" },
+  { chave: "{medico}", descricao: "Nome do médico" },
+  { chave: "{crm}", descricao: "CRM" },
+  { chave: "{cid}", descricao: "Código CID" },
+  { chave: "{codigo}", descricao: "Código de validação" },
+];
+
+export function preencher(texto: string, valores: Record<string, string>) {
+  return texto.replace(/\{(\w+)\}/g, (todo, chave: string) => valores[chave] ?? todo);
+}
+
+export function normalizarModelo(bruto: Partial<ModeloAtestado> | null | undefined) {
+  if (!bruto) return MODELO_PADRAO;
+  return {
+    ...MODELO_PADRAO,
+    ...bruto,
+    qr_passos: bruto.qr_passos?.length ? bruto.qr_passos : MODELO_PADRAO.qr_passos,
+  } as ModeloAtestado;
+}
+
+const cachePorId = new Map<string, ModeloAtestado>();
+
+/**
+ * Matriz oficial de cada hospital: mesmo corpo do documento padrão,
+ * já com a logo e o nome da instituição escolhida no formulário.
+ */
+export function matrizDoHospital(hospital: string | null | undefined): ModeloAtestado | null {
+  const matriz = matrizHospital(hospital);
+  if (!matriz) return null;
+  return {
+    ...MODELO_PADRAO,
+    id: `matriz-${matriz.nome}`,
+    nome: `Matriz ${matriz.rotulo}`,
+    hospital_nome: matriz.rotulo,
+    logo_url: matriz.logo,
+  };
+}
+
+/**
+ * Modelo usado para renderizar um documento.
+ * Prioridade: modelo explícito > matriz do hospital escolhido > matriz original.
+ */
+export function useModeloAtestado(override?: ModeloAtestado, hospital?: string | null) {
+  return override ?? matrizDoHospital(hospital) ?? MODELO_PADRAO;
+}
+
+/** Carrega um modelo específico pelo id (documentos criados a partir de uma matriz). */
+export function useModeloPorId(id?: string | null) {
+  const [modelo, setModelo] = useState<ModeloAtestado | undefined>(
+    id ? cachePorId.get(id) : undefined,
+  );
+
+  useEffect(() => {
+    if (!id) {
+      setModelo(undefined);
+      return;
+    }
+    const emCache = cachePorId.get(id);
+    if (emCache) {
+      setModelo(emCache);
+      return;
+    }
+    let ativo = true;
+    void supabase
+      .from("modelos_atestado")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!ativo || !data) return;
+        const m = normalizarModelo(data as unknown as Partial<ModeloAtestado>);
+        cachePorId.set(id, m);
+        setModelo(m);
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [id]);
+
+  return modelo;
+}
+
