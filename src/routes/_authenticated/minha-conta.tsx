@@ -148,7 +148,7 @@ function Conta() {
               ))}
             </ol>
             <p className="mt-3 text-xs text-muted-foreground">
-              O WhatsApp só é necessário se você quiser alguma personalização ou tirar outras dúvidas — nesse caso, você fala direto com o atendente da sua região.
+              O chat só é necessário se você quiser alguma personalização ou tirar outras dúvidas — nesse caso, você fala direto com o atendente responsável pela sua compra, na aba "Chat".
             </p>
             <Link to="/solicitar-atestado" className="mt-5 block w-full rounded-xl bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground">
               Novo atestado

@@ -1000,7 +1000,7 @@ abrirChat({ mensagem: linhas.join("\n"), ...(operador?.codigo ? { operador: oper
                 <div className="space-y-3">
                   {configSite.pagamento_pix_ativo && (
                     <p className="animate-pulse text-center text-sm font-bold uppercase tracking-wide text-destructive">
-                      ⚠️ Após o pagamento você será redirecionado para o WhatsApp com a Doutora
+                      ⚠️ Após o pagamento você será redirecionado para o chat com a Doutora
                     </p>
                   )}
                   <button
@@ -1013,7 +1013,7 @@ abrirChat({ mensagem: linhas.join("\n"), ...(operador?.codigo ? { operador: oper
                       ? "Registrando pedido…"
                       : configSite.pagamento_pix_ativo
                         ? `Pagar agora R$ ${total.toFixed(2).replace(".", ",")}`
-                        : "Finalizar no WhatsApp"}
+                        : "Finalizar no chat"}
                   </button>
                 </div>
               )}
@@ -1115,8 +1115,8 @@ abrirChat({ mensagem: linhas.join("\n"), ...(operador?.codigo ? { operador: oper
               {!pix && (
                 <p className="text-center text-sm text-muted-foreground">
                   {configSite.pagamento_pix_ativo
-                    ? `Você paga R$ ${total.toFixed(2).replace(".", ",")} via Pix e, logo após a confirmação, é levado ao WhatsApp com a Doutora.`
-                    : `Você será direcionado ao WhatsApp para concluir o pagamento de R$ ${total.toFixed(2).replace(".", ",")} via Pix e receber seu atestado.`}
+                    ? `Você paga R$ ${total.toFixed(2).replace(".", ",")} via Pix e, logo após a confirmação, é levado ao chat com a Doutora.`
+                    : `Você será direcionado ao chat para concluir o pagamento de R$ ${total.toFixed(2).replace(".", ",")} via Pix e receber seu atestado.`}
                 </p>
               )}
 
