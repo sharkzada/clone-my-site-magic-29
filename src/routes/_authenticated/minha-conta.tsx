@@ -69,6 +69,18 @@ function Conta() {
           <button onClick={() => void sair()} className="rounded-xl border border-border px-4 py-2 text-sm">Sair</button>
         </div>
 
+        <div className="flex items-center justify-between rounded-3xl bg-background p-5 shadow-sm">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Saldo disponível</p>
+            <p className="text-2xl font-extrabold text-primary">{brl(conta.saldo)}</p>
+          </div>
+          <div className="text-right text-xs text-muted-foreground">
+            <p>Total ganho</p>
+            <p className="text-base font-bold text-foreground">{brl(conta.ganhos.reduce((a, g) => a + g.valor, 0))}</p>
+          </div>
+        </div>
+
+
         <nav aria-label="Seções da conta" className="flex gap-2 overflow-x-auto pb-1">
           {ABAS.map((t) => (
             <button
