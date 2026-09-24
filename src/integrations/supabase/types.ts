@@ -127,12 +127,14 @@ export type Database = {
           cep: string | null
           cid: string | null
           cidade: string | null
+          cliente_id: string | null
           codigo: string
           conferido: boolean
           conferido_em: string | null
           conferido_por: string | null
           cpf: string | null
           created_at: string
+          credito_usado: number
           data_emissao: string | null
           detalhes: string | null
           diagnostico_previo: string | null
@@ -174,12 +176,14 @@ export type Database = {
           cep?: string | null
           cid?: string | null
           cidade?: string | null
+          cliente_id?: string | null
           codigo?: string
           conferido?: boolean
           conferido_em?: string | null
           conferido_por?: string | null
           cpf?: string | null
           created_at?: string
+          credito_usado?: number
           data_emissao?: string | null
           detalhes?: string | null
           diagnostico_previo?: string | null
@@ -221,12 +225,14 @@ export type Database = {
           cep?: string | null
           cid?: string | null
           cidade?: string | null
+          cliente_id?: string | null
           codigo?: string
           conferido?: boolean
           conferido_em?: string | null
           conferido_por?: string | null
           cpf?: string | null
           created_at?: string
+          credito_usado?: number
           data_emissao?: string | null
           detalhes?: string | null
           diagnostico_previo?: string | null
@@ -309,6 +315,96 @@ export type Database = {
           visivel?: boolean
         }
         Relationships: []
+      }
+      clientes: {
+        Row: {
+          codigo_indicacao: string
+          created_at: string
+          email: string | null
+          indicado_por: string | null
+          nome: string | null
+          saldo: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          codigo_indicacao: string
+          created_at?: string
+          email?: string | null
+          indicado_por?: string | null
+          nome?: string | null
+          saldo?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          codigo_indicacao?: string
+          created_at?: string
+          email?: string | null
+          indicado_por?: string | null
+          nome?: string | null
+          saldo?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clientes_indicado_por_fkey"
+            columns: ["indicado_por"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      indicacoes_ganhos: {
+        Row: {
+          atestado_id: string
+          created_at: string
+          id: string
+          indicado_id: string
+          indicador_id: string
+          valor: number
+        }
+        Insert: {
+          atestado_id: string
+          created_at?: string
+          id?: string
+          indicado_id: string
+          indicador_id: string
+          valor: number
+        }
+        Update: {
+          atestado_id?: string
+          created_at?: string
+          id?: string
+          indicado_id?: string
+          indicador_id?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "indicacoes_ganhos_atestado_id_fkey"
+            columns: ["atestado_id"]
+            isOneToOne: true
+            referencedRelation: "atestados"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "indicacoes_ganhos_indicado_id_fkey"
+            columns: ["indicado_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "indicacoes_ganhos_indicador_id_fkey"
+            columns: ["indicador_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       logos_hospitais: {
         Row: {
@@ -521,6 +617,8 @@ export type Database = {
           google_ads_label: string
           gtm_id: string
           id: boolean
+          indicacao_minimo: number
+          indicacao_valor: number
           pagamento_pix_ativo: boolean
           rastreamento_ativo: boolean
           telefone: string
@@ -549,6 +647,8 @@ export type Database = {
           google_ads_label?: string
           gtm_id?: string
           id?: boolean
+          indicacao_minimo?: number
+          indicacao_valor?: number
           pagamento_pix_ativo?: boolean
           rastreamento_ativo?: boolean
           telefone?: string
@@ -577,6 +677,8 @@ export type Database = {
           google_ads_label?: string
           gtm_id?: string
           id?: boolean
+          indicacao_minimo?: number
+          indicacao_valor?: number
           pagamento_pix_ativo?: boolean
           rastreamento_ativo?: boolean
           telefone?: string
