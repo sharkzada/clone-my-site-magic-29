@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { minhaConta, solicitarSaque, type MinhaConta, type Saque } from "@/lib/clientes.functions";
+import { ChatAtendimento } from "@/components/site/ChatAtendimento";
 import { linkIndicacao, prepararContaCliente } from "@/lib/conta-cliente";
 
 export const Route = createFileRoute("/_authenticated/minha-conta")({
@@ -29,11 +30,12 @@ const STATUS_SAQUE: Record<string, string> = {
   recusado: "Recusado (valor estornado)",
 };
 
-type Aba = "atestados" | "solicitar" | "saques" | "afiliado";
+type Aba = "atestados" | "solicitar" | "chat" | "saques" | "afiliado";
 
 const ABAS: { id: Aba; rotulo: string }[] = [
   { id: "atestados", rotulo: "Histórico de atestados" },
   { id: "solicitar", rotulo: "Solicitar atestado" },
+  { id: "chat", rotulo: "Chat" },
   { id: "saques", rotulo: "Saques" },
   { id: "afiliado", rotulo: "Área do afiliado" },
 ];
@@ -148,13 +150,15 @@ function Conta() {
               ))}
             </ol>
             <p className="mt-3 text-xs text-muted-foreground">
-              O WhatsApp só é necessário se você quiser alguma personalização ou tirar outras dúvidas — nesse caso, você fala direto com o atendente da sua região.
+              O chat só é necessário se você quiser alguma personalização ou tirar outras dúvidas — nesse caso, você fala direto com o atendente responsável pela sua compra, na aba "Chat".
             </p>
             <Link to="/solicitar-atestado" className="mt-5 block w-full rounded-xl bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground">
               Novo atestado
             </Link>
           </section>
         )}
+
+        {aba === "chat" && <ChatAtendimento embutido />}
 
         {aba === "saques" && (
           <SaqueSecao conta={conta} onAtualizado={carregar} />

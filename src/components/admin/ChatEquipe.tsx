@@ -1,0 +1,122 @@
+import { useEffect, useRef, useState } from "react";
+import { Send } from "lucide-react";
+import {
+  listarConversas,
+  mensagensEquipe,
+  type ConversaResumo,
+  type MensagemChat,
+} from "@/lib/chat.functions";
+
+const hora = (d: string) =>
+  new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+export function ChatEquipe() {
+  const [conversas, setConversas] = useState<ConversaResumo[]>([]);
+  const [ativa, setAtiva] = useState<string | null>(null);
+  const [msgs, setMsgs] = useState<MensagemChat[]>([]);
+  const [texto, setTexto] = useState("");
+  const [erro, setErro] = useState("");
+  const fim = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const carregar = () =>
+      listarConversas()
+        .then((c) => { setConversas(c); setErro(""); })
+        .catch((e) => setErro((e as Error).message));
+    void carregar();
+    const id = setInterval(carregar, 5000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (!ativa) return;
+    const carregar = () => mensagensEquipe({ data: { conversaId: ativa } }).then((r) => setMsgs(r.mensagens));
+    void carregar();
+    const id = setInterval(carregar, 4000);
+    return () => clearInterval(id);
+  }, [ativa]);
+
+  useEffect(() => fim.current?.scrollIntoView({ block: "end" }), [msgs.length]);
+
+  async function enviar(e: React.FormEvent) {
+    e.preventDefault();
+    if (!ativa || !texto.trim()) return;
+    const r = await mensagensEquipe({ data: { conversaId: ativa, texto } });
+    setMsgs(r.mensagens);
+    setTexto("");
+  }
+
+  const atual = conversas.find((c) => c.id === ativa);
+
+  return (
+    <div className="mt-6 grid h-[640px] overflow-hidden rounded-2xl bg-background shadow-sm md:grid-cols-[300px_1fr]">
+      <aside className={`overflow-y-auto border-r border-border ${ativa ? "hidden md:block" : ""}`}>
+        <p className="border-b border-border px-4 py-3 font-bold">Conversas</p>
+        {erro && <p className="p-4 text-sm text-destructive">{erro}</p>}
+        {!erro && conversas.length === 0 && <p className="p-4 text-sm text-muted-foreground">Nenhuma conversa ainda.</p>}
+        {conversas.map((c) => (
+          <button
+            key={c.id}
+            onClick={() => setAtiva(c.id)}
+            className={`flex w-full items-start gap-3 border-b border-border px-4 py-3 text-left ${ativa === c.id ? "bg-surface" : ""}`}
+          >
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+              {c.nome.slice(0, 1).toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="mr-auto truncate font-semibold">{c.nome}</span>
+                <span className="text-[10px] text-muted-foreground">{hora(c.ultima_mensagem_em)}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="mr-auto truncate text-xs text-muted-foreground">{c.ultima}</span>
+                {c.nao_lidas > 0 && (
+                  <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">{c.nao_lidas}</span>
+                )}
+              </div>
+            </div>
+          </button>
+        ))}
+      </aside>
+      <section className={`flex min-h-0 flex-col ${ativa ? "" : "hidden md:flex"}`}>
+        {!atual ? (
+          <p className="m-auto text-sm text-muted-foreground">Selecione uma conversa.</p>
+        ) : (
+          <>
+            <div className="flex items-center gap-3 bg-deep px-4 py-3 text-deep-foreground">
+              <button className="md:hidden" onClick={() => setAtiva(null)}>←</button>
+              <span className="font-semibold">{atual.nome}</span>
+              {atual.operador_codigo && <span className="text-xs opacity-80">operador {atual.operador_codigo}</span>}
+            </div>
+            <div className="flex-1 space-y-2 overflow-y-auto bg-surface px-4 py-4">
+              {msgs.map((m) => (
+                <div key={m.id} className={`flex ${m.autor === "equipe" ? "justify-end" : "justify-start"}`}>
+                  <div
+                    className={`max-w-[75%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm shadow-sm ${
+                      m.autor === "equipe" ? "rounded-tr-sm bg-primary text-primary-foreground" : "rounded-tl-sm bg-background"
+                    }`}
+                  >
+                    {m.texto}
+                    <span className="ml-2 align-bottom text-[10px] opacity-70">{hora(m.created_at)}</span>
+                  </div>
+                </div>
+              ))}
+              <div ref={fim} />
+            </div>
+            <form onSubmit={(e) => void enviar(e)} className="flex gap-2 border-t border-border p-2">
+              <input
+                value={texto}
+                onChange={(e) => setTexto(e.target.value)}
+                placeholder="Responder ao paciente"
+                className="flex-1 rounded-full border border-border bg-surface px-4 py-2 text-sm outline-none focus:border-primary"
+              />
+              <button aria-label="Enviar" className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                <Send className="size-4" />
+              </button>
+            </form>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

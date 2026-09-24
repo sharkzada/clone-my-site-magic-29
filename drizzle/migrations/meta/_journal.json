@@ -15,6 +15,13 @@
       "when": 1790259091828,
       "tag": "0001_saques_indicacoes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1790261872069,
+      "tag": "0002_chat_atendimento",
+      "breakpoints": true
     }
   ]
 }

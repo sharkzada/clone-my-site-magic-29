@@ -609,22 +609,6 @@ function Home() {
           <ArrowUp className="size-5" />
         </button>
       )}
-
-      <a
-        href={linkWhatsapp(config)}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Falar no WhatsApp"
-        className="fixed bottom-6 right-6 z-50 flex size-16 items-center justify-center rounded-full border border-border bg-background shadow-2xl shadow-black/25 transition-transform hover:scale-110"
-      >
-        <img
-          src={wppIcon.url}
-          alt="WhatsApp"
-          width={40}
-          height={40}
-          className="size-10 object-contain"
-        />
-      </a>
     </div>
   );
 }

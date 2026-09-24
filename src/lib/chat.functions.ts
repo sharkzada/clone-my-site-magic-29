@@ -1,0 +1,177 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { clienteAdmin, exigirEquipe } from "./atestados.server";
+
+export type MensagemChat = {
+  id: string;
+  autor: "paciente" | "equipe";
+  autor_nome: string | null;
+  texto: string;
+  created_at: string;
+};
+
+export type ConversaResumo = {
+  id: string;
+  nome: string;
+  operador_codigo: string | null;
+  ultima_mensagem_em: string;
+  ultima: string;
+  nao_lidas: number;
+};
+
+/** Chat do paciente/afiliado (com conta Google) ou convidado (token guardado no navegador). */
+export const chatPaciente = createServerFn({ method: "POST" })
+  .inputValidator(
+    (input: { token: string; jwt?: string; operador?: string; nome?: string; texto?: string }) => ({
+      token: String(input.token ?? "").slice(0, 80),
+      jwt: input.jwt ? String(input.jwt) : "",
+      operador: String(input.operador ?? "").trim().toLowerCase().slice(0, 24),
+      nome: String(input.nome ?? "").trim().slice(0, 60),
+      texto: String(input.texto ?? "").trim().slice(0, 2000),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const db = await clienteAdmin();
+    let clienteId: string | null = null;
+    let nome = data.nome;
+    if (data.jwt) {
+      const { data: u } = await db.auth.getUser(data.jwt);
+      if (u.user) {
+        clienteId = u.user.id;
+        nome ||= (u.user.user_metadata?.["full_name"] as string) || u.user.email || "";
+      }
+    }
+    if (!clienteId && data.token.length < 20) throw new Error("Sessão de chat inválida.");
+
+    const filtro = clienteId ? { col: "cliente_id", val: clienteId } : { col: "token_acesso", val: data.token };
+    let { data: conversa } = await db.from("conversas").select("*").eq(filtro.col, filtro.val).maybeSingle();
+
+    let operador = data.operador;
+    if (!operador && clienteId) {
+      const { data: at } = await db
+        .from("atestados")
+        .select("operador_codigo")
+        .eq("cliente_id", clienteId)
+        .not("operador_codigo", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      operador = (at?.operador_codigo as string) ?? "";
+    }
+
+    if (!conversa) {
+      if (!data.texto) return { operador: await nomeOperador(db, operador || null), mensagens: [] as MensagemChat[] };
+      const { data: nova, error } = await db
+        .from("conversas")
+        .insert({
+          ...(clienteId ? { cliente_id: clienteId } : { token_acesso: data.token }),
+          nome: nome || "Visitante",
+          operador_codigo: operador || null,
+        })
+        .select("*")
+        .single();
+      if (error) throw new Error("Não foi possível iniciar o chat.");
+      conversa = nova;
+    } else if (!conversa.operador_codigo && operador) {
+      await db.from("conversas").update({ operador_codigo: operador }).eq("id", conversa.id);
+      conversa.operador_codigo = operador;
+    }
+
+    if (data.texto) {
+      const { error } = await db
+        .from("mensagens_chat")
+        .insert({ conversa_id: conversa!.id, autor: "paciente", autor_nome: conversa!.nome, texto: data.texto });
+      if (error) throw new Error("Não foi possível enviar a mensagem.");
+      await db.from("conversas").update({ ultima_mensagem_em: new Date().toISOString() }).eq("id", conversa!.id);
+    }
+
+    const { data: msgs } = await db
+      .from("mensagens_chat")
+      .select("id,autor,autor_nome,texto,created_at")
+      .eq("conversa_id", conversa!.id)
+      .order("created_at", { ascending: true })
+      .limit(300);
+    return {
+      operador: await nomeOperador(db, conversa!.operador_codigo),
+      mensagens: (msgs ?? []) as MensagemChat[],
+    };
+  });
+
+async function nomeOperador(db: Awaited<ReturnType<typeof clienteAdmin>>, codigo: string | null) {
+  if (!codigo) return null;
+  const { data } = await db.from("operadores").select("nome").ilike("codigo", codigo).maybeSingle();
+  return (data?.nome as string) ?? null;
+}
+
+async function escopoEquipe(context: { supabase: any; userId: string; claims: unknown }) {
+  const papeis = await exigirEquipe(context.supabase, context.userId);
+  const db = await clienteAdmin();
+  if (papeis.includes("admin")) return { db, codigo: null as string | null };
+  const email = String((context.claims as { email?: string })?.email ?? "").toLowerCase();
+  const { data } = await db.from("operadores").select("codigo").eq("email", email).maybeSingle();
+  if (!data) throw new Error("Seu usuário não está vinculado a um operador.");
+  return { db, codigo: data.codigo as string };
+}
+
+export const listarConversas = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { db, codigo } = await escopoEquipe(context);
+    let q = db.from("conversas").select("*").order("ultima_mensagem_em", { ascending: false }).limit(200);
+    if (codigo) q = q.ilike("operador_codigo", codigo);
+    const { data: conversas } = await q;
+    const ids = (conversas ?? []).map((c) => c.id);
+    const { data: msgs } = ids.length
+      ? await db
+          .from("mensagens_chat")
+          .select("conversa_id,autor,texto,lida,created_at")
+          .in("conversa_id", ids)
+          .order("created_at", { ascending: false })
+          .limit(2000)
+      : { data: [] as any[] };
+    return (conversas ?? []).map((c) => {
+      const lista = (msgs ?? []).filter((m) => m.conversa_id === c.id);
+      return {
+        id: c.id,
+        nome: c.nome,
+        operador_codigo: c.operador_codigo,
+        ultima_mensagem_em: c.ultima_mensagem_em,
+        ultima: lista[0]?.texto ?? "",
+        nao_lidas: lista.filter((m) => m.autor === "paciente" && !m.lida).length,
+      } satisfies ConversaResumo;
+    });
+  });
+
+export const mensagensEquipe = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversaId: string; texto?: string }) => ({
+    conversaId: String(input.conversaId),
+    texto: String(input.texto ?? "").trim().slice(0, 2000),
+  }))
+  .handler(async ({ data, context }) => {
+    const { db, codigo } = await escopoEquipe(context);
+    const { data: conversa } = await db.from("conversas").select("*").eq("id", data.conversaId).maybeSingle();
+    if (!conversa) throw new Error("Conversa não encontrada.");
+    if (codigo && (conversa.operador_codigo ?? "").toLowerCase() !== codigo.toLowerCase())
+      throw new Error("Esta conversa é de outro operador.");
+    if (data.texto) {
+      const nome = codigo ? await nomeOperador(db, codigo) : "Atendimento";
+      await db
+        .from("mensagens_chat")
+        .insert({ conversa_id: conversa.id, autor: "equipe", autor_nome: nome, texto: data.texto });
+      await db.from("conversas").update({ ultima_mensagem_em: new Date().toISOString() }).eq("id", conversa.id);
+    }
+    await db
+      .from("mensagens_chat")
+      .update({ lida: true })
+      .eq("conversa_id", conversa.id)
+      .eq("autor", "paciente")
+      .eq("lida", false);
+    const { data: msgs } = await db
+      .from("mensagens_chat")
+      .select("id,autor,autor_nome,texto,created_at")
+      .eq("conversa_id", conversa.id)
+      .order("created_at", { ascending: true })
+      .limit(500);
+    return { nome: conversa.nome as string, mensagens: (msgs ?? []) as MensagemChat[] };
+  });
