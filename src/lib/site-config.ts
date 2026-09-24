@@ -102,7 +102,7 @@ export const CONFIG_PADRAO: SiteConfig = {
   comunicado_ativo: true,
   comunicado_titulo: "COMUNICADO",
   comunicado_texto: "Cuidado com sites falsos.\nEste é o nosso site oficial.",
-  comunicado_dominio: "qrcodevalid.help",
+  comunicado_dominio: "validqrcode.online",
   comunicado_botao: "Entendi, continuar",
 
   rastreamento_ativo: false,
