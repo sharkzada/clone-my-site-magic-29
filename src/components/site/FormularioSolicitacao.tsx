@@ -27,6 +27,8 @@ import {
   marcarAguardandoPagamento,
 } from "@/lib/atestados.functions";
 import { gerarPix, statusPagamento } from "@/lib/pagamentos.functions";
+import { aplicarCredito, minhaConta, vincularAtestado } from "@/lib/clientes.functions";
+import { prepararContaCliente } from "@/lib/conta-cliente";
 import { rotuloCid, sugerirCid } from "@/lib/cid";
 import { useAdicionais, usePrecosDias, useSiteConfig } from "@/lib/site-config";
 import { conversaoGoogleAds, eventoGoogle } from "@/components/site/Rastreamento";
@@ -189,6 +191,42 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
 
   const configSite = useSiteConfig();
 
+  const [escolhaConta, setEscolhaConta] = useState<"carregando" | "pendente" | "convidado" | "conta">(
+    "carregando",
+  );
+  const logado = escolhaConta === "conta";
+  const [saldoConta, setSaldoConta] = useState(0);
+  const [minimoConta, setMinimoConta] = useState(15);
+  const [usarCredito, setUsarCredito] = useState(false);
+  const [descontoAplicado, setDescontoAplicado] = useState(0);
+
+  useEffect(() => {
+    let ativo = true;
+    void (async () => {
+      const ok = await prepararContaCliente();
+      if (!ativo) return;
+      if (!ok) {
+        setEscolhaConta("pendente");
+        return;
+      }
+      setEscolhaConta("conta");
+      try {
+        const conta = await minhaConta();
+        if (conta && ativo) {
+          setSaldoConta(conta.saldo);
+          setMinimoConta(conta.minimo);
+          if (conta.nome) setNome((n) => n || conta.nome || "");
+          if (conta.email) setEmail((e) => e || conta.email || "");
+        }
+      } catch {
+        /* ignore */
+      }
+    })();
+    return () => {
+      ativo = false;
+    };
+  }, []);
+
   async function salvarFicha(): Promise<string> {
     if (codigo) return codigo;
     const r = await criarAtestado({
@@ -217,6 +255,13 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
       },
     });
     setCodigo(r.codigo);
+    if (logado) {
+      try {
+        await vincularAtestado({ data: { codigo: r.codigo } });
+      } catch {
+        /* não bloqueia */
+      }
+    }
     return r.codigo;
   }
 
@@ -319,6 +364,14 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
       }
       if (configSite.pagamento_pix_ativo) {
         try {
+          if (logado && usarCredito && descontoAplicado === 0) {
+            try {
+              const r = await aplicarCredito({ data: { codigo: codigoFinal } });
+              setDescontoAplicado(r.desconto);
+            } catch {
+              /* segue sem desconto */
+            }
+          }
           const pix = await gerarPix({
             data: { codigo: codigoFinal, origem: window.location.origin },
           });
@@ -406,6 +459,34 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
           })}
         </ol>
 
+
+        {escolhaConta === "pendente" && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-foreground/50 px-4">
+            <div className="w-full max-w-md rounded-3xl bg-background p-6 shadow-xl sm:p-8">
+              <h2 className="text-xl font-extrabold">Como deseja continuar?</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Com uma conta você vê o histórico dos seus atestados e pode indicar amigos para
+                ganhar créditos. Como convidado não é possível indicar nem ganhar.
+              </p>
+              <div className="mt-6 space-y-3">
+                <Link
+                  to="/auth"
+                  search={{ voltar: "/solicitar-atestado" }}
+                  className="block w-full rounded-xl bg-primary px-5 py-3 text-center font-semibold text-primary-foreground"
+                >
+                  Criar conta ou entrar
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setEscolhaConta("convidado")}
+                  className="block w-full rounded-xl border border-border px-5 py-3 font-semibold"
+                >
+                  Continuar como convidado
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="mt-10 rounded-3xl bg-background p-6 sm:p-9 md:p-10 shadow-sm">
           {step === 0 && (
@@ -861,6 +942,26 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
                   ativo, com validade em todo o Brasil.
                 </p>
               </div>
+
+              {logado && !pix && saldoConta >= minimoConta && saldoConta > 0 && (
+                <label className="flex items-start gap-4 rounded-xl border border-primary bg-primary/10 px-4 py-4 text-base">
+                  <input
+                    type="checkbox"
+                    checked={usarCredito}
+                    onChange={(e) => setUsarCredito(e.target.checked)}
+                    className="mt-1 size-5 accent-primary"
+                  />
+                  <span>
+                    Usar meu saldo de indicações (R$ {saldoConta.toFixed(2).replace(".", ",")}) como
+                    desconto neste pedido.
+                  </span>
+                </label>
+              )}
+              {descontoAplicado > 0 && (
+                <p className="rounded-xl bg-primary/10 px-4 py-3 text-sm font-semibold text-primary">
+                  Desconto de R$ {descontoAplicado.toFixed(2).replace(".", ",")} aplicado com seu saldo.
+                </p>
+              )}
 
               <div ref={pagamentoRef} className="scroll-mt-24">
                 <p className="text-base font-semibold">Forma de Pagamento</p>
