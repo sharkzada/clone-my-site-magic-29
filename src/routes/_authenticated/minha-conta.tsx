@@ -25,20 +25,12 @@ export const Route = createFileRoute("/_authenticated/minha-conta")({
 const brl = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 const MIN_SAQUE = 15;
 
-/** Link para novo atestado: usa o link do operador que atendeu o paciente, quando existe. */
-function LinkNovoAtestado({ className, children }: { className: string; children: React.ReactNode }) {
-  const op = typeof window !== "undefined" ? localStorage.getItem("validdoc_op") : null;
-  if (op) {
-    return (
-      <Link to="/consultar/$codigo" params={{ codigo: op }} className={className}>
-        {children}
-      </Link>
-    );
-  }
+/** Botão que abre o chat e o robô já inicia as perguntas do novo atestado. */
+function BotaoNovoAtestado({ className, children, onIniciar }: { className: string; children: React.ReactNode; onIniciar: () => void }) {
   return (
-    <Link to="/solicitar-atestado" className={className}>
+    <button onClick={onIniciar} className={className}>
       {children}
-    </Link>
+    </button>
   );
 }
 
@@ -65,6 +57,13 @@ function Conta() {
   const [conta, setConta] = useState<MinhaConta | null | undefined>(undefined);
   const [copiado, setCopiado] = useState(false);
   const [aba, setAba] = useState<Aba>("atestados");
+  // Cada clique em "Novo atestado" abre o chat e o robô já começa as perguntas.
+  const [iniciarChatTick, setIniciarChatTick] = useState(0);
+
+  function novoAtestado() {
+    setAba("chat");
+    setIniciarChatTick((t) => t + 1);
+  }
 
   function carregar() {
     void prepararContaCliente().then(() => minhaConta()).then(setConta).catch(() => setConta(null));
@@ -147,9 +146,12 @@ function Conta() {
             {conta.atestados.length === 0 ? (
               <div className="mt-4 rounded-2xl bg-surface p-5 text-center">
                 <p className="text-sm text-muted-foreground">Nenhum atestado ainda.</p>
-                <LinkNovoAtestado className="mt-3 inline-block rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+                <BotaoNovoAtestado
+                  onIniciar={novoAtestado}
+                  className="mt-3 inline-block rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+                >
                   Solicitar o primeiro
-                </LinkNovoAtestado>
+                </BotaoNovoAtestado>
               </div>
             ) : (
               <ul className="mt-3 divide-y divide-border">
@@ -174,15 +176,15 @@ function Conta() {
           <section className="rounded-3xl bg-background p-6 shadow-sm">
             <h2 className="text-lg font-bold">Solicitar atestado</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Preencha o formulário em poucos minutos: escolha o hospital ou UBS, informe o CID ou os
-              sintomas e receba o atestado com QR Code válido para apresentar.
+              Tudo acontece pelo chat: o nosso robô faz as perguntas rapidinho e o atendente já recebe
+              tudo pronto para emitir o seu atestado com QR Code válido.
             </p>
             <ol className="mt-4 space-y-2 text-sm">
               {[
-                "Escolha onde será apresentado (empresa, escola ou faculdade).",
-                "Informe o CID ou descreva os sintomas.",
-                "Gere o Pix e pague.",
-                "Pronto! Logo após o pagamento você recebe o atestado assinado automaticamente, sem precisar falar com ninguém.",
+                "Toque em \"Novo atestado\" para abrir o chat.",
+                "O robô do chat pergunta: onde vai apresentar, sintomas, dias de afastamento e seus dados.",
+                "O atendente recebe tudo pronto e gera o Pix.",
+                "Pronto! Logo após o pagamento você recebe o atestado assinado automaticamente na sua conta.",
               ].map((passo, i) => (
                 <li key={i} className="flex items-start gap-3 rounded-2xl bg-surface p-3">
                   <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{i + 1}</span>
@@ -191,15 +193,18 @@ function Conta() {
               ))}
             </ol>
             <p className="mt-3 text-xs text-muted-foreground">
-              O chat só é necessário se você quiser alguma personalização ou tirar outras dúvidas — nesse caso, você fala direto com o atendente responsável pela sua compra, na aba "Chat".
+              Quer um atestado personalizado (escola, empresa ou modelo diferente)? É só pedir no chat — o atendente é avisado na hora.
             </p>
-            <LinkNovoAtestado className="mt-5 block w-full rounded-xl bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground">
+            <BotaoNovoAtestado
+              onIniciar={novoAtestado}
+              className="mt-5 block w-full rounded-xl bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground"
+            >
               Novo atestado
-            </LinkNovoAtestado>
+            </BotaoNovoAtestado>
           </section>
         )}
 
-        {aba === "chat" && <ChatAtendimento embutido />}
+        {aba === "chat" && <ChatAtendimento embutido iniciarTick={iniciarChatTick} />}
 
         {aba === "saques" && (
           <SaqueSecao conta={conta} onAtualizado={carregar} />

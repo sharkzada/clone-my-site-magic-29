@@ -51,7 +51,7 @@ function token() {
 
 const hora = (d: string) => new Date(d).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
-export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
+export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutido?: boolean; iniciarTick?: number }) {
   const caminho = useRouterState({ select: (s) => s.location.pathname });
   const [aberto, setAberto] = useState(embutido);
   const [msgs, setMsgs] = useState<MensagemChat[]>([]);
@@ -215,6 +215,16 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
 
   useEffect(() => { fim.current?.scrollIntoView({ block: "end" }); }, [msgs.length, bot.length, aberto]);
 
+  // Disparado pela área da conta: o robô já inicia o questionário sozinho.
+  const iniciadoTick = useRef(0);
+  useEffect(() => {
+    if (iniciarTick > 0 && iniciarTick !== iniciadoTick.current) {
+      iniciadoTick.current = iniciarTick;
+      iniciar("padrao");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [iniciarTick]);
+
   if (!embutido && (caminho.startsWith("/pipa") || caminho.startsWith("/minha-conta"))) return null;
 
   const painel = (
@@ -261,7 +271,7 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
             </div>
           </div>
         ))}
-        {!atendido && bot.map((b) =>
+        {(roteiro || !atendido) && bot.map((b) =>
           b.texto.endsWith("\u0000") ? (
             <div key={b.id} className="flex justify-end">
               <div className="max-w-[80%] rounded-2xl rounded-tr-sm bg-primary px-3 py-2 text-sm text-primary-foreground shadow-sm">
