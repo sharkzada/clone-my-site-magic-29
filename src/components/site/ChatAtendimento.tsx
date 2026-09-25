@@ -6,6 +6,7 @@ import { comprimirImagem } from "@/lib/imagem-chat";
 import { AvisoNotificacoes } from "./AvisoNotificacoes";
 import { supabase } from "@/integrations/supabase/client";
 import { chatPaciente, type MensagemChat } from "@/lib/chat.functions";
+import { HOSPITAIS } from "@/lib/hospitais";
 
 const CHAVE_TOKEN = "validdoc_chat_token";
 const CHAVE_OP = "validdoc_op";
