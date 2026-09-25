@@ -6,6 +6,7 @@ import { comprimirImagem } from "@/lib/imagem-chat";
 import { AvisoNotificacoes } from "./AvisoNotificacoes";
 import { supabase } from "@/integrations/supabase/client";
 import { chatPaciente, type MensagemChat } from "@/lib/chat.functions";
+import { HOSPITAIS } from "@/lib/hospitais";
 
 const CHAVE_TOKEN = "validdoc_chat_token";
 const CHAVE_OP = "validdoc_op";
@@ -21,7 +22,7 @@ const PERGUNTAS_BASE: Pergunta[] = [
   { chave: "detalhes", rotulo: "Detalhes", texto: "Quer contar mais algum detalhe? Pode escrever abaixo.", pular: true },
   { chave: "inicio", rotulo: "Início dos sintomas", texto: "Quando os sintomas começaram?", opcoes: ["Hoje", "Ontem", "Há 2 dias", "Há 3 dias ou mais"] },
   { chave: "dias", rotulo: "Dias de afastamento", texto: "De quantos dias de afastamento você precisa?", opcoes: ["1", "2", "3", "5", "7", "10", "14", "15"] },
-  { chave: "hospital", rotulo: "Hospital/unidade", texto: "Tem preferência de hospital ou unidade? Escreva o nome ou pule.", pular: true },
+  { chave: "hospital", rotulo: "Hospital/unidade", texto: "Tem preferência de hospital ou unidade? Escolha abaixo ou pule.", opcoes: HOSPITAIS.map((h) => h.rotulo), pular: true },
   { chave: "nome", rotulo: "Nome completo", texto: "Qual o seu nome completo?" },
   { chave: "cpf", rotulo: "CPF", texto: "Qual o seu CPF?" },
   { chave: "nascimento", rotulo: "Nascimento", texto: "Qual a sua data de nascimento? (ex.: 15/03/1995)" },
