@@ -26,6 +26,7 @@ export type DadosAtestado = {
   medicoUf?: string | null;
   dataEmissao?: string | null;
   emitidoEm?: string | null;
+  textoCorpo?: string | null;
 };
 
 const MESES = [
