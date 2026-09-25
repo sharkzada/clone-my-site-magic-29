@@ -359,6 +359,8 @@ export type Database = {
       }
       conversas: {
         Row: {
+          aguardando_atendente: boolean
+          atendente_pedido_em: string | null
           cliente_id: string | null
           created_at: string
           id: string
@@ -368,6 +370,8 @@ export type Database = {
           ultima_mensagem_em: string
         }
         Insert: {
+          aguardando_atendente?: boolean
+          atendente_pedido_em?: string | null
           cliente_id?: string | null
           created_at?: string
           id?: string
@@ -377,6 +381,8 @@ export type Database = {
           ultima_mensagem_em?: string
         }
         Update: {
+          aguardando_atendente?: boolean
+          atendente_pedido_em?: string | null
           cliente_id?: string | null
           created_at?: string
           id?: string
