@@ -1,6 +1,6 @@
 import { comprimirImagem } from "@/lib/imagem-chat";
 import { useEffect, useRef, useState } from "react";
-import { Send } from "lucide-react";
+import { Camera, Send } from "lucide-react";
 import { AvisoNotificacoes } from "@/components/site/AvisoNotificacoes";
 import {
   listarConversas,
