@@ -43,6 +43,13 @@
       "when": 1790361888357,
       "tag": "0005_chat_imagem",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1790362710058,
+      "tag": "0006_chat_personalizado",
+      "breakpoints": true
     }
   ]
 }
