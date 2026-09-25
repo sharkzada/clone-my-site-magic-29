@@ -271,7 +271,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
             </div>
           </div>
         ))}
-        {!atendido && bot.map((b) =>
+        {(roteiro || !atendido) && bot.map((b) =>
           b.texto.endsWith("\u0000") ? (
             <div key={b.id} className="flex justify-end">
               <div className="max-w-[80%] rounded-2xl rounded-tr-sm bg-primary px-3 py-2 text-sm text-primary-foreground shadow-sm">
