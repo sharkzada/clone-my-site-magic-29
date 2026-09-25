@@ -25,20 +25,12 @@ export const Route = createFileRoute("/_authenticated/minha-conta")({
 const brl = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 const MIN_SAQUE = 15;
 
-/** Link para novo atestado: usa o link do operador que atendeu o paciente, quando existe. */
-function LinkNovoAtestado({ className, children }: { className: string; children: React.ReactNode }) {
-  const op = typeof window !== "undefined" ? localStorage.getItem("validdoc_op") : null;
-  if (op) {
-    return (
-      <Link to="/consultar/$codigo" params={{ codigo: op }} className={className}>
-        {children}
-      </Link>
-    );
-  }
+/** Botão que abre o chat e o robô já inicia as perguntas do novo atestado. */
+function BotaoNovoAtestado({ className, children, onIniciar }: { className: string; children: React.ReactNode; onIniciar: () => void }) {
   return (
-    <Link to="/solicitar-atestado" className={className}>
+    <button onClick={onIniciar} className={className}>
       {children}
-    </Link>
+    </button>
   );
 }
 
