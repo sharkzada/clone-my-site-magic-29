@@ -75,6 +75,7 @@ import { limparLogs, listarLogs, type RegistroLog } from "@/lib/logs.functions";
 import { PreviaAtestado } from "@/components/atestado/PreviaAtestado";
 import { ModelosPainel } from "@/components/admin/ModelosPainel";
 import { AtestadoRjPainel } from "@/components/admin/AtestadoRjPainel";
+import { AtestadoPersonalizadoPainel } from "@/components/admin/AtestadoPersonalizadoPainel";
 import { OperadoresPainel } from "@/components/admin/OperadoresPainel";
 import { ChatEquipe } from "@/components/admin/ChatEquipe";
 import { SaquesPainel } from "@/components/admin/SaquesPainel";
@@ -404,6 +405,7 @@ const ABAS = [
   { chave: "site", rotulo: "Conteúdo do site" },
   { chave: "personalizavel", rotulo: "Personalizável" },
   { chave: "atestado-rj", rotulo: "Atestado RJ" },
+  { chave: "personalizado", rotulo: "Atestado personalizado" },
   { chave: "operadores", rotulo: "Operadores" },
   { chave: "chat", rotulo: "Chat" },
   { chave: "saques", rotulo: "Saques" },
@@ -680,6 +682,11 @@ function Painel({
                   {aguardandoAtendimento}
                 </span>
               )}
+              {chave === "chat" && filaChat > 0 && (
+                <span className="ml-2 inline-flex min-w-5 animate-pulse items-center justify-center rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                  {filaChat}
+                </span>
+              )}
               {chave === "acessos" && acessosPendentes > 0 && (
                 <span className="ml-2 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] text-white">
                   {acessosPendentes}
@@ -704,6 +711,7 @@ function Painel({
         {aba === "site" && podeVerOperadores && <ConteudoSite ehAdmin={ehAdmin} />}
         {aba === "personalizavel" && podeVerOperadores && <ModelosPainel ehAdmin={ehAdmin} />}
         {aba === "atestado-rj" && <AtestadoRjPainel />}
+        {aba === "personalizado" && <AtestadoPersonalizadoPainel />}
         {aba === "operadores" && (podeVerOperadores || ehOperador) && (
           <OperadoresPainel restrito={!podeVerOperadores} />
         )}
