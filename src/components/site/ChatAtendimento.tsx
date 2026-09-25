@@ -13,6 +13,27 @@ const CHAVE_ATIVO = "validdoc_chat_ativo";
 
 type Bot = { id: string; texto: string; acao?: "formulario" | "atendente" };
 
+type Pergunta = { chave: string; rotulo: string; texto: string; opcoes?: string[]; multi?: boolean; pular?: boolean };
+const PERGUNTAS_BASE: Pergunta[] = [
+  { chave: "problema", rotulo: "Problema", texto: "Qual o seu problema de saúde?", opcoes: ["Gastroenterite", "Sintoma de coronavírus", "Estresse", "Enxaqueca", "Dor nas costas", "Cólica menstrual", "Cistite", "Resfriado / gripe", "Outros"] },
+  { chave: "diagnostico", rotulo: "Já diagnosticado por médico", texto: "Um médico já te diagnosticou essa doença pessoalmente?", opcoes: ["Sim", "Não", "Talvez"] },
+  { chave: "sintomas", rotulo: "Sintomas", texto: "Quais sintomas você está sentindo? Toque em todos que tiver e depois em \"Pronto\".", opcoes: ["Febre", "Náusea", "Diarreia", "Tosse sem catarro", "Tosse com catarro", "Mal-estar", "Fadiga", "Pressão arterial elevada", "O corpo não pode se mover livremente", "Evento estressante na vida", "Distúrbio do sono"], multi: true },
+  { chave: "detalhes", rotulo: "Detalhes", texto: "Quer contar mais algum detalhe? Pode escrever abaixo.", pular: true },
+  { chave: "inicio", rotulo: "Início dos sintomas", texto: "Quando os sintomas começaram?", opcoes: ["Hoje", "Ontem", "Há 2 dias", "Há 3 dias ou mais"] },
+  { chave: "dias", rotulo: "Dias de afastamento", texto: "De quantos dias de afastamento você precisa?", opcoes: ["1", "2", "3", "5", "7", "10", "14", "15"] },
+  { chave: "hospital", rotulo: "Hospital/unidade", texto: "Tem preferência de hospital ou unidade? Escreva o nome ou pule.", pular: true },
+  { chave: "nome", rotulo: "Nome completo", texto: "Qual o seu nome completo?" },
+  { chave: "cpf", rotulo: "CPF", texto: "Qual o seu CPF?" },
+  { chave: "nascimento", rotulo: "Nascimento", texto: "Qual a sua data de nascimento? (ex.: 15/03/1995)" },
+  { chave: "telefone", rotulo: "Telefone", texto: "Qual o seu telefone com DDD?" },
+  { chave: "cidade", rotulo: "Cidade/UF", texto: "Qual a sua cidade e estado? (ex.: Campinas - SP)" },
+];
+const PERGUNTAS_PERSONALIZADO: Pergunta[] = [
+  { chave: "finalidade", rotulo: "Para onde é", texto: "Para onde é o atestado personalizado?", opcoes: ["Escola / faculdade", "Trabalho", "Outro"] },
+  { chave: "descricao", rotulo: "O que precisa", texto: "Descreva como você precisa do atestado (hospital, logo, textos, datas…). Se tiver um modelo, pode mandar foto pela câmera 📷.", pular: true },
+];
+type Roteiro = { tipo: "padrao" | "personalizado"; perguntas: Pergunta[]; passo: number; respostas: Record<string, string>; selecionados: string[] };
+
 /** Abre o chat de qualquer lugar do site, opcionalmente com uma mensagem pronta. */
 export function abrirChat(opts: { mensagem?: string; operador?: string } = {}) {
   if (opts.operador) localStorage.setItem(CHAVE_OP, opts.operador);
@@ -40,12 +61,14 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
   const [aguardando, setAguardando] = useState(false);
   const [bot, setBot] = useState<Bot[]>([]);
   const [naoLidas, setNaoLidas] = useState(0);
+  const [roteiro, setRoteiro] = useState<Roteiro | null>(null);
+  const pergunta = roteiro ? roteiro.perguntas[roteiro.passo] : undefined;
   const fim = useRef<HTMLDivElement>(null);
   const ultimaEquipe = useRef<string | null | undefined>(undefined);
   const abertoRef = useRef(aberto);
   abertoRef.current = aberto;
 
-  const chamar = useCallback(async (t?: string, atendente = false, imagem?: string) => {
+  const chamar = useCallback(async (t?: string, atendente = false, imagem?: string, personalizado = false) => {
     const { data } = await supabase.auth.getSession();
     const r = await chatPaciente({
       data: {
@@ -55,6 +78,7 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
         texto: t ?? "",
         atendente,
         imagem: imagem ?? "",
+        personalizado,
       },
     });
     if (t || atendente || imagem) localStorage.setItem(CHAVE_ATIVO, "1");
@@ -90,31 +114,52 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
     }
   }, [chamar, aguardando]);
 
+  const falar = (texto: string, meu = false) =>
+    setBot((b) => [...b, { id: crypto.randomUUID(), texto: meu ? texto + "\u0000" : texto }]);
+
+  function iniciar(tipo: "padrao" | "personalizado") {
+    const perguntas = tipo === "padrao" ? PERGUNTAS_BASE : [...PERGUNTAS_PERSONALIZADO, ...PERGUNTAS_BASE];
+    falar(tipo === "padrao" ? "Fazer meu atestado!" : "Atestado personalizado!", true);
+    falar(
+      tipo === "padrao"
+        ? "Ótimo! Vou te fazer algumas perguntas rapidinhas aqui mesmo, e o atendente já recebe tudo pronto. 😉"
+        : "Perfeito! ⭐ Vou anotar tudo e avisar o atendente que é um atestado personalizado.",
+    );
+    falar(perguntas[0]!.texto);
+    setRoteiro({ tipo, perguntas, passo: 0, respostas: {}, selecionados: [] });
+  }
+
+  async function responder(valor: string) {
+    if (!roteiro || !pergunta) return;
+    const v = valor.trim() || "—";
+    falar(v, true);
+    const respostas = { ...roteiro.respostas, [pergunta.chave]: v };
+    const proximo = roteiro.passo + 1;
+    if (proximo < roteiro.perguntas.length) {
+      falar(roteiro.perguntas[proximo]!.texto);
+      setRoteiro({ ...roteiro, passo: proximo, respostas, selecionados: [] });
+      return;
+    }
+    setRoteiro(null);
+    const personalizado = roteiro.tipo === "personalizado";
+    const resumo = [
+      personalizado ? "⭐ PEDIDO DE ATESTADO PERSONALIZADO" : "📋 PEDIDO DE ATESTADO",
+      ...roteiro.perguntas.map((p) => `${p.rotulo}: ${respostas[p.chave] ?? "—"}`),
+    ].join("\n");
+    setEnviando(true);
+    try {
+      await chamar(resumo, true, undefined, personalizado);
+      falar("Prontinho! ✅ Enviei suas respostas e você entrou na fila. 🔔 O atendente já recebeu tudo e vai responder aqui em instantes. Ative as notificações para não perder a resposta.");
+    } catch {
+      falar("Não consegui enviar agora. Tente de novo em instantes.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
   function opcao(tipo: "fazer" | "atendente" | "personalizado") {
     if (tipo === "atendente") return void falarComAtendente();
-    if (tipo === "fazer") {
-      setBot((b) => [
-        ...b,
-        { id: crypto.randomUUID(), texto: "Fazer meu atestado!" + "\u0000" },
-        {
-          id: crypto.randomUUID(),
-          texto:
-            "Ótimo! É rapidinho: preencha o formulário, pague o Pix e receba o atestado assinado na hora, direto na sua conta. Sem precisar falar com ninguém.",
-          acao: "formulario",
-        },
-      ]);
-    } else {
-      setBot((b) => [
-        ...b,
-        { id: crypto.randomUUID(), texto: "Atestado personalizado!" + "\u0000" },
-        {
-          id: crypto.randomUUID(),
-          texto:
-            "Fazemos atestado personalizado: hospital, logo e textos do jeito que você precisa. Um atendente monta com você e envia direto para a sua conta.",
-          acao: "atendente",
-        },
-      ]);
-    }
+    iniciar(tipo === "fazer" ? "padrao" : "personalizado");
   }
 
   const enviar = useCallback(
@@ -256,7 +301,40 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
         )}
         <div ref={fim} />
       </div>
-      {!atendido && <div className="flex flex-wrap gap-1.5 border-t border-border bg-background px-2 pt-2">
+      {pergunta && (
+        <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto border-t border-border bg-background px-2 pt-2">
+          {pergunta.opcoes?.map((o) => {
+            const sel = roteiro!.selecionados.includes(o);
+            return (
+              <button
+                key={o}
+                onClick={() =>
+                  pergunta.multi
+                    ? setRoteiro({ ...roteiro!, selecionados: sel ? roteiro!.selecionados.filter((x) => x !== o) : [...roteiro!.selecionados, o] })
+                    : void responder(o)
+                }
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${sel ? "border-primary bg-primary text-primary-foreground" : "border-primary/40 text-primary"}`}
+              >
+                {o}
+              </button>
+            );
+          })}
+          {pergunta.multi && (
+            <button onClick={() => void responder(roteiro!.selecionados.join(", "))} className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">
+              Pronto ✓
+            </button>
+          )}
+          {pergunta.pular && (
+            <button onClick={() => void responder("—")} className="rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground">
+              Pular
+            </button>
+          )}
+          <button onClick={() => { setRoteiro(null); falar("Tudo bem, cancelei as perguntas. Escolha outra opção abaixo."); }} className="rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground">
+            Cancelar
+          </button>
+        </div>
+      )}
+      {!atendido && !roteiro && <div className="flex flex-wrap gap-1.5 border-t border-border bg-background px-2 pt-2">
         <button onClick={() => opcao("fazer")} className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary">
           <FileText className="size-3.5" /> Fazer meu atestado!
         </button>
@@ -270,7 +348,10 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void enviar(texto);
+          if (roteiro && texto.trim()) {
+            void responder(texto);
+            setTexto("");
+          } else void enviar(texto);
         }}
         className="flex gap-2 bg-background p-2"
       >
@@ -287,7 +368,7 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
         <input
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
-          placeholder="Digite uma mensagem"
+          placeholder={pergunta ? "Digite sua resposta" : "Digite uma mensagem"}
           className="flex-1 rounded-full border border-border bg-surface px-4 py-2 text-sm outline-none focus:border-primary"
         />
         <button
