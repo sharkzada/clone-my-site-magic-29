@@ -28,12 +28,13 @@ export type ConversaResumo = {
   nao_lidas: number;
   aguardando: boolean;
   atendente_pedido_em: string | null;
+  personalizado: boolean;
 };
 
 /** Chat do paciente/afiliado (com conta Google) ou convidado (token guardado no navegador). */
 export const chatPaciente = createServerFn({ method: "POST" })
   .inputValidator(
-    (input: { token: string; jwt?: string; operador?: string; nome?: string; texto?: string; atendente?: boolean; imagem?: string }) => ({
+    (input: { token: string; jwt?: string; operador?: string; nome?: string; texto?: string; atendente?: boolean; imagem?: string; personalizado?: boolean }) => ({
       imagem: limparImagem(input.imagem),
       token: String(input.token ?? "").slice(0, 80),
       jwt: input.jwt ? String(input.jwt) : "",
@@ -41,6 +42,7 @@ export const chatPaciente = createServerFn({ method: "POST" })
       nome: String(input.nome ?? "").trim().slice(0, 60),
       texto: String(input.texto ?? "").trim().slice(0, 2000),
       atendente: input.atendente === true,
+      personalizado: input.personalizado === true,
     }),
   )
   .handler(async ({ data }) => {
@@ -82,6 +84,7 @@ export const chatPaciente = createServerFn({ method: "POST" })
           nome: nome || "Visitante",
           operador_codigo: operador || null,
           ...(data.atendente ? { aguardando_atendente: true, atendente_pedido_em: new Date().toISOString() } : {}),
+          ...(data.personalizado ? { personalizado: true } : {}),
         })
         .select("*")
         .single();
@@ -90,6 +93,11 @@ export const chatPaciente = createServerFn({ method: "POST" })
     } else if (!conversa.operador_codigo && operador) {
       await db.from("conversas").update({ operador_codigo: operador }).eq("id", conversa.id);
       conversa.operador_codigo = operador;
+    }
+
+    if (data.personalizado && !conversa!.personalizado) {
+      await db.from("conversas").update({ personalizado: true }).eq("id", conversa!.id);
+      conversa!.personalizado = true;
     }
 
     if (data.atendente && !conversa!.aguardando_atendente) {
@@ -170,6 +178,7 @@ export const listarConversas = createServerFn({ method: "POST" })
         nao_lidas: lista.filter((m) => m.autor === "paciente" && !m.lida).length,
         aguardando: Boolean(c.aguardando_atendente),
         atendente_pedido_em: c.atendente_pedido_em ?? null,
+        personalizado: Boolean(c.personalizado),
       } satisfies ConversaResumo;
     });
     return lista.sort((a, b) => Number(b.aguardando) - Number(a.aguardando));

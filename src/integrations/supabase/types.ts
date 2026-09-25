@@ -369,6 +369,7 @@ export type Database = {
           id: string
           nome: string
           operador_codigo: string | null
+          personalizado: boolean
           token_acesso: string | null
           ultima_mensagem_em: string
         }
@@ -380,6 +381,7 @@ export type Database = {
           id?: string
           nome?: string
           operador_codigo?: string | null
+          personalizado?: boolean
           token_acesso?: string | null
           ultima_mensagem_em?: string
         }
@@ -391,6 +393,7 @@ export type Database = {
           id?: string
           nome?: string
           operador_codigo?: string | null
+          personalizado?: boolean
           token_acesso?: string | null
           ultima_mensagem_em?: string
         }
