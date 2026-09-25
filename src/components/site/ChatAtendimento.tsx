@@ -74,7 +74,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const abertoRef = useRef(aberto);
   abertoRef.current = aberto;
 
-  const chamar = useCallback(async (t?: string, atendente = false, imagem?: string, personalizado = false) => {
+  const chamar = useCallback(async (t?: string, atendente = false, imagem?: string, personalizado = false, pedido?: Record<string, string>) => {
     const { data } = await supabase.auth.getSession();
     const r = await chatPaciente({
       data: {
@@ -85,6 +85,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
         atendente,
         imagem: imagem ?? "",
         personalizado,
+        ...(pedido ? { pedido } : {}),
       },
     });
     if (t || atendente || imagem) localStorage.setItem(CHAVE_ATIVO, "1");
@@ -159,7 +160,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     ].join("\n");
     setEnviando(true);
     try {
-      await chamar(resumo, true, undefined, personalizado);
+      await chamar(resumo, true, undefined, personalizado, respostas);
       falar("Prontinho! ✅ Enviei suas respostas e você entrou na fila. 🔔 O atendente já recebeu tudo e vai responder aqui em instantes. Ative as notificações para não perder a resposta.");
     } catch {
       falar("Não consegui enviar agora. Tente de novo em instantes.");

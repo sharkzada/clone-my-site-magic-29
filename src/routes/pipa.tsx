@@ -814,9 +814,13 @@ function Painel({
                   <tr key={item.id} className="border-t border-border align-middle">
                     <td className="px-3 py-3 font-mono text-xs font-semibold">
                       {item.codigo}
-                      {item.operador_codigo && (
+                      {item.operador_codigo ? (
                         <span className="mt-1 block rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary">
                           {item.regiao ?? ""} · {nomesOperadores[item.operador_codigo] ?? item.operador_codigo}
+                        </span>
+                      ) : (
+                        <span className="mt-1 block rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-bold text-destructive">
+                          Sem responsável
                         </span>
                       )}
                     </td>
@@ -2135,9 +2139,13 @@ function Solicitados({
               <p className="flex flex-wrap items-center gap-2 font-semibold">
                 {item.paciente_nome}{" "}
                 <span className="font-mono text-xs text-muted-foreground">{item.codigo}</span>
-                {item.operador_codigo && (
+                {item.operador_codigo ? (
                   <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-bold uppercase text-primary">
                     {item.regiao ?? ""} · {nomesOperadores[item.operador_codigo] ?? item.operador_codigo}
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-[11px] font-bold text-destructive">
+                    Sem responsável
                   </span>
                 )}
                 {item.pagamento_status === "pago" ? (

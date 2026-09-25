@@ -34,7 +34,11 @@ export type ConversaResumo = {
 /** Chat do paciente/afiliado (com conta Google) ou convidado (token guardado no navegador). */
 export const chatPaciente = createServerFn({ method: "POST" })
   .inputValidator(
-    (input: { token: string; jwt?: string; operador?: string; nome?: string; texto?: string; atendente?: boolean; imagem?: string; personalizado?: boolean }) => ({
+    (input: { token: string; jwt?: string; operador?: string; nome?: string; texto?: string; atendente?: boolean; imagem?: string; personalizado?: boolean; pedido?: Record<string, string> }) => ({
+      pedido:
+        input.pedido && typeof input.pedido === "object"
+          ? Object.fromEntries(Object.entries(input.pedido).slice(0, 30).map(([k, val]) => [String(k).slice(0, 30), String(val ?? "").slice(0, 1000)]))
+          : null,
       imagem: limparImagem(input.imagem),
       token: String(input.token ?? "").slice(0, 80),
       jwt: input.jwt ? String(input.jwt) : "",
@@ -109,6 +113,11 @@ export const chatPaciente = createServerFn({ method: "POST" })
       conversa!.aguardando_atendente = true;
     }
 
+    if (data.pedido && !conversa!.atestado_id) {
+      const id = await criarPedidoDoChat(db, data.pedido, conversa!, clienteId);
+      if (id) conversa!.atestado_id = id;
+    }
+
     if (data.texto || data.imagem) {
       const { error } = await db.from("mensagens_chat").insert({
         conversa_id: conversa!.id,
@@ -133,6 +142,56 @@ export const chatPaciente = createServerFn({ method: "POST" })
       aguardando: Boolean(conversa!.aguardando_atendente),
     };
   });
+
+async function criarPedidoDoChat(
+  db: Awaited<ReturnType<typeof clienteAdmin>>,
+  p: Record<string, string>,
+  conversa: any,
+  clienteId: string | null,
+) {
+  const v = (k: string, max = 200) => {
+    const s = String(p[k] ?? "").trim();
+    return s && s !== "—" ? s.slice(0, max) : null;
+  };
+  const dias = Math.min(30, Math.max(1, parseInt(v("dias") ?? "1", 10) || 1));
+  const { data: preco } = await db.from("precos_dias").select("preco").eq("dias", dias).maybeSingle();
+  const nasc = v("nascimento")?.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const inicioMap: Record<string, number> = { Hoje: 0, Ontem: 1, "Há 2 dias": 2, "Há 3 dias ou mais": 3 };
+  const ini = inicioMap[v("inicio") ?? ""];
+  const inicio = ini === undefined ? null : new Date(Date.now() - ini * 86400000).toISOString().slice(0, 10);
+  const cid = v("cidade") ?? "";
+  const m = cid.match(/^(.*)\s-\s([A-Za-z]{2})$/);
+  const extrasDetalhe = [v("finalidade") && `Para: ${v("finalidade")}`, v("descricao") && `Pedido: ${v("descricao")}`, v("detalhes")]
+    .filter(Boolean)
+    .join("\n");
+  const { data: novo, error } = await db
+    .from("atestados")
+    .insert({
+      paciente_nome: v("nome", 120) ?? conversa.nome ?? "Paciente",
+      cpf: v("cpf", 20),
+      telefone: v("telefone", 30) ?? "-",
+      nascimento: nasc ? `${nasc[3]}-${nasc[2]}-${nasc[1]}` : null,
+      cidade: m ? m[1]!.slice(0, 80) : cid.slice(0, 80) || null,
+      estado: m ? m[2]!.toUpperCase() : null,
+      problema: v("problema", 80),
+      diagnostico_previo: v("diagnostico", 20),
+      sintomas: (v("sintomas") ?? "").split(",").map((s) => s.trim()).filter((s) => s && s !== "—").slice(0, 30),
+      detalhes: extrasDetalhe || null,
+      inicio_sintomas: inicio,
+      dias,
+      hospital: v("hospital", 120),
+      valor: Number(preco?.preco ?? 0),
+      operador_codigo: conversa.operador_codigo || null,
+      cliente_id: clienteId,
+      emitido_em: new Date().toISOString(),
+    } as never)
+    .select("id")
+    .single();
+  if (error || !novo) return null;
+  const id = (novo as { id: string }).id;
+  await db.from("conversas").update({ atestado_id: id } as never).eq("id", conversa.id);
+  return id;
+}
 
 async function nomeOperador(db: Awaited<ReturnType<typeof clienteAdmin>>, codigo: string | null) {
   if (!codigo) return null;
@@ -215,6 +274,13 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
           ...(codigo && !conversa.operador_codigo ? { operador_codigo: codigo } : {}),
         })
         .eq("id", conversa.id);
+      if (codigo && !conversa.operador_codigo && conversa.atestado_id) {
+        await db
+          .from("atestados")
+          .update({ operador_codigo: codigo.toLowerCase() } as never)
+          .eq("id", conversa.atestado_id)
+          .is("operador_codigo", null);
+      }
     }
     await db
       .from("mensagens_chat")
