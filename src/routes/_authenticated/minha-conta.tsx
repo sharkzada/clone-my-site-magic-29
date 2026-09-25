@@ -25,6 +25,23 @@ export const Route = createFileRoute("/_authenticated/minha-conta")({
 const brl = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 const MIN_SAQUE = 15;
 
+/** Link para novo atestado: usa o link do operador que atendeu o paciente, quando existe. */
+function LinkNovoAtestado({ className, children }: { className: string; children: React.ReactNode }) {
+  const op = typeof window !== "undefined" ? localStorage.getItem("validdoc_op") : null;
+  if (op) {
+    return (
+      <Link to="/consultar/$codigo" params={{ codigo: op }} className={className}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <Link to="/solicitar-atestado" className={className}>
+      {children}
+    </Link>
+  );
+}
+
 const TIPOS_CHAVE = ["CPF", "CNPJ", "E-mail", "Telefone", "Chave aleatória"];
 
 const STATUS_SAQUE: Record<string, string> = {
@@ -130,9 +147,9 @@ function Conta() {
             {conta.atestados.length === 0 ? (
               <div className="mt-4 rounded-2xl bg-surface p-5 text-center">
                 <p className="text-sm text-muted-foreground">Nenhum atestado ainda.</p>
-                <Link to="/solicitar-atestado" className="mt-3 inline-block rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+                <LinkNovoAtestado className="mt-3 inline-block rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
                   Solicitar o primeiro
-                </Link>
+                </LinkNovoAtestado>
               </div>
             ) : (
               <ul className="mt-3 divide-y divide-border">
@@ -176,9 +193,9 @@ function Conta() {
             <p className="mt-3 text-xs text-muted-foreground">
               O chat só é necessário se você quiser alguma personalização ou tirar outras dúvidas — nesse caso, você fala direto com o atendente responsável pela sua compra, na aba "Chat".
             </p>
-            <Link to="/solicitar-atestado" className="mt-5 block w-full rounded-xl bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground">
+            <LinkNovoAtestado className="mt-5 block w-full rounded-xl bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground">
               Novo atestado
-            </Link>
+            </LinkNovoAtestado>
           </section>
         )}
 

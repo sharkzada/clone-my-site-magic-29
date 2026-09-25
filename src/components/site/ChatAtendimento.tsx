@@ -226,14 +226,23 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
           ) : (
             <div key={b.id} className="max-w-[85%] rounded-2xl rounded-tl-sm bg-background px-3 py-2 text-sm shadow-sm">
               {b.texto}
-              {b.acao === "formulario" && (
-                <Link
-                  to="/solicitar-atestado"
-                  className="mt-2 block rounded-xl bg-primary px-3 py-2 text-center text-xs font-semibold text-primary-foreground"
-                >
-                  Preencher meu atestado agora
-                </Link>
-              )}
+              {b.acao === "formulario" &&
+                (operador ? (
+                  <Link
+                    to="/consultar/$codigo"
+                    params={{ codigo: operador }}
+                    className="mt-2 block rounded-xl bg-primary px-3 py-2 text-center text-xs font-semibold text-primary-foreground"
+                  >
+                    Preencher meu atestado agora
+                  </Link>
+                ) : (
+                  <Link
+                    to="/solicitar-atestado"
+                    className="mt-2 block rounded-xl bg-primary px-3 py-2 text-center text-xs font-semibold text-primary-foreground"
+                  >
+                    Preencher meu atestado agora
+                  </Link>
+                ))}
               {b.acao === "atendente" && (
                 <button
                   onClick={() => void falarComAtendente()}
