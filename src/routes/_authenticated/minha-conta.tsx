@@ -147,9 +147,9 @@ function Conta() {
             {conta.atestados.length === 0 ? (
               <div className="mt-4 rounded-2xl bg-surface p-5 text-center">
                 <p className="text-sm text-muted-foreground">Nenhum atestado ainda.</p>
-                <Link to="/solicitar-atestado" className="mt-3 inline-block rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+                <LinkNovoAtestado className="mt-3 inline-block rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
                   Solicitar o primeiro
-                </Link>
+                </LinkNovoAtestado>
               </div>
             ) : (
               <ul className="mt-3 divide-y divide-border">
@@ -193,9 +193,9 @@ function Conta() {
             <p className="mt-3 text-xs text-muted-foreground">
               O chat só é necessário se você quiser alguma personalização ou tirar outras dúvidas — nesse caso, você fala direto com o atendente responsável pela sua compra, na aba "Chat".
             </p>
-            <Link to="/solicitar-atestado" className="mt-5 block w-full rounded-xl bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground">
+            <LinkNovoAtestado className="mt-5 block w-full rounded-xl bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground">
               Novo atestado
-            </Link>
+            </LinkNovoAtestado>
           </section>
         )}
 
