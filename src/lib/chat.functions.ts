@@ -82,7 +82,19 @@ export const chatPaciente = createServerFn({ method: "POST" })
       conversa.operador_codigo = operador;
     }
 
-XX, autor_nome: conversa!.nome, texto: data.texto });
+    if (data.atendente && !conversa!.aguardando_atendente) {
+      const agora = new Date().toISOString();
+      await db
+        .from("conversas")
+        .update({ aguardando_atendente: true, atendente_pedido_em: agora, ultima_mensagem_em: agora })
+        .eq("id", conversa!.id);
+      conversa!.aguardando_atendente = true;
+    }
+
+    if (data.texto) {
+      const { error } = await db
+        .from("mensagens_chat")
+        .insert({ conversa_id: conversa!.id, autor: "paciente", autor_nome: conversa!.nome, texto: data.texto });
       if (error) throw new Error("Não foi possível enviar a mensagem.");
       await db.from("conversas").update({ ultima_mensagem_em: new Date().toISOString() }).eq("id", conversa!.id);
     }
