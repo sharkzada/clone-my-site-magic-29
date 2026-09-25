@@ -29,6 +29,7 @@ export type AtestadoRegistro = {
   medico_uf: string | null;
   data_emissao: string | null;
   observacoes_admin: string | null;
+  texto_corpo?: string | null;
   conferido?: boolean;
   pagamento_status?: string | null;
   modelo_id?: string | null;

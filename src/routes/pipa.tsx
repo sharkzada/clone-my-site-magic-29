@@ -81,7 +81,7 @@ import { AtestadoPersonalizadoPainel } from "@/components/admin/AtestadoPersonal
 import { OperadoresPainel } from "@/components/admin/OperadoresPainel";
 import { ChatEquipe } from "@/components/admin/ChatEquipe";
 import { SaquesPainel } from "@/components/admin/SaquesPainel";
-import { useModeloPorId } from "@/lib/modelos";
+import { useModeloPorId, MODELO_PADRAO, PLACEHOLDERS } from "@/lib/modelos";
 import { useNomesOperadores } from "@/lib/operadores";
 
 import { CampoCid } from "@/components/CampoCid";
@@ -986,6 +986,7 @@ function Painel({
               medicoUf: previa.medico_uf,
               dataEmissao: previa.data_emissao,
               emitidoEm: previa.emitido_em ?? null,
+              textoCorpo: previa.texto_corpo ?? null,
             }}
           />
         </Modal>
@@ -1264,6 +1265,7 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
       }
     }
     base["observacoes_admin"] = item.observacoes_admin ?? "";
+    base["texto_corpo"] = item.texto_corpo ?? "";
     return base;
   }, [item]);
 
@@ -1368,6 +1370,27 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
         )}
 
       </div>
+      <label className="block text-xs font-semibold">
+        <span className="flex items-center justify-between gap-3">
+          Texto do atestado (opcional)
+          <button
+            type="button"
+            onClick={() => setForm({ ...form, texto_corpo: MODELO_PADRAO.texto_corpo })}
+            className="text-[11px] font-semibold text-primary underline"
+          >
+            Preencher com o texto padrão
+          </button>
+        </span>
+        <textarea
+          rows={4}
+          value={form["texto_corpo"] ?? ""}
+          onChange={(e) => setForm({ ...form, texto_corpo: e.target.value })}
+          className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+        />
+        <span className="mt-1 block text-[11px] font-normal text-muted-foreground">
+          Marcadores disponíveis: {PLACEHOLDERS.map((p) => p.chave).join("")}
+        </span>
+      </label>
       <label className="block text-xs font-semibold">
         Observações internas
         <textarea

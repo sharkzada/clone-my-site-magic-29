@@ -29,6 +29,13 @@
       "when": 1790358924924,
       "tag": "0003_fila_atendimento_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1790361174704,
+      "tag": "0004_atestado_texto_corpo",
+      "breakpoints": true
     }
   ]
 }

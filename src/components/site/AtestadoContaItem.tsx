@@ -53,6 +53,7 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
           medicoUf: s("medico_uf"),
           dataEmissao: s("data_emissao"),
           emitidoEm: s("emitido_em"),
+          textoCorpo: s("texto_corpo"),
         },
         ...(r.modelo ? { modelo: r.modelo as unknown as ModeloAtestado } : {}),
       });

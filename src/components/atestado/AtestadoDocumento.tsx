@@ -26,6 +26,7 @@ export type DadosAtestado = {
   medicoUf?: string | null;
   dataEmissao?: string | null;
   emitidoEm?: string | null;
+  textoCorpo?: string | null;
 };
 
 const MESES = [
@@ -252,11 +253,17 @@ export function AtestadoDocumento({
         {/* Corpo */}
         <Zona campo="texto_corpo" className="mt-[4.5cqw]">
           <p className="whitespace-pre-line text-justify text-[2cqw] leading-[2]">
-            Atesto que atendi nesta data o(a) Sr(a){" "}
-            <span className="font-bold">{valores['paciente']}</span>, portador do CPF{" "}
-            <span className="font-bold">{valores['cpf']}</span>, sendo necessário seu afastamento do
-            local de trabalho por {valores['dias']} ({valores['dias_extenso']}) dia(s), a partir de{" "}
-            {valores['inicio']}, tendo como causa do atendimento o código abaixo:
+            {dados.textoCorpo?.trim() ? (
+              preencher(dados.textoCorpo, valores)
+            ) : (
+              <>
+                Atesto que atendi nesta data o(a) Sr(a){" "}
+                <span className="font-bold">{valores['paciente']}</span>, portador do CPF{" "}
+                <span className="font-bold">{valores['cpf']}</span>, sendo necessário seu afastamento
+                do local de trabalho por {valores['dias']} ({valores['dias_extenso']}) dia(s), a
+                partir de {valores['inicio']}, tendo como causa do atendimento o código abaixo:
+              </>
+            )}
           </p>
         </Zona>
 

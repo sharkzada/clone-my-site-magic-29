@@ -280,6 +280,7 @@ export const salvarAtestado = createServerFn({ method: "POST" })
       "data_emissao",
       "inicio_sintomas",
       "observacoes_admin",
+      "texto_corpo",
       "valor",
       "status",
     ];
