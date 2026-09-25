@@ -167,6 +167,7 @@ export type Database = {
           sintomas: string[]
           status: Database["public"]["Enums"]["atestado_status"]
           telefone: string
+          texto_corpo: string | null
           updated_at: string
           validado_em: string | null
           validado_por: string | null
@@ -216,6 +217,7 @@ export type Database = {
           sintomas?: string[]
           status?: Database["public"]["Enums"]["atestado_status"]
           telefone: string
+          texto_corpo?: string | null
           updated_at?: string
           validado_em?: string | null
           validado_por?: string | null
@@ -265,6 +267,7 @@ export type Database = {
           sintomas?: string[]
           status?: Database["public"]["Enums"]["atestado_status"]
           telefone?: string
+          texto_corpo?: string | null
           updated_at?: string
           validado_em?: string | null
           validado_por?: string | null

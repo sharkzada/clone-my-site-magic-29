@@ -1,0 +1,1 @@
+ALTER TABLE public.atestados ADD COLUMN IF NOT EXISTS texto_corpo text;
