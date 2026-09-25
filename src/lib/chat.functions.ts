@@ -173,7 +173,7 @@ async function criarPedidoDoChat(
       paciente_nome: v("nome", 120) ?? conversa.nome ?? "Paciente",
       cpf: v("cpf", 20),
       telefone: v("telefone", 30) ?? "-",
-      nascimento: nasc ? `${nasc[3]}-${nasc[2]}-${nasc[1]}` : null,
+      nascimento,
       cidade: m ? m[1]!.slice(0, 80) : cid.slice(0, 80) || null,
       estado: m ? m[2]!.toUpperCase() : null,
       problema: v("problema", 80),
