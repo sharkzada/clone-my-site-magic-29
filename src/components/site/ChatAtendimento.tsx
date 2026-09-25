@@ -27,7 +27,7 @@ const PERGUNTAS_BASE: Pergunta[] = [
   { chave: "cpf", rotulo: "CPF", texto: "Qual o seu CPF?" },
   { chave: "nascimento", rotulo: "Nascimento", texto: "Qual a sua data de nascimento?" },
   { chave: "telefone", rotulo: "Telefone", texto: "Qual o seu telefone com DDD?" },
-  { chave: "cidade", rotulo: "Cidade/UF", texto: "Qual a sua cidade e estado? (ex.: Campinas - SP)" },
+  { chave: "cidade", rotulo: "Cidade/UF", texto: "Qual a sua cidade e estado? Selecione abaixo ou digite." },
 ];
 const PERGUNTAS_PERSONALIZADO: Pergunta[] = [
   { chave: "finalidade", rotulo: "Para onde é", texto: "Para onde é o atestado personalizado?", opcoes: ["Escola / faculdade", "Trabalho", "Outro"] },
@@ -63,6 +63,9 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const [bot, setBot] = useState<Bot[]>([]);
   const [naoLidas, setNaoLidas] = useState(0);
   const [roteiro, setRoteiro] = useState<Roteiro | null>(null);
+  const [cidadeUfSel, setCidadeUfSel] = useState("");
+  const [cidadeSel, setCidadeSel] = useState("");
+  const { cidades: cidadesUf, carregando: carregandoCidades } = useCidades(cidadeUfSel);
   const pergunta = roteiro ? roteiro.perguntas[roteiro.passo] : undefined;
   const fim = useRef<HTMLDivElement>(null);
   const ultimaEquipe = useRef<string | null | undefined>(undefined);
