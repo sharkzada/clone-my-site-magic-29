@@ -190,7 +190,7 @@ async function criarPedidoDoChat(
     } as never)
     .select("id")
     .single();
-  if (error || !novo) return null;
+  if (error || !novo) throw new Error(`Não foi possível registrar o pedido: ${error?.message ?? "erro desconhecido"}`);
   const id = (novo as { id: string }).id;
   await db.from("conversas").update({ atestado_id: id } as never).eq("id", conversa.id);
   return id;
