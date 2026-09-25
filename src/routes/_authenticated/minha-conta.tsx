@@ -57,6 +57,13 @@ function Conta() {
   const [conta, setConta] = useState<MinhaConta | null | undefined>(undefined);
   const [copiado, setCopiado] = useState(false);
   const [aba, setAba] = useState<Aba>("atestados");
+  // Cada clique em "Novo atestado" abre o chat e o robô já começa as perguntas.
+  const [iniciarChatTick, setIniciarChatTick] = useState(0);
+
+  function novoAtestado() {
+    setAba("chat");
+    setIniciarChatTick((t) => t + 1);
+  }
 
   function carregar() {
     void prepararContaCliente().then(() => minhaConta()).then(setConta).catch(() => setConta(null));
