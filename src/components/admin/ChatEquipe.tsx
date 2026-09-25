@@ -72,6 +72,9 @@ export function ChatEquipe() {
                 {c.aguardando && (
                   <span className="animate-pulse rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">Na fila</span>
                 )}
+                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                  {c.operador_codigo ? c.operador_codigo : "Livre"}
+                </span>
                 <span className="text-[10px] text-muted-foreground">{hora(c.ultima_mensagem_em)}</span>
               </div>
               <div className="flex items-center gap-2">
