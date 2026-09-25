@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { FileText, Headset, MessageCircle, Send, Sparkles as Estrela, X } from "lucide-react";
+import { Camera, FileText, Headset, MessageCircle, Send, Sparkles as Estrela, X } from "lucide-react";
 import { notificar } from "@/lib/notificar";
+import { comprimirImagem } from "@/lib/imagem-chat";
 import { AvisoNotificacoes } from "./AvisoNotificacoes";
 import { supabase } from "@/integrations/supabase/client";
 import { chatPaciente, type MensagemChat } from "@/lib/chat.functions";
@@ -44,7 +45,7 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
   const abertoRef = useRef(aberto);
   abertoRef.current = aberto;
 
-  const chamar = useCallback(async (t?: string, atendente = false) => {
+  const chamar = useCallback(async (t?: string, atendente = false, imagem?: string) => {
     const { data } = await supabase.auth.getSession();
     const r = await chatPaciente({
       data: {
@@ -53,15 +54,16 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
         operador: localStorage.getItem(CHAVE_OP) ?? "",
         texto: t ?? "",
         atendente,
+        imagem: imagem ?? "",
       },
     });
-    if (t || atendente) localStorage.setItem(CHAVE_ATIVO, "1");
+    if (t || atendente || imagem) localStorage.setItem(CHAVE_ATIVO, "1");
     const equipe = r.mensagens.filter((m) => m.autor === "equipe");
     const ultima = equipe[equipe.length - 1]?.id ?? null;
     if (ultimaEquipe.current !== undefined && ultima && ultima !== ultimaEquipe.current) {
       const nova = equipe[equipe.length - 1]!;
       if (!abertoRef.current || document.hidden) {
-        notificar(nova.autor_nome || "Atendimento ValidDoc", nova.texto.slice(0, 120));
+        notificar(nova.autor_nome || "Atendimento ValidDoc", nova.texto.slice(0, 120) || "📷 Foto");
       }
       if (!abertoRef.current) setNaoLidas((n) => n + 1);
     }
@@ -129,6 +131,24 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
     [chamar],
   );
 
+  const fotoRef = useRef<HTMLInputElement>(null);
+  async function enviarFoto(f: File | undefined) {
+    if (!f) return;
+    setEnviando(true);
+    try {
+      await chamar(texto.trim() || undefined, false, await comprimirImagem(f));
+      setTexto("");
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Não foi possível enviar a foto.");
+    } finally {
+      setEnviando(false);
+      if (fotoRef.current) fotoRef.current.value = "";
+    }
+  }
+
+  // Assim que o atendente responde, somem as mensagens automáticas e a conversa segue normal.
+  const atendido = msgs.some((m) => m.autor === "equipe");
+
   useEffect(() => {
     const h = (e: Event) => {
       const d = (e as CustomEvent<{ mensagem?: string }>).detail ?? {};
@@ -186,12 +206,17 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
                   : "rounded-tl-sm bg-background text-foreground"
               }`}
             >
+{m.imagem && (
+                <a href={m.imagem} target="_blank" rel="noreferrer" className="mb-1 block">
+                  <img src={m.imagem} alt="Foto enviada" className="max-h-64 w-full rounded-xl object-cover" />
+                </a>
+              )}
               {m.texto}
               <span className="ml-2 align-bottom text-[10px] opacity-70">{hora(m.created_at)}</span>
             </div>
           </div>
         ))}
-        {bot.map((b) =>
+        {!atendido && bot.map((b) =>
           b.texto.endsWith("\u0000") ? (
             <div key={b.id} className="flex justify-end">
               <div className="max-w-[80%] rounded-2xl rounded-tr-sm bg-primary px-3 py-2 text-sm text-primary-foreground shadow-sm">
@@ -222,7 +247,7 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
         )}
         <div ref={fim} />
       </div>
-      <div className="flex flex-wrap gap-1.5 border-t border-border bg-background px-2 pt-2">
+      {!atendido && <div className="flex flex-wrap gap-1.5 border-t border-border bg-background px-2 pt-2">
         <button onClick={() => opcao("fazer")} className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary">
           <FileText className="size-3.5" /> Fazer meu atestado!
         </button>

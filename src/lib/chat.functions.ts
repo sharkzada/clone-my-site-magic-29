@@ -166,7 +166,7 @@ export const listarConversas = createServerFn({ method: "POST" })
         nome: c.nome,
         operador_codigo: c.operador_codigo,
         ultima_mensagem_em: c.ultima_mensagem_em,
-        ultima: lista[0]?.texto ?? "",
+        ultima: lista[0]?.texto || (lista[0] ? "📷 Foto" : ""),
         nao_lidas: lista.filter((m) => m.autor === "paciente" && !m.lida).length,
         aguardando: Boolean(c.aguardando_atendente),
         atendente_pedido_em: c.atendente_pedido_em ?? null,
