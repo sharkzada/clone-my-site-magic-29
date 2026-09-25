@@ -133,7 +133,8 @@ export const listarConversas = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { db, codigo } = await escopoEquipe(context);
     let q = db.from("conversas").select("*").order("ultima_mensagem_em", { ascending: false }).limit(200);
-    if (codigo) q = q.ilike("operador_codigo", codigo);
+    // Operador vê os próprios chats + os que ainda estão na fila sem responsável.
+    if (codigo) q = q.or(`operador_codigo.ilike.${codigo},operador_codigo.is.null`);
     const { data: conversas } = await q;
     const ids = (conversas ?? []).map((c) => c.id);
     const { data: msgs } = ids.length
@@ -170,8 +171,8 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
     const { db, codigo } = await escopoEquipe(context);
     const { data: conversa } = await db.from("conversas").select("*").eq("id", data.conversaId).maybeSingle();
     if (!conversa) throw new Error("Conversa não encontrada.");
-    if (codigo && (conversa.operador_codigo ?? "").toLowerCase() !== codigo.toLowerCase())
-      throw new Error("Esta conversa é de outro operador.");
+    if (codigo && conversa.operador_codigo && conversa.operador_codigo.toLowerCase() !== codigo.toLowerCase())
+      throw new Error("Esta conversa já foi assumida por outro operador.");
     if (data.texto) {
       const nome = codigo ? await nomeOperador(db, codigo) : "Atendimento";
       await db
@@ -179,7 +180,12 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
         .insert({ conversa_id: conversa.id, autor: "equipe", autor_nome: nome, texto: data.texto });
       await db
         .from("conversas")
-        .update({ ultima_mensagem_em: new Date().toISOString(), aguardando_atendente: false })
+        .update({
+          ultima_mensagem_em: new Date().toISOString(),
+          aguardando_atendente: false,
+          // Primeiro operador que responde assume o chat da fila.
+          ...(codigo && !conversa.operador_codigo ? { operador_codigo: codigo } : {}),
+        })
         .eq("id", conversa.id);
     }
     await db
