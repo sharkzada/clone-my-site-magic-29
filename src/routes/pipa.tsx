@@ -986,6 +986,7 @@ function Painel({
               medicoUf: previa.medico_uf,
               dataEmissao: previa.data_emissao,
               emitidoEm: previa.emitido_em ?? null,
+              textoCorpo: previa.texto_corpo ?? null,
             }}
           />
         </Modal>
