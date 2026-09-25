@@ -14,6 +14,7 @@ const CHAVE_TOKEN = "validdoc_chat_token";
 const CHAVE_OP = "validdoc_op";
 const CHAVE_ATIVO = "validdoc_chat_ativo";
 
+type Canal = "atestado" | "suporte";
 type Bot = { id: string; texto: string; acao?: "formulario" | "atendente" };
 
 type Pergunta = { chave: string; rotulo: string; texto: string; opcoes?: string[]; multi?: boolean; pular?: boolean };
@@ -38,7 +39,7 @@ const PERGUNTAS_PERSONALIZADO: Pergunta[] = [
 type Roteiro = { tipo: "padrao" | "personalizado"; perguntas: Pergunta[]; passo: number; respostas: Record<string, string>; selecionados: string[] };
 
 /** Abre o chat de qualquer lugar do site, opcionalmente com uma mensagem pronta. */
-export function abrirChat(opts: { mensagem?: string; operador?: string } = {}) {
+export function abrirChat(opts: { mensagem?: string; operador?: string; canal?: Canal } = {}) {
   if (opts.operador) localStorage.setItem(CHAVE_OP, opts.operador);
   window.dispatchEvent(new CustomEvent("abrir-chat", { detail: opts }));
 }
@@ -57,6 +58,9 @@ const hora = (d: string) => new Date(d).toLocaleTimeString("pt-BR", { hour: "2-d
 export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutido?: boolean; iniciarTick?: number }) {
   const caminho = useRouterState({ select: (s) => s.location.pathname });
   const [aberto, setAberto] = useState(embutido);
+  const [canal, setCanal] = useState<Canal>("atestado");
+  const canalRef = useRef<Canal>("atestado");
+  canalRef.current = canal;
   const [msgs, setMsgs] = useState<MensagemChat[]>([]);
   const [operador, setOperador] = useState<string | null>(null);
   const [texto, setTexto] = useState("");
@@ -85,6 +89,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
         atendente,
         imagem: imagem ?? "",
         personalizado,
+        canal: canalRef.current,
         ...(pedido ? { pedido } : {}),
       },
     });
@@ -103,6 +108,15 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     setOperador(r.operador);
     setAguardando(r.aguardando);
   }, []);
+
+  function trocarCanal(c: Canal) {
+    if (c === canalRef.current) return;
+    canalRef.current = c;
+    setCanal(c);
+    setMsgs([]); setBot([]); setRoteiro(null); setAguardando(false); setTexto("");
+    ultimaEquipe.current = undefined;
+    void chamar().catch(() => {});
+  }
 
   const falarComAtendente = useCallback(async () => {
     setEnviando(true);
@@ -179,13 +193,13 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       if (!t.trim()) return;
       setEnviando(true);
       try {
-        await chamar(t);
+        await chamar(t, canalRef.current === "suporte" && !aguardando);
         setTexto("");
       } finally {
         setEnviando(false);
       }
     },
-    [chamar],
+    [chamar, aguardando],
   );
 
   const fotoRef = useRef<HTMLInputElement>(null);
@@ -208,8 +222,9 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
 
   useEffect(() => {
     const h = (e: Event) => {
-      const d = (e as CustomEvent<{ mensagem?: string }>).detail ?? {};
+      const d = (e as CustomEvent<{ mensagem?: string; canal?: Canal }>).detail ?? {};
       setAberto(true);
+      if (d.canal) trocarCanal(d.canal);
       if (d.mensagem) void enviar(d.mensagem);
     };
     window.addEventListener("abrir-chat", h);
@@ -232,6 +247,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   useEffect(() => {
     if (iniciarTick > 0 && iniciarTick !== iniciadoTick.current) {
       iniciadoTick.current = iniciarTick;
+      trocarCanal("atestado");
       iniciar("padrao");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -255,13 +271,26 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
           </button>
         )}
       </div>
+      <div className="grid grid-cols-2 gap-1 border-b border-border bg-background p-1.5">
+        {([["atestado", "Solicitar atestado", FileText], ["suporte", "Suporte", Headset]] as const).map(([c, rot, Ic]) => (
+          <button
+            key={c}
+            onClick={() => trocarCanal(c)}
+            className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${canal === c ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+          >
+            <Ic className="size-3.5" /> {rot}
+          </button>
+        ))}
+      </div>
       <div className="flex-1 space-y-2 overflow-y-auto bg-surface px-3 py-4">
         <div className="mx-auto w-fit rounded-lg bg-gold/20 px-3 py-1 text-center text-[11px] text-foreground">
           Mensagens do atendimento oficial ValidDoc
         </div>
         {msgs.length === 0 && (
           <div className="max-w-[80%] rounded-2xl rounded-tl-sm bg-background px-3 py-2 text-sm shadow-sm">
-            Olá! 👋 Como posso te ajudar com seu atestado?
+            {canal === "suporte"
+              ? "Olá! 👋 Aqui é o suporte ValidDoc. Escreva sua dúvida (pagamento, conta, saque, atestado já feito…) que um atendente responde em instantes."
+              : "Olá! 👋 Vamos fazer seu atestado? Escolha uma opção abaixo que eu te faço as perguntas."}
           </div>
         )}
         {msgs.map((m) => (
@@ -394,12 +423,9 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
           </button>
         </div>
       )}
-      {!atendido && !roteiro && <div className="flex flex-wrap gap-1.5 border-t border-border bg-background px-2 pt-2">
+      {canal === "atestado" && !atendido && !roteiro && <div className="flex flex-wrap gap-1.5 border-t border-border bg-background px-2 pt-2">
         <button onClick={() => opcao("fazer")} className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary">
           <FileText className="size-3.5" /> Fazer meu atestado!
-        </button>
-        <button onClick={() => opcao("atendente")} disabled={enviando} className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary disabled:opacity-50">
-          <Headset className="size-3.5" /> Falar com atendente!
         </button>
         <button onClick={() => opcao("personalizado")} className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary">
           <Estrela className="size-3.5" /> Atestado personalizado!
