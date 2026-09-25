@@ -274,6 +274,13 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
           ...(codigo && !conversa.operador_codigo ? { operador_codigo: codigo } : {}),
         })
         .eq("id", conversa.id);
+      if (codigo && !conversa.operador_codigo && conversa.atestado_id) {
+        await db
+          .from("atestados")
+          .update({ operador_codigo: codigo.toLowerCase() } as never)
+          .eq("id", conversa.atestado_id)
+          .is("operador_codigo", null);
+      }
     }
     await db
       .from("mensagens_chat")
