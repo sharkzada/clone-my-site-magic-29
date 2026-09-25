@@ -75,6 +75,8 @@ import { limparLogs, listarLogs, type RegistroLog } from "@/lib/logs.functions";
 import { PreviaAtestado } from "@/components/atestado/PreviaAtestado";
 import { ModelosPainel } from "@/components/admin/ModelosPainel";
 import { AtestadoRjPainel } from "@/components/admin/AtestadoRjPainel";
+import { listarConversas } from "@/lib/chat.functions";
+import { notificar } from "@/lib/notificar";
 import { AtestadoPersonalizadoPainel } from "@/components/admin/AtestadoPersonalizadoPainel";
 import { OperadoresPainel } from "@/components/admin/OperadoresPainel";
 import { ChatEquipe } from "@/components/admin/ChatEquipe";
@@ -465,6 +467,25 @@ function Painel({
   const podeVerOperadores = email.trim().toLowerCase() === DONO_OPERADORES;
   const [acessosPendentes, setAcessosPendentes] = useState(0);
   const [aguardandoAtendimento, setAguardandoAtendimento] = useState(0);
+  const [filaChat, setFilaChat] = useState(0);
+  const somChat = useRef({ fila: -1, naoLidas: -1 });
+  useEffect(() => {
+    const verificar = () =>
+      listarConversas()
+        .then((cs) => {
+          const fila = cs.filter((c) => c.aguardando).length;
+          const naoLidas = cs.reduce((a, c) => a + c.nao_lidas, 0);
+          const ant = somChat.current;
+          if (ant.fila >= 0 && fila > ant.fila) notificar("Novo paciente na fila", "Um paciente pediu para falar com um atendente.");
+          else if (ant.naoLidas >= 0 && naoLidas > ant.naoLidas) notificar("Nova mensagem no chat", "Um paciente enviou mensagem.");
+          somChat.current = { fila, naoLidas };
+          setFilaChat(fila);
+        })
+        .catch(() => {});
+    void verificar();
+    const id = setInterval(verificar, 8000);
+    return () => clearInterval(id);
+  }, []);
   const [permissaoNotificacao, setPermissaoNotificacao] = useState<NotificationPermission | "indisponivel">(
     () => (typeof Notification === "undefined" ? "indisponivel" : Notification.permission),
   );
