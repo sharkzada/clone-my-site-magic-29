@@ -155,7 +155,10 @@ async function criarPedidoDoChat(
   };
   const dias = Math.min(30, Math.max(1, parseInt(v("dias") ?? "1", 10) || 1));
   const { data: preco } = await db.from("precos_dias").select("preco").eq("dias", dias).maybeSingle();
-  const nasc = v("nascimento")?.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const nascRaw = v("nascimento") ?? "";
+  const nascBr = nascRaw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const nascIso = nascRaw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const nascimento = nascBr ? `${nascBr[3]}-${nascBr[2]}-${nascBr[1]}` : nascIso ? `${nascIso[1]}-${nascIso[2]}-${nascIso[3]}` : null;
   const inicioMap: Record<string, number> = { Hoje: 0, Ontem: 1, "Há 2 dias": 2, "Há 3 dias ou mais": 3 };
   const ini = inicioMap[v("inicio") ?? ""];
   const inicio = ini === undefined ? null : new Date(Date.now() - ini * 86400000).toISOString().slice(0, 10);
@@ -170,7 +173,7 @@ async function criarPedidoDoChat(
       paciente_nome: v("nome", 120) ?? conversa.nome ?? "Paciente",
       cpf: v("cpf", 20),
       telefone: v("telefone", 30) ?? "-",
-      nascimento: nasc ? `${nasc[3]}-${nasc[2]}-${nasc[1]}` : null,
+      nascimento,
       cidade: m ? m[1]!.slice(0, 80) : cid.slice(0, 80) || null,
       estado: m ? m[2]!.toUpperCase() : null,
       problema: v("problema", 80),
@@ -187,7 +190,7 @@ async function criarPedidoDoChat(
     } as never)
     .select("id")
     .single();
-  if (error || !novo) return null;
+  if (error || !novo) throw new Error(`Não foi possível registrar o pedido: ${error?.message ?? "erro desconhecido"}`);
   const id = (novo as { id: string }).id;
   await db.from("conversas").update({ atestado_id: id } as never).eq("id", conversa.id);
   return id;
