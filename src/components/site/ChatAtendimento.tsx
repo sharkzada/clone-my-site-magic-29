@@ -257,7 +257,7 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
         <button onClick={() => opcao("personalizado")} className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary">
           <Estrela className="size-3.5" /> Atestado personalizado!
         </button>
-      </div>
+      </div>}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -265,6 +265,16 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
         }}
         className="flex gap-2 bg-background p-2"
       >
+        <input ref={fotoRef} type="file" accept="image/*" className="hidden" onChange={(e) => void enviarFoto(e.target.files?.[0])} />
+        <button
+          type="button"
+          onClick={() => fotoRef.current?.click()}
+          disabled={enviando}
+          aria-label="Enviar foto"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border text-primary disabled:opacity-40"
+        >
+          <Camera className="size-4" />
+        </button>
         <input
           value={texto}
           onChange={(e) => setTexto(e.target.value)}

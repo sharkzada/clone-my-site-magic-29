@@ -1,3 +1,4 @@
+import { comprimirImagem } from "@/lib/imagem-chat";
 import { useEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
 import { AvisoNotificacoes } from "@/components/site/AvisoNotificacoes";
@@ -38,6 +39,21 @@ export function ChatEquipe() {
   }, [ativa]);
 
   useEffect(() => { fim.current?.scrollIntoView({ block: "end" }); }, [msgs.length]);
+
+  const fotoRef = useRef<HTMLInputElement>(null);
+  async function enviarFoto(f: File | undefined) {
+    if (!f || !ativa) return;
+    try {
+      const imagem = await comprimirImagem(f);
+      const r = await mensagensEquipe({ data: { conversaId: ativa, texto, imagem } });
+      setMsgs(r.mensagens);
+      setTexto("");
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Não foi possível enviar a foto.");
+    } finally {
+      if (fotoRef.current) fotoRef.current.value = "";
+    }
+  }
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
@@ -105,6 +121,11 @@ export function ChatEquipe() {
                       m.autor === "equipe" ? "rounded-tr-sm bg-primary text-primary-foreground" : "rounded-tl-sm bg-background"
                     }`}
                   >
+                    {m.imagem && (
+                      <a href={m.imagem} target="_blank" rel="noreferrer" className="mb-1 block">
+                        <img src={m.imagem} alt="Foto enviada" className="max-h-64 w-full rounded-xl object-cover" />
+                      </a>
+                    )}
                     {m.texto}
                     <span className="ml-2 align-bottom text-[10px] opacity-70">{hora(m.created_at)}</span>
                   </div>
@@ -113,6 +134,10 @@ export function ChatEquipe() {
               <div ref={fim} />
             </div>
             <form onSubmit={(e) => void enviar(e)} className="flex gap-2 border-t border-border p-2">
+              <input ref={fotoRef} type="file" accept="image/*" className="hidden" onChange={(e) => void enviarFoto(e.target.files?.[0])} />
+              <button type="button" onClick={() => fotoRef.current?.click()} aria-label="Enviar foto" className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border text-primary">
+                <Camera className="size-4" />
+              </button>
               <input
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
