@@ -322,6 +322,44 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       </div>
       {pergunta && (
         <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto border-t border-border bg-background px-2 pt-2">
+          {pergunta.chave === "cidade" && (
+            <div className="flex w-full items-center gap-1.5 pb-0.5">
+              <select
+                value={cidadeUfSel}
+                onChange={(e) => { setCidadeUfSel(e.target.value); setCidadeSel(""); }}
+                aria-label="Estado"
+                className="rounded-full border border-primary/40 bg-background px-3 py-1.5 text-xs font-semibold text-primary"
+              >
+                <option value="">UF</option>
+                {ESTADOS.map((uf) => (
+                  <option key={uf} value={uf}>{uf}</option>
+                ))}
+              </select>
+              <select
+                value={cidadeSel}
+                disabled={!cidadeUfSel}
+                onChange={(e) => {
+                  setCidadeSel(e.target.value);
+                  if (e.target.value) {
+                    const uf = cidadeUfSel;
+                    void responder(`${e.target.value} - ${uf}`);
+                    setCidadeUfSel(""); setCidadeSel("");
+                  }
+                }}
+                aria-label="Cidade"
+                className="min-w-0 flex-1 rounded-full border border-primary/40 bg-background px-3 py-1.5 text-xs font-semibold text-primary disabled:opacity-40"
+              >
+                <option value="">
+                  {cidadeUfSel
+                    ? carregandoCidades ? "Carregando cidades…" : "Selecione a cidade"
+                    : "Escolha o estado primeiro"}
+                </option>
+                {cidadesUf.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+          )}
           {pergunta.opcoes?.map((o) => {
             const sel = roteiro!.selecionados.includes(o);
             return (
