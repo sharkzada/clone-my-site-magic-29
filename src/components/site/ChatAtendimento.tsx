@@ -7,6 +7,8 @@ import { AvisoNotificacoes } from "./AvisoNotificacoes";
 import { supabase } from "@/integrations/supabase/client";
 import { chatPaciente, type MensagemChat } from "@/lib/chat.functions";
 import { HOSPITAIS } from "@/lib/hospitais";
+import { ESTADOS } from "@/lib/localidades";
+import { useCidades } from "@/lib/useCidades";
 
 const CHAVE_TOKEN = "validdoc_chat_token";
 const CHAVE_OP = "validdoc_op";
@@ -27,7 +29,7 @@ const PERGUNTAS_BASE: Pergunta[] = [
   { chave: "cpf", rotulo: "CPF", texto: "Qual o seu CPF?" },
   { chave: "nascimento", rotulo: "Nascimento", texto: "Qual a sua data de nascimento?" },
   { chave: "telefone", rotulo: "Telefone", texto: "Qual o seu telefone com DDD?" },
-  { chave: "cidade", rotulo: "Cidade/UF", texto: "Qual a sua cidade e estado? (ex.: Campinas - SP)" },
+  { chave: "cidade", rotulo: "Cidade/UF", texto: "Qual a sua cidade e estado? Selecione abaixo ou digite." },
 ];
 const PERGUNTAS_PERSONALIZADO: Pergunta[] = [
   { chave: "finalidade", rotulo: "Para onde é", texto: "Para onde é o atestado personalizado?", opcoes: ["Escola / faculdade", "Trabalho", "Outro"] },
@@ -63,6 +65,9 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const [bot, setBot] = useState<Bot[]>([]);
   const [naoLidas, setNaoLidas] = useState(0);
   const [roteiro, setRoteiro] = useState<Roteiro | null>(null);
+  const [cidadeUfSel, setCidadeUfSel] = useState("");
+  const [cidadeSel, setCidadeSel] = useState("");
+  const { cidades: cidadesUf, carregando: carregandoCidades } = useCidades(cidadeUfSel);
   const pergunta = roteiro ? roteiro.perguntas[roteiro.passo] : undefined;
   const fim = useRef<HTMLDivElement>(null);
   const ultimaEquipe = useRef<string | null | undefined>(undefined);
@@ -319,6 +324,44 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       </div>
       {pergunta && (
         <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto border-t border-border bg-background px-2 pt-2">
+          {pergunta.chave === "cidade" && (
+            <div className="flex w-full items-center gap-1.5 pb-0.5">
+              <select
+                value={cidadeUfSel}
+                onChange={(e) => { setCidadeUfSel(e.target.value); setCidadeSel(""); }}
+                aria-label="Estado"
+                className="rounded-full border border-primary/40 bg-background px-3 py-1.5 text-xs font-semibold text-primary"
+              >
+                <option value="">UF</option>
+                {ESTADOS.map((uf) => (
+                  <option key={uf} value={uf}>{uf}</option>
+                ))}
+              </select>
+              <select
+                value={cidadeSel}
+                disabled={!cidadeUfSel}
+                onChange={(e) => {
+                  setCidadeSel(e.target.value);
+                  if (e.target.value) {
+                    const uf = cidadeUfSel;
+                    void responder(`${e.target.value} - ${uf}`);
+                    setCidadeUfSel(""); setCidadeSel("");
+                  }
+                }}
+                aria-label="Cidade"
+                className="min-w-0 flex-1 rounded-full border border-primary/40 bg-background px-3 py-1.5 text-xs font-semibold text-primary disabled:opacity-40"
+              >
+                <option value="">
+                  {cidadeUfSel
+                    ? carregandoCidades ? "Carregando cidades…" : "Selecione a cidade"
+                    : "Escolha o estado primeiro"}
+                </option>
+                {cidadesUf.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+          )}
           {pergunta.opcoes?.map((o) => {
             const sel = roteiro!.selecionados.includes(o);
             return (
