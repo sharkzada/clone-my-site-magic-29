@@ -33,6 +33,7 @@ export function AtestadoPersonalizadoPainel() {
   const [pago, setPago] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [msg, setMsg] = useState("");
+  const [codigoCriado, setCodigoCriado] = useState("");
   const inputLogo = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -105,6 +106,7 @@ export function AtestadoPersonalizadoPainel() {
           pago,
         },
       });
+      setCodigoCriado(codigo);
       setMsg(`Atestado ${codigo} enviado para a conta de ${cliente.nome || cliente.email}. O paciente foi avisado no chat.`);
     } catch (e) {
       setMsg((e as Error).message);
@@ -115,7 +117,7 @@ export function AtestadoPersonalizadoPainel() {
 
   const dados = useMemo(
     () => ({
-      codigo: "PREVIA00",
+      codigo: codigoCriado || "PREVIA00",
       pacienteNome: p.nome || "Nome do paciente",
       cpf: p.cpf || undefined,
       nascimento: p.nascimento || null,
@@ -130,7 +132,7 @@ export function AtestadoPersonalizadoPainel() {
       medicoUf: modelo.medico_uf || null,
       emitidoEm: p.emitidoEm ? new Date(p.emitidoEm).toISOString() : null,
     }),
-    [p, modelo],
+    [p, modelo, codigoCriado],
   );
 
   const texto = (k: keyof ModeloAtestado, rotulo: string, area = false) => (
@@ -285,7 +287,11 @@ export function AtestadoPersonalizadoPainel() {
       </div>
 
       <div className="lg:sticky lg:top-4 lg:self-start">
-        <p className="mb-2 text-sm font-semibold">Prévia (você também pode baixar no computador)</p>
+        <p className="mb-2 text-sm font-semibold">
+          {codigoCriado
+            ? `Atestado ${codigoCriado} criado — use "Baixar PDF válido" abaixo para salvar no computador`
+            : "Prévia (após enviar, o PDF do atestado criado fica disponível para baixar aqui)"}
+        </p>
         <PreviaAtestado dados={dados} previa={false} validado modelo={modelo} />
       </div>
     </div>
