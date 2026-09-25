@@ -1,0 +1,1 @@
+ALTER TABLE public.conversas ADD COLUMN IF NOT EXISTS atestado_id uuid REFERENCES public.atestados(id) ON DELETE SET NULL;

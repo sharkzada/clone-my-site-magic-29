@@ -364,6 +364,7 @@ export type Database = {
         Row: {
           aguardando_atendente: boolean
           atendente_pedido_em: string | null
+          atestado_id: string | null
           cliente_id: string | null
           created_at: string
           id: string
@@ -376,6 +377,7 @@ export type Database = {
         Insert: {
           aguardando_atendente?: boolean
           atendente_pedido_em?: string | null
+          atestado_id?: string | null
           cliente_id?: string | null
           created_at?: string
           id?: string
@@ -388,6 +390,7 @@ export type Database = {
         Update: {
           aguardando_atendente?: boolean
           atendente_pedido_em?: string | null
+          atestado_id?: string | null
           cliente_id?: string | null
           created_at?: string
           id?: string
@@ -397,7 +400,15 @@ export type Database = {
           token_acesso?: string | null
           ultima_mensagem_em?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "conversas_atestado_id_fkey"
+            columns: ["atestado_id"]
+            isOneToOne: false
+            referencedRelation: "atestados"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       indicacoes_ganhos: {
         Row: {
