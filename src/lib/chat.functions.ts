@@ -155,7 +155,10 @@ async function criarPedidoDoChat(
   };
   const dias = Math.min(30, Math.max(1, parseInt(v("dias") ?? "1", 10) || 1));
   const { data: preco } = await db.from("precos_dias").select("preco").eq("dias", dias).maybeSingle();
-  const nasc = v("nascimento")?.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const nascRaw = v("nascimento") ?? "";
+  const nascBr = nascRaw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const nascIso = nascRaw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const nascimento = nascBr ? `${nascBr[3]}-${nascBr[2]}-${nascBr[1]}` : nascIso ? `${nascIso[1]}-${nascIso[2]}-${nascIso[3]}` : null;
   const inicioMap: Record<string, number> = { Hoje: 0, Ontem: 1, "Há 2 dias": 2, "Há 3 dias ou mais": 3 };
   const ini = inicioMap[v("inicio") ?? ""];
   const inicio = ini === undefined ? null : new Date(Date.now() - ini * 86400000).toISOString().slice(0, 10);
