@@ -1,0 +1,1 @@
+ALTER TABLE public.mensagens_chat ADD COLUMN IF NOT EXISTS imagem text;

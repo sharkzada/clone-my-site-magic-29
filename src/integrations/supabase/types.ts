@@ -476,6 +476,7 @@ export type Database = {
           conversa_id: string
           created_at: string
           id: string
+          imagem: string | null
           lida: boolean
           texto: string
         }
@@ -485,6 +486,7 @@ export type Database = {
           conversa_id: string
           created_at?: string
           id?: string
+          imagem?: string | null
           lida?: boolean
           texto: string
         }
@@ -494,6 +496,7 @@ export type Database = {
           conversa_id?: string
           created_at?: string
           id?: string
+          imagem?: string | null
           lida?: boolean
           texto?: string
         }
