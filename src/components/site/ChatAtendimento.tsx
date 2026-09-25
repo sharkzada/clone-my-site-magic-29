@@ -25,7 +25,7 @@ const PERGUNTAS_BASE: Pergunta[] = [
   { chave: "hospital", rotulo: "Hospital/unidade", texto: "Tem preferência de hospital ou unidade? Escolha abaixo ou pule.", opcoes: HOSPITAIS.map((h) => h.rotulo), pular: true },
   { chave: "nome", rotulo: "Nome completo", texto: "Qual o seu nome completo?" },
   { chave: "cpf", rotulo: "CPF", texto: "Qual o seu CPF?" },
-  { chave: "nascimento", rotulo: "Nascimento", texto: "Qual a sua data de nascimento? (ex.: 15/03/1995)" },
+  { chave: "nascimento", rotulo: "Nascimento", texto: "Qual a sua data de nascimento?" },
   { chave: "telefone", rotulo: "Telefone", texto: "Qual o seu telefone com DDD?" },
   { chave: "cidade", rotulo: "Cidade/UF", texto: "Qual a sua cidade e estado? (ex.: Campinas - SP)" },
 ];
@@ -132,7 +132,12 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
 
   async function responder(valor: string) {
     if (!roteiro || !pergunta) return;
-    const v = valor.trim() || "—";
+    // A data de nascimento chega em AAAA-MM-DD do seletor; mostra como DD/MM/AAAA.
+    const br =
+      pergunta.chave === "nascimento"
+        ? valor.trim().replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1")
+        : valor.trim();
+    const v = br || "—";
     falar(v, true);
     const respostas = { ...roteiro.respostas, [pergunta.chave]: v };
     const proximo = roteiro.passo + 1;
@@ -376,12 +381,21 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
         >
           <Camera className="size-4" />
         </button>
-        <input
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-          placeholder={pergunta ? "Digite sua resposta" : "Digite uma mensagem"}
-          className="flex-1 rounded-full border border-border bg-surface px-4 py-2 text-sm outline-none focus:border-primary"
-        />
+        {pergunta?.chave === "nascimento" ? (
+          <input
+            type="date"
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            className="flex-1 rounded-full border border-border bg-surface px-4 py-2 text-sm outline-none focus:border-primary [&::-webkit-calendar-picker-indicator]:opacity-60"
+          />
+        ) : (
+          <input
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            placeholder={pergunta ? "Digite sua resposta" : "Digite uma mensagem"}
+            className="flex-1 rounded-full border border-border bg-surface px-4 py-2 text-sm outline-none focus:border-primary"
+          />
+        )}
         <button
           disabled={enviando || !texto.trim()}
           aria-label="Enviar"
