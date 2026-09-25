@@ -25,6 +25,23 @@ export const Route = createFileRoute("/_authenticated/minha-conta")({
 const brl = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 const MIN_SAQUE = 15;
 
+/** Link para novo atestado: usa o link do operador que atendeu o paciente, quando existe. */
+function LinkNovoAtestado({ className, children }: { className: string; children: React.ReactNode }) {
+  const op = typeof window !== "undefined" ? localStorage.getItem("validdoc_op") : null;
+  if (op) {
+    return (
+      <Link to="/consultar/$codigo" params={{ codigo: op }} className={className}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <Link to="/solicitar-atestado" className={className}>
+      {children}
+    </Link>
+  );
+}
+
 const TIPOS_CHAVE = ["CPF", "CNPJ", "E-mail", "Telefone", "Chave aleatória"];
 
 const STATUS_SAQUE: Record<string, string> = {
