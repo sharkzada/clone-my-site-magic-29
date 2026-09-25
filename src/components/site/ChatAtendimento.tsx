@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouterState } from "@tanstack/react-router";
-import { MessageCircle, Send, X } from "lucide-react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { FileText, Headset, MessageCircle, Send, Sparkles as Estrela, X } from "lucide-react";
+import { notificar } from "@/lib/notificar";
+import { AvisoNotificacoes } from "./AvisoNotificacoes";
 import { supabase } from "@/integrations/supabase/client";
 import { chatPaciente, type MensagemChat } from "@/lib/chat.functions";
 
 const CHAVE_TOKEN = "validdoc_chat_token";
 const CHAVE_OP = "validdoc_op";
+const CHAVE_ATIVO = "validdoc_chat_ativo";
+
+type Bot = { id: string; texto: string; acao?: "formulario" | "atendente" };
 
 /** Abre o chat de qualquer lugar do site, opcionalmente com uma mensagem pronta. */
 export function abrirChat(opts: { mensagem?: string; operador?: string } = {}) {
@@ -31,9 +36,15 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
   const [operador, setOperador] = useState<string | null>(null);
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [aguardando, setAguardando] = useState(false);
+  const [bot, setBot] = useState<Bot[]>([]);
+  const [naoLidas, setNaoLidas] = useState(0);
   const fim = useRef<HTMLDivElement>(null);
+  const ultimaEquipe = useRef<string | null | undefined>(undefined);
+  const abertoRef = useRef(aberto);
+  abertoRef.current = aberto;
 
-  const chamar = useCallback(async (t?: string) => {
+  const chamar = useCallback(async (t?: string, atendente = false) => {
     const { data } = await supabase.auth.getSession();
     const r = await chatPaciente({
       data: {
@@ -41,11 +52,68 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
         jwt: data.session?.access_token ?? "",
         operador: localStorage.getItem(CHAVE_OP) ?? "",
         texto: t ?? "",
+        atendente,
       },
     });
+    if (t || atendente) localStorage.setItem(CHAVE_ATIVO, "1");
+    const equipe = r.mensagens.filter((m) => m.autor === "equipe");
+    const ultima = equipe[equipe.length - 1]?.id ?? null;
+    if (ultimaEquipe.current !== undefined && ultima && ultima !== ultimaEquipe.current) {
+      const nova = equipe[equipe.length - 1]!;
+      if (!abertoRef.current || document.hidden) {
+        notificar(nova.autor_nome || "Atendimento ValidDoc", nova.texto.slice(0, 120));
+      }
+      if (!abertoRef.current) setNaoLidas((n) => n + 1);
+    }
+    ultimaEquipe.current = ultima;
     setMsgs(r.mensagens);
     setOperador(r.operador);
+    setAguardando(r.aguardando);
   }, []);
+
+  const falarComAtendente = useCallback(async () => {
+    setEnviando(true);
+    try {
+      await chamar(aguardando ? undefined : "Quero falar com um atendente.", true);
+      setBot((b) => [
+        ...b,
+        {
+          id: crypto.randomUUID(),
+          texto:
+            "Pronto! Você entrou na fila de atendimento. 🔔 Um atendente já foi avisado e vai responder aqui mesmo em instantes. Ative as notificações para não perder a resposta.",
+        },
+      ]);
+    } finally {
+      setEnviando(false);
+    }
+  }, [chamar, aguardando]);
+
+  function opcao(tipo: "fazer" | "atendente" | "personalizado") {
+    if (tipo === "atendente") return void falarComAtendente();
+    if (tipo === "fazer") {
+      setBot((b) => [
+        ...b,
+        { id: crypto.randomUUID(), texto: "Fazer meu atestado!" + "\u0000" },
+        {
+          id: crypto.randomUUID(),
+          texto:
+            "Ótimo! É rapidinho: preencha o formulário, pague o Pix e receba o atestado assinado na hora, direto na sua conta. Sem precisar falar com ninguém.",
+          acao: "formulario",
+        },
+      ]);
+    } else {
+      setBot((b) => [
+        ...b,
+        { id: crypto.randomUUID(), texto: "Atestado personalizado!" + "\u0000" },
+        {
+          id: crypto.randomUUID(),
+          texto:
+            "Fazemos atestado personalizado: hospital, logo e textos do jeito que você precisa. Um atendente monta com você e envia direto para a sua conta.",
+          acao: "atendente",
+        },
+      ]);
+    }
+  }
 
   const enviar = useCallback(
     async (t: string) => {
@@ -72,13 +140,15 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
   }, [enviar]);
 
   useEffect(() => {
-    if (!aberto) return;
+    if (aberto) setNaoLidas(0);
+    const ativo = aberto || embutido || localStorage.getItem(CHAVE_ATIVO) === "1";
+    if (!ativo) return;
     void chamar().catch(() => {});
-    const id = setInterval(() => void chamar().catch(() => {}), 4000);
+    const id = setInterval(() => void chamar().catch(() => {}), aberto ? 4000 : 15000);
     return () => clearInterval(id);
-  }, [aberto, chamar]);
+  }, [aberto, embutido, chamar]);
 
-  useEffect(() => { fim.current?.scrollIntoView({ block: "end" }); }, [msgs.length, aberto]);
+  useEffect(() => { fim.current?.scrollIntoView({ block: "end" }); }, [msgs.length, bot.length, aberto]);
 
   if (!embutido && (caminho.startsWith("/pipa") || caminho.startsWith("/minha-conta"))) return null;
 
@@ -90,7 +160,7 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
         </div>
         <div className="mr-auto leading-tight">
           <p className="font-semibold">{operador ?? "Atendimento ValidDoc"}</p>
-          <p className="text-xs opacity-80">online · responde em minutos</p>
+          <p className="text-xs opacity-80">{aguardando ? "você está na fila · aguarde o atendente" : "online · responde em minutos"}</p>
         </div>
         {!embutido && (
           <button onClick={() => setAberto(false)} aria-label="Fechar chat">
@@ -121,14 +191,54 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
             </div>
           </div>
         ))}
+        {bot.map((b) =>
+          b.texto.endsWith("\u0000") ? (
+            <div key={b.id} className="flex justify-end">
+              <div className="max-w-[80%] rounded-2xl rounded-tr-sm bg-primary px-3 py-2 text-sm text-primary-foreground shadow-sm">
+                {b.texto.slice(0, -1)}
+              </div>
+            </div>
+          ) : (
+            <div key={b.id} className="max-w-[85%] rounded-2xl rounded-tl-sm bg-background px-3 py-2 text-sm shadow-sm">
+              {b.texto}
+              {b.acao === "formulario" && (
+                <Link
+                  to="/solicitar-atestado"
+                  className="mt-2 block rounded-xl bg-primary px-3 py-2 text-center text-xs font-semibold text-primary-foreground"
+                >
+                  Preencher meu atestado agora
+                </Link>
+              )}
+              {b.acao === "atendente" && (
+                <button
+                  onClick={() => void falarComAtendente()}
+                  className="mt-2 block w-full rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"
+                >
+                  Falar com atendente agora
+                </button>
+              )}
+            </div>
+          ),
+        )}
         <div ref={fim} />
+      </div>
+      <div className="flex flex-wrap gap-1.5 border-t border-border bg-background px-2 pt-2">
+        <button onClick={() => opcao("fazer")} className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary">
+          <FileText className="size-3.5" /> Fazer meu atestado!
+        </button>
+        <button onClick={() => opcao("atendente")} disabled={enviando} className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary disabled:opacity-50">
+          <Headset className="size-3.5" /> Falar com atendente!
+        </button>
+        <button onClick={() => opcao("personalizado")} className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary">
+          <Estrela className="size-3.5" /> Atestado personalizado!
+        </button>
       </div>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void enviar(texto);
         }}
-        className="flex gap-2 border-t border-border bg-background p-2"
+        className="flex gap-2 bg-background p-2"
       >
         <input
           value={texto}
@@ -147,7 +257,13 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
     </div>
   );
 
-  if (embutido) return painel;
+  if (embutido)
+    return (
+      <div className="space-y-3">
+        <AvisoNotificacoes />
+        {painel}
+      </div>
+    );
   return (
     <div className="fixed bottom-6 right-6 z-[80] flex flex-col items-end gap-3">
       {aberto && painel}
@@ -155,9 +271,14 @@ export function ChatAtendimento({ embutido = false }: { embutido?: boolean }) {
         <button
           onClick={() => setAberto(true)}
           aria-label="Abrir chat de atendimento"
-          className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-2xl transition-transform hover:scale-110"
+          className="relative flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-2xl transition-transform hover:scale-110"
         >
           <MessageCircle className="size-8" />
+          {naoLidas > 0 && (
+            <span className="absolute -right-1 -top-1 flex min-w-6 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-bold text-destructive-foreground">
+              {naoLidas}
+            </span>
+          )}
         </button>
       )}
     </div>

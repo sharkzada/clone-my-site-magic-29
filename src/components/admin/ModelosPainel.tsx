@@ -225,9 +225,9 @@ export function ModelosPainel({ ehAdmin }: { ehAdmin: boolean }) {
       .select("*")
       .order("padrao", { ascending: false })
       .order("ordem", { ascending: true });
-    const lista = (data ?? []).map((m) =>
-      normalizarModelo(m as unknown as Partial<ModeloAtestado>),
-    );
+    const lista = (data ?? [])
+      .map((m) => normalizarModelo(m as unknown as Partial<ModeloAtestado>))
+      .filter((m) => !m.nome.startsWith("Personalizado ·"));
     setModelos(lista);
     const alvo = lista.find((m) => m.id === (selecionarId ?? atual?.id)) ?? lista[0] ?? null;
     setAtual(alvo ? { ...alvo } : null);

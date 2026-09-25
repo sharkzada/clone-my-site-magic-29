@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Send } from "lucide-react";
+import { AvisoNotificacoes } from "@/components/site/AvisoNotificacoes";
 import {
   listarConversas,
   mensagensEquipe,
@@ -49,7 +50,9 @@ export function ChatEquipe() {
   const atual = conversas.find((c) => c.id === ativa);
 
   return (
-    <div className="mt-6 grid h-[640px] overflow-hidden rounded-2xl bg-background shadow-sm md:grid-cols-[300px_1fr]">
+    <>
+    <div className="mt-6"><AvisoNotificacoes texto="Ative as notificações para o sistema apitar quando um paciente entrar na fila ou mandar mensagem." /></div>
+    <div className="mt-3 grid h-[640px] overflow-hidden rounded-2xl bg-background shadow-sm md:grid-cols-[300px_1fr]">
       <aside className={`overflow-y-auto border-r border-border ${ativa ? "hidden md:block" : ""}`}>
         <p className="border-b border-border px-4 py-3 font-bold">Conversas</p>
         {erro && <p className="p-4 text-sm text-destructive">{erro}</p>}
@@ -66,6 +69,9 @@ export function ChatEquipe() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <span className="mr-auto truncate font-semibold">{c.nome}</span>
+                {c.aguardando && (
+                  <span className="animate-pulse rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">Na fila</span>
+                )}
                 <span className="text-[10px] text-muted-foreground">{hora(c.ultima_mensagem_em)}</span>
               </div>
               <div className="flex items-center gap-2">
@@ -118,5 +124,6 @@ export function ChatEquipe() {
         )}
       </section>
     </div>
+  </>
   );
 }

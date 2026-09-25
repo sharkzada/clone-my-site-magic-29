@@ -17,17 +17,20 @@ export type ConversaResumo = {
   ultima_mensagem_em: string;
   ultima: string;
   nao_lidas: number;
+  aguardando: boolean;
+  atendente_pedido_em: string | null;
 };
 
 /** Chat do paciente/afiliado (com conta Google) ou convidado (token guardado no navegador). */
 export const chatPaciente = createServerFn({ method: "POST" })
   .inputValidator(
-    (input: { token: string; jwt?: string; operador?: string; nome?: string; texto?: string }) => ({
+    (input: { token: string; jwt?: string; operador?: string; nome?: string; texto?: string; atendente?: boolean }) => ({
       token: String(input.token ?? "").slice(0, 80),
       jwt: input.jwt ? String(input.jwt) : "",
       operador: String(input.operador ?? "").trim().toLowerCase().slice(0, 24),
       nome: String(input.nome ?? "").trim().slice(0, 60),
       texto: String(input.texto ?? "").trim().slice(0, 2000),
+      atendente: input.atendente === true,
     }),
   )
   .handler(async ({ data }) => {
@@ -60,13 +63,15 @@ export const chatPaciente = createServerFn({ method: "POST" })
     }
 
     if (!conversa) {
-      if (!data.texto) return { operador: await nomeOperador(db, operador || null), mensagens: [] as MensagemChat[] };
+      if (!data.texto && !data.atendente)
+        return { operador: await nomeOperador(db, operador || null), mensagens: [] as MensagemChat[], aguardando: false };
       const { data: nova, error } = await db
         .from("conversas")
         .insert({
           ...(clienteId ? { cliente_id: clienteId } : { token_acesso: data.token }),
           nome: nome || "Visitante",
           operador_codigo: operador || null,
+          ...(data.atendente ? { aguardando_atendente: true, atendente_pedido_em: new Date().toISOString() } : {}),
         })
         .select("*")
         .single();
@@ -75,6 +80,15 @@ export const chatPaciente = createServerFn({ method: "POST" })
     } else if (!conversa.operador_codigo && operador) {
       await db.from("conversas").update({ operador_codigo: operador }).eq("id", conversa.id);
       conversa.operador_codigo = operador;
+    }
+
+    if (data.atendente && !conversa!.aguardando_atendente) {
+      const agora = new Date().toISOString();
+      await db
+        .from("conversas")
+        .update({ aguardando_atendente: true, atendente_pedido_em: agora, ultima_mensagem_em: agora })
+        .eq("id", conversa!.id);
+      conversa!.aguardando_atendente = true;
     }
 
     if (data.texto) {
@@ -94,6 +108,7 @@ export const chatPaciente = createServerFn({ method: "POST" })
     return {
       operador: await nomeOperador(db, conversa!.operador_codigo),
       mensagens: (msgs ?? []) as MensagemChat[],
+      aguardando: Boolean(conversa!.aguardando_atendente),
     };
   });
 
@@ -129,7 +144,7 @@ export const listarConversas = createServerFn({ method: "POST" })
           .order("created_at", { ascending: false })
           .limit(2000)
       : { data: [] as any[] };
-    return (conversas ?? []).map((c) => {
+    const lista = (conversas ?? []).map((c) => {
       const lista = (msgs ?? []).filter((m) => m.conversa_id === c.id);
       return {
         id: c.id,
@@ -138,8 +153,11 @@ export const listarConversas = createServerFn({ method: "POST" })
         ultima_mensagem_em: c.ultima_mensagem_em,
         ultima: lista[0]?.texto ?? "",
         nao_lidas: lista.filter((m) => m.autor === "paciente" && !m.lida).length,
+        aguardando: Boolean(c.aguardando_atendente),
+        atendente_pedido_em: c.atendente_pedido_em ?? null,
       } satisfies ConversaResumo;
     });
+    return lista.sort((a, b) => Number(b.aguardando) - Number(a.aguardando));
   });
 
 export const mensagensEquipe = createServerFn({ method: "POST" })
@@ -159,7 +177,10 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
       await db
         .from("mensagens_chat")
         .insert({ conversa_id: conversa.id, autor: "equipe", autor_nome: nome, texto: data.texto });
-      await db.from("conversas").update({ ultima_mensagem_em: new Date().toISOString() }).eq("id", conversa.id);
+      await db
+        .from("conversas")
+        .update({ ultima_mensagem_em: new Date().toISOString(), aguardando_atendente: false })
+        .eq("id", conversa.id);
     }
     await db
       .from("mensagens_chat")

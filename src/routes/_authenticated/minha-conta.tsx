@@ -1,5 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { notificar } from "@/lib/notificar";
+import { AvisoNotificacoes } from "@/components/site/AvisoNotificacoes";
 import { supabase } from "@/integrations/supabase/client";
 import { minhaConta, solicitarSaque, type MinhaConta, type Saque } from "@/lib/clientes.functions";
 import { AtestadoAcoes } from "@/components/site/AtestadoContaItem";
@@ -53,6 +55,26 @@ function Conta() {
 
   useEffect(carregar, []);
 
+  // Avisa (som + notificação) quando chega atestado novo ou é liberado.
+  const assinatura = useRef<string | null>(null);
+  useEffect(() => {
+    if (!conta) return;
+    const chave = (c: MinhaConta) => c.atestados.map((a) => `${a.codigo}:${a.pagamento_status}`).join("|");
+    if (assinatura.current === null) assinatura.current = chave(conta);
+    const id = setInterval(() => {
+      void minhaConta().then((nova) => {
+        if (!nova) return;
+        const k = chave(nova);
+        if (assinatura.current !== null && k !== assinatura.current) {
+          notificar("Seu atestado está disponível", 'Abra a aba "Histórico de atestados" para ver.');
+          setConta(nova);
+        }
+        assinatura.current = k;
+      }).catch(() => {});
+    }, 20000);
+    return () => clearInterval(id);
+  }, [conta]);
+
   async function sair() {
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
@@ -83,6 +105,7 @@ function Conta() {
           </div>
         </div>
 
+        <AvisoNotificacoes />
 
         <nav aria-label="Seções da conta" className="flex gap-2 overflow-x-auto pb-1">
           {ABAS.map((t) => (
