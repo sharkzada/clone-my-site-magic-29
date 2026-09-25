@@ -7,8 +7,17 @@ export type MensagemChat = {
   autor: "paciente" | "equipe";
   autor_nome: string | null;
   texto: string;
+  imagem?: string | null;
   created_at: string;
 };
+
+function limparImagem(v: unknown) {
+  const s = String(v ?? "");
+  if (!s) return "";
+  if (!/^data:image\/(jpeg|png|webp);base64,/.test(s)) throw new Error("Formato de imagem inválido.");
+  if (s.length > 1_500_000) throw new Error("Imagem muito grande.");
+  return s;
+}
 
 export type ConversaResumo = {
   id: string;
@@ -24,7 +33,8 @@ export type ConversaResumo = {
 /** Chat do paciente/afiliado (com conta Google) ou convidado (token guardado no navegador). */
 export const chatPaciente = createServerFn({ method: "POST" })
   .inputValidator(
-    (input: { token: string; jwt?: string; operador?: string; nome?: string; texto?: string; atendente?: boolean }) => ({
+    (input: { token: string; jwt?: string; operador?: string; nome?: string; texto?: string; atendente?: boolean; imagem?: string }) => ({
+      imagem: limparImagem(input.imagem),
       token: String(input.token ?? "").slice(0, 80),
       jwt: input.jwt ? String(input.jwt) : "",
       operador: String(input.operador ?? "").trim().toLowerCase().slice(0, 24),
@@ -91,17 +101,21 @@ export const chatPaciente = createServerFn({ method: "POST" })
       conversa!.aguardando_atendente = true;
     }
 
-    if (data.texto) {
-      const { error } = await db
-        .from("mensagens_chat")
-        .insert({ conversa_id: conversa!.id, autor: "paciente", autor_nome: conversa!.nome, texto: data.texto });
+    if (data.texto || data.imagem) {
+      const { error } = await db.from("mensagens_chat").insert({
+        conversa_id: conversa!.id,
+        autor: "paciente",
+        autor_nome: conversa!.nome,
+        texto: data.texto,
+        imagem: data.imagem || null,
+      });
       if (error) throw new Error("Não foi possível enviar a mensagem.");
       await db.from("conversas").update({ ultima_mensagem_em: new Date().toISOString() }).eq("id", conversa!.id);
     }
 
     const { data: msgs } = await db
       .from("mensagens_chat")
-      .select("id,autor,autor_nome,texto,created_at")
+      .select("id,autor,autor_nome,texto,imagem,created_at")
       .eq("conversa_id", conversa!.id)
       .order("created_at", { ascending: true })
       .limit(300);
@@ -163,7 +177,8 @@ export const listarConversas = createServerFn({ method: "POST" })
 
 export const mensagensEquipe = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { conversaId: string; texto?: string }) => ({
+  .inputValidator((input: { conversaId: string; texto?: string; imagem?: string }) => ({
+    imagem: limparImagem(input.imagem),
     conversaId: String(input.conversaId),
     texto: String(input.texto ?? "").trim().slice(0, 2000),
   }))
@@ -173,11 +188,15 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
     if (!conversa) throw new Error("Conversa não encontrada.");
     if (codigo && conversa.operador_codigo && conversa.operador_codigo.toLowerCase() !== codigo.toLowerCase())
       throw new Error("Esta conversa já foi assumida por outro operador.");
-    if (data.texto) {
+    if (data.texto || data.imagem) {
       const nome = codigo ? await nomeOperador(db, codigo) : "Atendimento";
-      await db
-        .from("mensagens_chat")
-        .insert({ conversa_id: conversa.id, autor: "equipe", autor_nome: nome, texto: data.texto });
+      await db.from("mensagens_chat").insert({
+        conversa_id: conversa.id,
+        autor: "equipe",
+        autor_nome: nome,
+        texto: data.texto,
+        imagem: data.imagem || null,
+      });
       await db
         .from("conversas")
         .update({
@@ -196,7 +215,7 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
       .eq("lida", false);
     const { data: msgs } = await db
       .from("mensagens_chat")
-      .select("id,autor,autor_nome,texto,created_at")
+      .select("id,autor,autor_nome,texto,imagem,created_at")
       .eq("conversa_id", conversa.id)
       .order("created_at", { ascending: true })
       .limit(500);
