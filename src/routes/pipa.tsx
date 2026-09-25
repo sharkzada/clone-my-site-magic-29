@@ -81,7 +81,7 @@ import { AtestadoPersonalizadoPainel } from "@/components/admin/AtestadoPersonal
 import { OperadoresPainel } from "@/components/admin/OperadoresPainel";
 import { ChatEquipe } from "@/components/admin/ChatEquipe";
 import { SaquesPainel } from "@/components/admin/SaquesPainel";
-import { useModeloPorId } from "@/lib/modelos";
+import { useModeloPorId, MODELO_PADRAO, PLACEHOLDERS } from "@/lib/modelos";
 import { useNomesOperadores } from "@/lib/operadores";
 
 import { CampoCid } from "@/components/CampoCid";
@@ -1265,6 +1265,7 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
       }
     }
     base["observacoes_admin"] = item.observacoes_admin ?? "";
+    base["texto_corpo"] = item.texto_corpo ?? "";
     return base;
   }, [item]);
 
