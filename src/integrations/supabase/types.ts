@@ -365,6 +365,7 @@ export type Database = {
           aguardando_atendente: boolean
           atendente_pedido_em: string | null
           atestado_id: string | null
+          canal: string
           cliente_id: string | null
           created_at: string
           id: string
@@ -378,6 +379,7 @@ export type Database = {
           aguardando_atendente?: boolean
           atendente_pedido_em?: string | null
           atestado_id?: string | null
+          canal?: string
           cliente_id?: string | null
           created_at?: string
           id?: string
@@ -391,6 +393,7 @@ export type Database = {
           aguardando_atendente?: boolean
           atendente_pedido_em?: string | null
           atestado_id?: string | null
+          canal?: string
           cliente_id?: string | null
           created_at?: string
           id?: string

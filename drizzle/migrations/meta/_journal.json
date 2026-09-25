@@ -57,6 +57,13 @@
       "when": 1790377212468,
       "tag": "0007_conversa_atestado",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1790378245797,
+      "tag": "0008_conversas_canal",
+      "breakpoints": true
     }
   ]
 }
