@@ -85,6 +85,9 @@ export function ChatEquipe() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <span className="mr-auto truncate font-semibold">{c.nome}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${c.canal === "suporte" ? "bg-deep text-deep-foreground" : "bg-primary/15 text-primary"}`}>
+                  {c.canal === "suporte" ? "🛟 Suporte" : "📋 Atestado"}
+                </span>
                 {c.personalizado && (
                   <span className="rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold text-foreground">⭐ Personalizado</span>
                 )}

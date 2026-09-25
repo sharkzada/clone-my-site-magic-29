@@ -29,12 +29,14 @@ export type ConversaResumo = {
   aguardando: boolean;
   atendente_pedido_em: string | null;
   personalizado: boolean;
+  canal: "atestado" | "suporte";
 };
 
 /** Chat do paciente/afiliado (com conta Google) ou convidado (token guardado no navegador). */
 export const chatPaciente = createServerFn({ method: "POST" })
   .inputValidator(
-    (input: { token: string; jwt?: string; operador?: string; nome?: string; texto?: string; atendente?: boolean; imagem?: string; personalizado?: boolean; pedido?: Record<string, string> }) => ({
+    (input: { token: string; jwt?: string; operador?: string; nome?: string; texto?: string; atendente?: boolean; imagem?: string; personalizado?: boolean; pedido?: Record<string, string>; canal?: string }) => ({
+      canal: input.canal === "suporte" ? "suporte" : "atestado",
       pedido:
         input.pedido && typeof input.pedido === "object"
           ? Object.fromEntries(Object.entries(input.pedido).slice(0, 30).map(([k, val]) => [String(k).slice(0, 30), String(val ?? "").slice(0, 1000)]))
@@ -63,7 +65,7 @@ export const chatPaciente = createServerFn({ method: "POST" })
     if (!clienteId && data.token.length < 20) throw new Error("Sessão de chat inválida.");
 
     const filtro = clienteId ? { col: "cliente_id", val: clienteId } : { col: "token_acesso", val: data.token };
-    let { data: conversa } = await db.from("conversas").select("*").eq(filtro.col, filtro.val).maybeSingle();
+    let { data: conversa } = await db.from("conversas").select("*").eq(filtro.col, filtro.val).eq("canal", data.canal).maybeSingle();
 
     let operador = data.operador;
     if (!operador && clienteId) {
@@ -86,6 +88,7 @@ export const chatPaciente = createServerFn({ method: "POST" })
         .insert({
           ...(clienteId ? { cliente_id: clienteId } : { token_acesso: data.token }),
           nome: nome || "Visitante",
+          canal: data.canal,
           operador_codigo: operador || null,
           ...(data.atendente ? { aguardando_atendente: true, atendente_pedido_em: new Date().toISOString() } : {}),
           ...(data.personalizado ? { personalizado: true } : {}),
@@ -113,7 +116,7 @@ export const chatPaciente = createServerFn({ method: "POST" })
       conversa!.aguardando_atendente = true;
     }
 
-    if (data.pedido && !conversa!.atestado_id) {
+    if (data.pedido && data.canal === "atestado" && !conversa!.atestado_id) {
       const id = await criarPedidoDoChat(db, data.pedido, conversa!, clienteId);
       if (id) conversa!.atestado_id = id;
     }
@@ -241,6 +244,7 @@ export const listarConversas = createServerFn({ method: "POST" })
         aguardando: Boolean(c.aguardando_atendente),
         atendente_pedido_em: c.atendente_pedido_em ?? null,
         personalizado: Boolean(c.personalizado),
+        canal: (c as { canal?: string }).canal === "suporte" ? "suporte" : "atestado",
       } satisfies ConversaResumo;
     });
     return lista.sort((a, b) => Number(b.aguardando) - Number(a.aguardando));
