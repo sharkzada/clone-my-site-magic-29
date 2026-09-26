@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, Send } from "lucide-react";
 import { AvisoNotificacoes } from "@/components/site/AvisoNotificacoes";
 import {
+  assumirConversa,
   listarConversas,
   mensagensEquipe,
   type ConversaResumo,
