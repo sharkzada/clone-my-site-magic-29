@@ -64,6 +64,17 @@ export function ChatEquipe() {
     setTexto("");
   }
 
+  async function pegar() {
+    if (!ativa) return;
+    try {
+      await assumirConversa({ data: { conversaId: ativa } });
+      const c = await listarConversas();
+      setConversas(c);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Não foi possível pegar o chat.");
+    }
+  }
+
   const atual = conversas.find((c) => c.id === ativa);
 
   return (
