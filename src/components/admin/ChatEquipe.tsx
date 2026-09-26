@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, Send } from "lucide-react";
 import { AvisoNotificacoes } from "@/components/site/AvisoNotificacoes";
 import {
+  assumirConversa,
   listarConversas,
   mensagensEquipe,
   type ConversaResumo,
@@ -61,6 +62,17 @@ export function ChatEquipe() {
     const r = await mensagensEquipe({ data: { conversaId: ativa, texto } });
     setMsgs(r.mensagens);
     setTexto("");
+  }
+
+  async function pegar() {
+    if (!ativa) return;
+    try {
+      await assumirConversa({ data: { conversaId: ativa } });
+      const c = await listarConversas();
+      setConversas(c);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Não foi possível pegar o chat.");
+    }
   }
 
   const atual = conversas.find((c) => c.id === ativa);
@@ -139,6 +151,19 @@ export function ChatEquipe() {
               ))}
               <div ref={fim} />
             </div>
+            {!atual.operador_codigo ? (
+              <div className="border-t border-border p-4 text-center">
+                <p className="mb-3 text-sm text-muted-foreground">
+                  Esta conversa está livre. Ao pegar o chat, ela some da lista dos outros operadores.
+                </p>
+                <button
+                  onClick={() => void pegar()}
+                  className="rounded-full bg-primary px-6 py-2.5 text-sm font-bold text-primary-foreground"
+                >
+                  Pegar chat
+                </button>
+              </div>
+            ) : (
             <form onSubmit={(e) => void enviar(e)} className="flex gap-2 border-t border-border p-2">
               <input ref={fotoRef} type="file" accept="image/*" className="hidden" onChange={(e) => void enviarFoto(e.target.files?.[0])} />
               <button type="button" onClick={() => fotoRef.current?.click()} aria-label="Enviar foto" className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border text-primary">
@@ -154,6 +179,7 @@ export function ChatEquipe() {
                 <Send className="size-4" />
               </button>
             </form>
+            )}
           </>
         )}
       </section>
