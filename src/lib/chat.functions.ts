@@ -208,11 +208,12 @@ async function nomeOperador(db: Awaited<ReturnType<typeof clienteAdmin>>, codigo
 async function escopoEquipe(context: { supabase: any; userId: string; claims: unknown }) {
   const papeis = await exigirEquipe(context.supabase, context.userId);
   const db = await clienteAdmin();
-  if (papeis.includes("admin")) return { db, codigo: null as string | null };
   const email = String((context.claims as { email?: string })?.email ?? "").toLowerCase();
   const { data } = await db.from("operadores").select("codigo").eq("email", email).maybeSingle();
+  if (papeis.includes("admin"))
+    return { db, codigo: null as string | null, responsavel: ((data?.codigo as string) || "admin") };
   if (!data) throw new Error("Seu usuário não está vinculado a um operador.");
-  return { db, codigo: data.codigo as string };
+  return { db, codigo: data.codigo as string, responsavel: data.codigo as string };
 }
 
 export const listarConversas = createServerFn({ method: "POST" })
@@ -258,7 +259,7 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
     texto: String(input.texto ?? "").trim().slice(0, 2000),
   }))
   .handler(async ({ data, context }) => {
-    const { db, codigo } = await escopoEquipe(context);
+    const { db, codigo, responsavel } = await escopoEquipe(context);
     const { data: conversa } = await db.from("conversas").select("*").eq("id", data.conversaId).maybeSingle();
     if (!conversa) throw new Error("Conversa não encontrada.");
     if (codigo && conversa.operador_codigo && conversa.operador_codigo.toLowerCase() !== codigo.toLowerCase())
@@ -278,13 +279,13 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
           ultima_mensagem_em: new Date().toISOString(),
           aguardando_atendente: false,
           // Primeiro operador que responde assume o chat da fila.
-          ...(codigo && !conversa.operador_codigo ? { operador_codigo: codigo } : {}),
+          ...(!conversa.operador_codigo ? { operador_codigo: responsavel } : {}),
         })
         .eq("id", conversa.id);
-      if (codigo && !conversa.operador_codigo && conversa.atestado_id) {
+      if (!conversa.operador_codigo && conversa.atestado_id) {
         await db
           .from("atestados")
-          .update({ operador_codigo: codigo.toLowerCase() } as never)
+          .update({ operador_codigo: responsavel.toLowerCase() } as never)
           .eq("id", conversa.atestado_id)
           .is("operador_codigo", null);
       }
