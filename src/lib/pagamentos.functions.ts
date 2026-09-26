@@ -64,12 +64,14 @@ export const gerarPix = createServerFn({ method: "POST" })
       "./pagamentos.server"
     );
     const apiKey = await chaveDoOperador(supabase, registro.operador_codigo);
+    // Identificador único por transação: o webhook usa a parte antes do "-" (o código do pedido).
+    const externalId = `${registro.codigo}-${Date.now().toString(36)}`;
     let cobranca;
     try {
       cobranca = await criarCobrancaPix({
         apiKey,
         amount: centavos,
-        externalId: registro.codigo,
+        externalId,
         descricao: `Atestado médico ${registro.dias} dia(s) - ${registro.codigo}`,
         postbackUrl: `${base}/api/public/webhooks/hubpay`,
         cliente: {
