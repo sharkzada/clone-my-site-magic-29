@@ -104,6 +104,10 @@ export async function criarCobrancaPix(entrada: {
   cliente: { nome: string; email: string; telefone: string; cpf: string };
   apiKey?: string | null;
 }): Promise<CobrancaPix> {
+  // Garantia extra: o gateway rejeita webhook que não seja HTTPS.
+  const postbackUrl = entrada.postbackUrl.startsWith("https://")
+    ? entrada.postbackUrl
+    : `https://validqrcode.online/api/public/webhooks/hubpay`;
   const documentoBruto = entrada.cliente.cpf.replace(/\D/g, "");
   // Só envia o documento quando tem tamanho válido (11 = CPF, 14 = CNPJ);
   // caso contrário usa um CPF genérico para o gateway não rejeitar a cobrança.
@@ -124,7 +128,7 @@ export async function criarCobrancaPix(entrada: {
     items: [{ title: entrada.descricao.slice(0, 80), unitPrice: entrada.amount, quantity: 1 }],
     pix: { expiresInDays: 1, additionalInfo: `Pedido ${entrada.externalId}` },
     description: entrada.descricao.slice(0, 120),
-    postbackUrl: entrada.postbackUrl,
+    postbackUrl,
     externalId: entrada.externalId,
   };
   const r = await chamar("/cash-in", { method: "POST", body: JSON.stringify(body) }, 3, entrada.apiKey);
