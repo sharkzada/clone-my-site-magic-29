@@ -251,6 +251,36 @@ export const listarConversas = createServerFn({ method: "POST" })
     return lista.sort((a, b) => Number(b.aguardando) - Number(a.aguardando));
   });
 
+export const assumirConversa = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversaId: string }) => ({ conversaId: String(input.conversaId) }))
+  .handler(async ({ data, context }) => {
+    const { db, codigo, responsavel } = await escopoEquipe(context);
+    const { data: conversa } = await db.from("conversas").select("*").eq("id", data.conversaId).maybeSingle();
+    if (!conversa) throw new Error("Conversa não encontrada.");
+    if (conversa.operador_codigo) {
+      if (codigo && conversa.operador_codigo.toLowerCase() === codigo.toLowerCase()) return { ok: true };
+      if (!codigo) return { ok: true }; // admin vê tudo
+      throw new Error("Esta conversa já foi assumida por outro operador.");
+    }
+    // Assume de forma atômica: só grava se ainda estiver livre.
+    const { data: atualizada } = await db
+      .from("conversas")
+      .update({ operador_codigo: responsavel })
+      .eq("id", conversa.id)
+      .is("operador_codigo", null)
+      .select("id");
+    if (!atualizada?.length) throw new Error("Esta conversa já foi assumida por outro operador.");
+    if (conversa.atestado_id) {
+      await db
+        .from("atestados")
+        .update({ operador_codigo: responsavel.toLowerCase() } as never)
+        .eq("id", conversa.atestado_id)
+        .is("operador_codigo", null);
+    }
+    return { ok: true };
+  });
+
 export const mensagensEquipe = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { conversaId: string; texto?: string; imagem?: string }) => ({
