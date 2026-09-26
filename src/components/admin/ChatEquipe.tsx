@@ -64,10 +64,12 @@ export function ChatEquipe() {
     setTexto("");
   }
 
-  async function pegar() {
-    if (!ativa) return;
+  async function pegar(id?: string) {
+    const alvo = id ?? ativa;
+    if (!alvo) return;
     try {
-      await assumirConversa({ data: { conversaId: ativa } });
+      await assumirConversa({ data: { conversaId: alvo } });
+      setAtiva(alvo);
       const c = await listarConversas();
       setConversas(c);
     } catch (e) {
@@ -86,10 +88,13 @@ export function ChatEquipe() {
         {erro && <p className="p-4 text-sm text-destructive">{erro}</p>}
         {!erro && conversas.length === 0 && <p className="p-4 text-sm text-muted-foreground">Nenhuma conversa ainda.</p>}
         {conversas.map((c) => (
-          <button
+          <div
             key={c.id}
+            role="button"
+            tabIndex={0}
             onClick={() => setAtiva(c.id)}
-            className={`flex w-full items-start gap-3 border-b border-border px-4 py-3 text-left ${ativa === c.id ? "bg-surface" : ""}`}
+            onKeyDown={(e) => e.key === "Enter" && setAtiva(c.id)}
+            className={`flex w-full cursor-pointer items-start gap-3 border-b border-border px-4 py-3 text-left ${ativa === c.id ? "bg-surface" : ""}`}
           >
             <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
               {c.nome.slice(0, 1).toUpperCase()}
@@ -106,9 +111,6 @@ export function ChatEquipe() {
                 {c.aguardando && (
                   <span className="animate-pulse rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">Na fila</span>
                 )}
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                  {c.operador_codigo ? c.operador_codigo : "Livre"}
-                </span>
                 <span className="text-[10px] text-muted-foreground">{hora(c.ultima_mensagem_em)}</span>
               </div>
               <div className="flex items-center gap-2">
@@ -117,8 +119,21 @@ export function ChatEquipe() {
                   <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">{c.nao_lidas}</span>
                 )}
               </div>
+              <div className="mt-1 flex items-center gap-2">
+                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                  {c.operador_codigo ? c.operador_codigo : "Livre"}
+                </span>
+                {!c.operador_codigo && (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); void pegar(c.id); }}
+                    className="rounded-full bg-primary px-3 py-1 text-[10px] font-bold text-primary-foreground"
+                  >
+                    Pegar chat
+                  </button>
+                )}
+              </div>
             </div>
-          </button>
+          </div>
         ))}
       </aside>
       <section className={`flex min-h-0 flex-col ${ativa ? "" : "hidden md:flex"}`}>
