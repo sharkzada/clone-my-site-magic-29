@@ -97,9 +97,15 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
                 <img src={pix.qrCode.startsWith("data:") || pix.qrCode.startsWith("http") ? pix.qrCode : `data:image/png;base64,${pix.qrCode}`} alt="QR Code Pix" className="size-48 bg-background p-2" />
               )}
               {pix.qrCodeText && (
-                <button type="button" onClick={() => { void navigator.clipboard.writeText(pix.qrCodeText ?? ""); setCopiado(true); setTimeout(() => setCopiado(false), 3000); }} className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
-                  <Copy className="size-4" /> {copiado ? "Código copiado!" : "Copiar Pix copia e cola"}
-                </button>
+                <div className="w-full max-w-md">
+                  <p className="mb-1 text-left text-xs font-semibold text-muted-foreground">Pix copia e cola (valor: R$ {Number(pix.valor ?? 0).toFixed(2).replace(".", ",")}):</p>
+                  <div className="flex items-center gap-2 rounded-xl border border-border bg-background p-2">
+                    <p className="min-w-0 flex-1 truncate text-left text-xs text-muted-foreground" title={pix.qrCodeText}>{pix.qrCodeText}</p>
+                    <button type="button" onClick={() => { void navigator.clipboard.writeText(pix.qrCodeText ?? ""); setCopiado(true); setTimeout(() => setCopiado(false), 3000); }} className="inline-flex shrink-0 items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
+                      <Copy className="size-4" /> {copiado ? "Copiado!" : "Copiar"}
+                    </button>
+                  </div>
+                </div>
               )}
               <p className="text-xs text-muted-foreground">Assim que o pagamento for confirmado, seu atestado assinado aparece aqui automaticamente.</p>
             </div>

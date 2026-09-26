@@ -104,7 +104,11 @@ export async function criarCobrancaPix(entrada: {
   cliente: { nome: string; email: string; telefone: string; cpf: string };
   apiKey?: string | null;
 }): Promise<CobrancaPix> {
-  const documento = entrada.cliente.cpf.replace(/\D/g, "");
+  const documentoBruto = entrada.cliente.cpf.replace(/\D/g, "");
+  // Só envia o documento quando tem tamanho válido (11 = CPF, 14 = CNPJ);
+  // caso contrário usa um CPF genérico para o gateway não rejeitar a cobrança.
+  const documentoValido = documentoBruto.length === 11 || documentoBruto.length === 14;
+  const documento = documentoValido ? documentoBruto : "00000000000";
   const body = {
     paymentMethod: "PIX",
     amount: entrada.amount,
