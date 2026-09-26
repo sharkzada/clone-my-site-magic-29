@@ -51,23 +51,7 @@ export const gerarPix = createServerFn({ method: "POST" })
     const registro = linha as LinhaAtestado | null;
     if (!registro) throw new Error("Pedido não encontrado.");
 
-    const expirado =
-      registro.pix_expira_em && new Date(registro.pix_expira_em).getTime() < Date.now();
-    if (
-      registro.pagamento_id &&
-      registro.pix_copia_cola &&
-      registro.pagamento_status !== "expirado" &&
-      !expirado
-    ) {
-      return {
-        status: registro.pagamento_status ?? "pendente",
-        qrCode: registro.pix_qrcode,
-        qrCodeText: registro.pix_copia_cola,
-        expiresAt: registro.pix_expira_em,
-        valor: Number(registro.valor),
-      };
-    }
-
+    // Cada clique em "Pagar agora" gera uma NOVA transação Pix no gateway.
     const centavos = Math.round(Number(registro.valor) * 100);
     if (centavos < 100) throw new Error("Valor do pedido inválido para pagamento.");
 
