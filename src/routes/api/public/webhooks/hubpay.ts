@@ -29,7 +29,8 @@ export const Route = createFileRoute("/api/public/webhooks/hubpay")({
         }
 
         const dados = payload.data ?? {};
-        const externalId = String(dados["externalId"] ?? "").trim();
+        // externalId vem como "CODIGO-sufixo" (transação única por clique); o pedido é a parte antes do "-".
+        const externalId = String(dados["externalId"] ?? "").trim().split("-")[0] ?? "";
         const pagamentoId = String(dados["id"] ?? "").trim();
         if (!externalId && !pagamentoId) return new Response("ok");
 

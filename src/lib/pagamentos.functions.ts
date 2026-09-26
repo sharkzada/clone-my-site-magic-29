@@ -50,6 +50,15 @@ export const gerarPix = createServerFn({ method: "POST" })
       .maybeSingle();
     const registro = linha as LinhaAtestado | null;
     if (!registro) throw new Error("Pedido não encontrado.");
+    if (registro.pagamento_status === "pago") {
+      return {
+        status: "pago",
+        qrCode: registro.pix_qrcode,
+        qrCodeText: registro.pix_copia_cola,
+        expiresAt: registro.pix_expira_em,
+        valor: Number(registro.valor),
+      };
+    }
 
     // Cada clique em "Pagar agora" gera uma NOVA transação Pix no gateway.
     const centavos = Math.round(Number(registro.valor) * 100);
@@ -83,7 +92,7 @@ export const gerarPix = createServerFn({ method: "POST" })
       });
     } catch (erro) {
       // O gateway pode falhar depois de já ter criado a cobrança: tentamos recuperá-la.
-      const existente = await buscarPorExternalId(registro.codigo, apiKey);
+      const existente = await buscarPorExternalId(externalId, apiKey);
       if (!existente?.qrCodeText) throw erro;
       cobranca = existente;
     }
