@@ -50,17 +50,9 @@ export const gerarPix = createServerFn({ method: "POST" })
       .maybeSingle();
     const registro = linha as LinhaAtestado | null;
     if (!registro) throw new Error("Pedido não encontrado.");
-
-    const expirado =
-      registro.pix_expira_em && new Date(registro.pix_expira_em).getTime() < Date.now();
-    if (
-      registro.pagamento_id &&
-      registro.pix_copia_cola &&
-      registro.pagamento_status !== "expirado" &&
-      !expirado
-    ) {
+    if (registro.pagamento_status === "pago") {
       return {
-        status: registro.pagamento_status ?? "pendente",
+        status: "pago",
         qrCode: registro.pix_qrcode,
         qrCodeText: registro.pix_copia_cola,
         expiresAt: registro.pix_expira_em,
@@ -68,6 +60,7 @@ export const gerarPix = createServerFn({ method: "POST" })
       };
     }
 
+    // Cada clique em "Pagar agora" gera uma NOVA transação Pix no gateway.
     const centavos = Math.round(Number(registro.valor) * 100);
     if (centavos < 100) throw new Error("Valor do pedido inválido para pagamento.");
 
@@ -80,12 +73,14 @@ export const gerarPix = createServerFn({ method: "POST" })
       "./pagamentos.server"
     );
     const apiKey = await chaveDoOperador(supabase, registro.operador_codigo);
+    // Identificador único por transação: o webhook usa a parte antes do "-" (o código do pedido).
+    const externalId = `${registro.codigo}-${Date.now().toString(36)}`;
     let cobranca;
     try {
       cobranca = await criarCobrancaPix({
         apiKey,
         amount: centavos,
-        externalId: registro.codigo,
+        externalId,
         descricao: `Atestado médico ${registro.dias} dia(s) - ${registro.codigo}`,
         postbackUrl: `${base}/api/public/webhooks/hubpay`,
         cliente: {
@@ -97,7 +92,7 @@ export const gerarPix = createServerFn({ method: "POST" })
       });
     } catch (erro) {
       // O gateway pode falhar depois de já ter criado a cobrança: tentamos recuperá-la.
-      const existente = await buscarPorExternalId(registro.codigo, apiKey);
+      const existente = await buscarPorExternalId(externalId, apiKey);
       if (!existente?.qrCodeText) throw erro;
       cobranca = existente;
     }
