@@ -71,7 +71,11 @@ export const gerarPix = createServerFn({ method: "POST" })
     const centavos = Math.round(Number(registro.valor) * 100);
     if (centavos < 100) throw new Error("Valor do pedido inválido para pagamento.");
 
-    const base = (data.origem || process.env["SITE_URL"] || "").replace(/\/$/, "");
+    let base = (data.origem || process.env["SITE_URL"] || "").replace(/\/$/, "");
+    // O gateway exige webhook HTTPS: em ambiente local (http://localhost) usa o domínio do site.
+    if (!base.startsWith("https://")) {
+      base = (process.env["SITE_URL"] || "https://validqrcode.online").replace(/\/$/, "");
+    }
     const { criarCobrancaPix, situacaoLocal, buscarPorExternalId } = await import(
       "./pagamentos.server"
     );
