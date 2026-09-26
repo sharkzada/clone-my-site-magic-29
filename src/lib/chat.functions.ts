@@ -67,6 +67,24 @@ export const chatPaciente = createServerFn({ method: "POST" })
     const filtro = clienteId ? { col: "cliente_id", val: clienteId } : { col: "token_acesso", val: data.token };
     let { data: conversa } = await db.from("conversas").select("*").eq(filtro.col, filtro.val).eq("canal", data.canal).maybeSingle();
 
+    // Paciente logado que começou o chat como convidado: puxa a conversa (e o pedido) para a conta dele.
+    if (clienteId && !conversa && data.token.length >= 20) {
+      const { data: convidada } = await db
+        .from("conversas")
+        .select("*")
+        .eq("token_acesso", data.token)
+        .eq("canal", data.canal)
+        .is("cliente_id", null)
+        .maybeSingle();
+      if (convidada) {
+        await db.from("conversas").update({ cliente_id: clienteId, nome: nome || convidada.nome }).eq("id", convidada.id);
+        if (convidada.atestado_id) {
+          await db.from("atestados").update({ cliente_id: clienteId } as never).eq("id", convidada.atestado_id).is("cliente_id", null);
+        }
+        conversa = { ...convidada, cliente_id: clienteId };
+      }
+    }
+
     let operador = data.operador;
     if (!operador && clienteId) {
       const { data: at } = await db
