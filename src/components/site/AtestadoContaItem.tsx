@@ -6,7 +6,7 @@ import { PreviaAtestado } from "@/components/atestado/PreviaAtestado";
 import type { DadosAtestado } from "@/components/atestado/AtestadoDocumento";
 import type { ModeloAtestado } from "@/lib/modelos";
 
-type Pix = { qrCode: string | null; qrCodeText: string | null };
+type Pix = { qrCode: string | null; qrCodeText: string | null; valor: number };
 
 export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: boolean; onPago: () => void }) {
   const [aberto, setAberto] = useState<"pix" | "doc" | null>(null);
@@ -21,7 +21,7 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
     try {
       const r = await gerarPix({ data: { codigo, origem: window.location.origin } });
       if (r.status === "pago") { onPago(); setAberto(null); return; }
-      setPix({ qrCode: r.qrCode, qrCodeText: r.qrCodeText });
+      setPix({ qrCode: r.qrCode, qrCodeText: r.qrCodeText, valor: r.valor });
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível gerar o Pix.");
     } finally { setCarregando(false); }
