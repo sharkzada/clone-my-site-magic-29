@@ -22,6 +22,7 @@ import { Route as AuthenticatedMinhaContaRouteImport } from './routes/_authentic
 import { Route as ConsultarCodigoRouteImport } from './routes/consultar.$codigo'
 import { Route as ValidarIndexRouteImport } from './routes/validar.index'
 import { Route as ValidarCodigoRouteImport } from './routes/validar.$codigo'
+import { Route as WebhooksHubpayRouteImport } from './routes/webhooks/hubpay'
 import { Route as ApiPublicWebhooksHubpayRouteImport } from './routes/api/public/webhooks/hubpay'
 
 const IndexRoute = IndexRouteImport.update({
@@ -88,6 +89,11 @@ const ValidarCodigoRoute = ValidarCodigoRouteImport.update({
   path: '/validar/$codigo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WebhooksHubpayRoute = WebhooksHubpayRouteImport.update({
+  id: '/webhooks/hubpay',
+  path: '/webhooks/hubpay',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWebhooksHubpayRoute = ApiPublicWebhooksHubpayRouteImport.update({
   id: '/api/public/webhooks/hubpay',
   path: '/api/public/webhooks/hubpay',
@@ -106,6 +112,7 @@ export interface FileRoutesByFullPath {
   '/minha-conta': typeof AuthenticatedMinhaContaRoute
   '/consultar/$codigo': typeof ConsultarCodigoRoute
   '/validar/$codigo': typeof ValidarCodigoRoute
+  '/webhooks/hubpay': typeof WebhooksHubpayRoute
   '/validar/': typeof ValidarIndexRoute
   '/api/public/webhooks/hubpay': typeof ApiPublicWebhooksHubpayRoute
 }
@@ -121,6 +128,7 @@ export interface FileRoutesByTo {
   '/minha-conta': typeof AuthenticatedMinhaContaRoute
   '/consultar/$codigo': typeof ConsultarCodigoRoute
   '/validar/$codigo': typeof ValidarCodigoRoute
+  '/webhooks/hubpay': typeof WebhooksHubpayRoute
   '/validar': typeof ValidarIndexRoute
   '/api/public/webhooks/hubpay': typeof ApiPublicWebhooksHubpayRoute
 }
@@ -138,6 +146,7 @@ export interface FileRoutesById {
   '/_authenticated/minha-conta': typeof AuthenticatedMinhaContaRoute
   '/consultar/$codigo': typeof ConsultarCodigoRoute
   '/validar/$codigo': typeof ValidarCodigoRoute
+  '/webhooks/hubpay': typeof WebhooksHubpayRoute
   '/validar/': typeof ValidarIndexRoute
   '/api/public/webhooks/hubpay': typeof ApiPublicWebhooksHubpayRoute
 }
@@ -155,6 +164,7 @@ export interface FileRouteTypes {
     | '/minha-conta'
     | '/consultar/$codigo'
     | '/validar/$codigo'
+    | '/webhooks/hubpay'
     | '/validar/'
     | '/api/public/webhooks/hubpay'
   fileRoutesByTo: FileRoutesByTo
@@ -170,6 +180,7 @@ export interface FileRouteTypes {
     | '/minha-conta'
     | '/consultar/$codigo'
     | '/validar/$codigo'
+    | '/webhooks/hubpay'
     | '/validar'
     | '/api/public/webhooks/hubpay'
   id:
@@ -186,6 +197,7 @@ export interface FileRouteTypes {
     | '/_authenticated/minha-conta'
     | '/consultar/$codigo'
     | '/validar/$codigo'
+    | '/webhooks/hubpay'
     | '/validar/'
     | '/api/public/webhooks/hubpay'
   fileRoutesById: FileRoutesById
@@ -202,6 +214,7 @@ export interface RootRouteChildren {
   TermosRoute: typeof TermosRoute
   ConsultarCodigoRoute: typeof ConsultarCodigoRoute
   ValidarCodigoRoute: typeof ValidarCodigoRoute
+  WebhooksHubpayRoute: typeof WebhooksHubpayRoute
   ValidarIndexRoute: typeof ValidarIndexRoute
   ApiPublicWebhooksHubpayRoute: typeof ApiPublicWebhooksHubpayRoute
 }
@@ -299,6 +312,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ValidarCodigoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/webhooks/hubpay': {
+      id: '/webhooks/hubpay'
+      path: '/webhooks/hubpay'
+      fullPath: '/webhooks/hubpay'
+      preLoaderRoute: typeof WebhooksHubpayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/webhooks/hubpay': {
       id: '/api/public/webhooks/hubpay'
       path: '/api/public/webhooks/hubpay'
@@ -332,6 +352,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermosRoute: TermosRoute,
   ConsultarCodigoRoute: ConsultarCodigoRoute,
   ValidarCodigoRoute: ValidarCodigoRoute,
+  WebhooksHubpayRoute: WebhooksHubpayRoute,
   ValidarIndexRoute: ValidarIndexRoute,
   ApiPublicWebhooksHubpayRoute: ApiPublicWebhooksHubpayRoute,
 }
