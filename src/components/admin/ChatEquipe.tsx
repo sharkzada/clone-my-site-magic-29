@@ -64,10 +64,12 @@ export function ChatEquipe() {
     setTexto("");
   }
 
-  async function pegar() {
-    if (!ativa) return;
+  async function pegar(id?: string) {
+    const alvo = id ?? ativa;
+    if (!alvo) return;
     try {
-      await assumirConversa({ data: { conversaId: ativa } });
+      await assumirConversa({ data: { conversaId: alvo } });
+      setAtiva(alvo);
       const c = await listarConversas();
       setConversas(c);
     } catch (e) {
