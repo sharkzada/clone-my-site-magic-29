@@ -5,7 +5,8 @@ import { AtestadoAcoes } from "./AtestadoContaItem";
 import type { ModeloAtestado } from "@/lib/modelos";
 
 /** Cartão no chat: prévia protegida (sem assinatura) + Pix; após o webhook confirmar, o original. */
-export function PedidoChatCard({ codigo, pago, logado, onPago }: { codigo: string; pago: boolean; logado: boolean; onPago: () => void }) {
+export function PedidoChatCard({ codigo, pago, logado, onPago, onPersonalizado }: { codigo: string; pago: boolean; logado: boolean; onPago: () => void; onPersonalizado?: () => void }) {
+  const [conferido, setConferido] = useState(false);
   const [doc, setDoc] = useState<{ dados: DadosAtestado; modelo?: ModeloAtestado; valor?: number } | null>(null);
 
   const carregar = useCallback(async () => {
@@ -69,6 +70,25 @@ export function PedidoChatCard({ codigo, pago, logado, onPago }: { codigo: strin
       {logado && (
         <div className="flex flex-wrap items-center gap-2">
           <AtestadoAcoes codigo={codigo} pago={pago} onPago={onPago} />
+        </div>
+      )}
+      {logado && pago && onPersonalizado && (
+        <div className="space-y-2 rounded-xl bg-muted p-2.5">
+          <p className="text-xs">
+            🔎 Confira o seu atestado com atenção (nome, datas e dias). Se precisar de algo diferente, peça um atestado personalizado e um atendente cuida de você.
+          </p>
+          {conferido ? (
+            <p className="text-xs font-semibold text-primary">Obrigado! ✅ Qualquer coisa, é só chamar aqui.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => setConferido(true)} className="rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary">
+                ✅ Conferi, está tudo certo
+              </button>
+              <button onClick={() => { setConferido(true); onPersonalizado(); }} className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">
+                ⭐ Quero um personalizado
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
