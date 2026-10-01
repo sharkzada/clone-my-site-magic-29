@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clienteAdmin, exigirEquipe } from "./atestados.server";
+import { sugerirCid } from "./cid";
 
 export type MensagemChat = {
   id: string;
@@ -196,6 +197,8 @@ async function criarPedidoDoChat(
   const extrasDetalhe = [v("finalidade") && `Para: ${v("finalidade")}`, v("descricao") && `Pedido: ${v("descricao")}`, v("detalhes")]
     .filter(Boolean)
     .join("\n");
+  const sintomasArr = (v("sintomas") ?? "").split(",").map((s) => s.trim()).filter((s) => s && s !== "—").slice(0, 30);
+  const cidSugerido = sugerirCid(v("problema", 80), sintomasArr, extrasDetalhe || null);
   const { data: novo, error } = await db
     .from("atestados")
     .insert({
@@ -207,7 +210,8 @@ async function criarPedidoDoChat(
       estado: m ? m[2]!.toUpperCase() : null,
       problema: v("problema", 80),
       diagnostico_previo: v("diagnostico", 20),
-      sintomas: (v("sintomas") ?? "").split(",").map((s) => s.trim()).filter((s) => s && s !== "—").slice(0, 30),
+      sintomas: sintomasArr,
+      cid: cidSugerido,
       detalhes: extrasDetalhe || null,
       inicio_sintomas: inicio,
       dias,
