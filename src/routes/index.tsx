@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
   ShieldCheck,
@@ -38,6 +38,14 @@ import {
 
 
 export const Route = createFileRoute("/")({
+  validateSearch: (s: Record<string, unknown>): { ref?: string | undefined } => {
+    const r = s["ref"];
+    return { ref: typeof r === "string" && /^[A-Za-z0-9]{4,12}$/.test(r) ? r.toUpperCase() : undefined };
+  },
+  // Quem chega por link de indicação cai direto na tela de convite dedicada.
+  beforeLoad: ({ search }) => {
+    if (search.ref) throw redirect({ to: "/convite", search: { ref: search.ref } });
+  },
   head: () => ({
     meta: [
       { title: "Atestado Médico Online com CRM Ativo em Minutos | ValidDoc" },
