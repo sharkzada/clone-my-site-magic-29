@@ -7,7 +7,10 @@ import type { ModeloAtestado } from "@/lib/modelos";
 /** Cartão no chat: prévia protegida (sem assinatura) + Pix; após o webhook confirmar, o original. */
 export function PedidoChatCard({ codigo, pago, logado, onPago, onPersonalizado }: { codigo: string; pago: boolean; logado: boolean; onPago: () => void; onPersonalizado?: () => void }) {
   const [conferido, setConferido] = useState(false);
+  const [pagoAtual, setPagoAtual] = useState(pago);
   const [doc, setDoc] = useState<{ dados: DadosAtestado; modelo?: ModeloAtestado; valor?: number } | null>(null);
+
+  useEffect(() => { setPagoAtual(pago); }, [pago]);
 
   const carregar = useCallback(async () => {
     if (!logado) return;
