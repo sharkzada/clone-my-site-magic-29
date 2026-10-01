@@ -32,7 +32,7 @@ const PERGUNTAS_BASE: Pergunta[] = [
   { chave: "cpf", rotulo: "CPF", texto: "Qual o seu CPF?" },
   { chave: "nascimento", rotulo: "Nascimento", texto: "Qual a sua data de nascimento?" },
   { chave: "telefone", rotulo: "Telefone", texto: "Qual o seu telefone com DDD?" },
-  { chave: "cidade", rotulo: "Cidade/UF", texto: "Qual a sua cidade e estado? Pode digitar seu CEP abaixo ou escolher no seletor." },
+  { chave: "cidade", rotulo: "Cidade/UF", texto: "Qual a sua cidade e estado? Pode digitar seu CEP abaixo ou escolher no seletor.", pular: true },
 ];
 const PERGUNTAS_PERSONALIZADO: Pergunta[] = [
   { chave: "finalidade", rotulo: "Para onde é", texto: "Para onde é o atestado personalizado?", opcoes: ["Escola / faculdade", "Trabalho", "Outro"] },
@@ -94,14 +94,15 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     const dados = await buscarCep(digitos);
     setCepCarregando(false);
     if (!dados || !dados.cidade || !dados.uf) {
-      setCepMsg("CEP não encontrado — use o seletor de estado e cidade abaixo.");
+      setCidadeUfSel("");
+      setCidadeSel("");
+      setCepMsg("CEP não encontrado — use o seletor de estado e cidade abaixo ou toque em Pular.");
       return;
     }
+    // Preenche estado e cidade sozinho; a pessoa só confirma (ou pula).
     setCepMsg("");
-    setCepBusca("");
-    setCidadeUfSel("");
-    setCidadeSel("");
-    void responder(`${dados.cidade} - ${dados.uf}`);
+    setCidadeUfSel(dados.uf);
+    setCidadeSel(dados.cidade);
   }
   const fim = useRef<HTMLDivElement>(null);
   const ultimaEquipe = useRef<string | null | undefined>(undefined);
@@ -278,12 +279,14 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
 
   useEffect(() => { fim.current?.scrollIntoView({ block: "end" }); }, [msgs.length, bot.length, aberto]);
 
-  // Saiu da pergunta de cidade/UF: limpa o campo de CEP.
+  // Saiu da pergunta de cidade/UF: limpa o campo de CEP e os selects.
   useEffect(() => {
     if (pergunta?.chave !== "cidade") {
       setCepBusca("");
       setCepMsg("");
       setCepCarregando(false);
+      setCidadeUfSel("");
+      setCidadeSel("");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pergunta?.chave]);
