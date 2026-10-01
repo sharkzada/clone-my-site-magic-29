@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Camera, FileText, Headset, Loader2, MessageCircle, Send, Sparkles as Estrela, X } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, FileText, Headset, Loader2, MessageCircle, Send, Sparkles as Estrela, X } from "lucide-react";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import { notificar } from "@/lib/notificar";
 import { comprimirImagem } from "@/lib/imagem-chat";
 import { AvisoNotificacoes } from "./AvisoNotificacoes";
@@ -81,6 +82,48 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const [cepCarregando, setCepCarregando] = useState(false);
   const { cidades: cidadesUf, carregando: carregandoCidades } = useCidades(cidadeUfSel);
   const pergunta = roteiro ? roteiro.perguntas[roteiro.passo] : undefined;
+
+  // Arraste pro lado troca o chat (Solicitar atestado ⇄ Suporte), com setinhas de dica.
+  const [arrasto, setArrasto] = useState(0);
+  const arrastoInfo = useRef<{ x: number; y: number; travado: "" | "x" | "y" } | null>(null);
+  const [dicaArraste, setDicaArraste] = useState(false);
+  useEffect(() => {
+    if (!localStorage.getItem("validdoc_arrastou")) setDicaArraste(true);
+  }, []);
+  function marcarArraste() {
+    if (!localStorage.getItem("validdoc_arrastou")) {
+      localStorage.setItem("validdoc_arrastou", "1");
+      setDicaArraste(false);
+    }
+  }
+  const dxArrasto = (dx: number) =>
+    canal === "atestado" ? (dx < 0 ? dx : dx * 0.2) : dx > 0 ? dx : dx * 0.2;
+  function arrastoInicio(e: ReactPointerEvent) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    arrastoInfo.current = { x: e.clientX, y: e.clientY, travado: "" };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function arrastoMover(e: ReactPointerEvent) {
+    const info = arrastoInfo.current;
+    if (!info) return;
+    const dx = e.clientX - info.x;
+    const dy = e.clientY - info.y;
+    if (!info.travado) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      info.travado = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      if (info.travado === "x") marcarArraste();
+    }
+    if (info.travado !== "x") return;
+    setArrasto(dx);
+  }
+  function arrastoFim() {
+    const info = arrastoInfo.current;
+    arrastoInfo.current = null;
+    if (info?.travado === "x" && Math.abs(dxArrasto(arrasto)) > 55) {
+      trocarCanal(canal === "atestado" ? "suporte" : "atestado");
+    }
+    setArrasto(0);
+  }
 
   async function aoDigitarCep(valor: string) {
     const formatado = formatarCep(valor);
@@ -335,18 +378,34 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
           </button>
         )}
       </div>
-      <div className="grid grid-cols-2 gap-1 border-b border-border bg-background p-1.5">
+      <div className="relative grid grid-cols-2 gap-1 border-b border-border bg-background p-1.5">
         {([["atestado", "Solicitar atestado", FileText], ["suporte", "Suporte", Headset]] as const).map(([c, rot, Ic]) => (
           <button
             key={c}
-            onClick={() => trocarCanal(c)}
+            onClick={() => { marcarArraste(); trocarCanal(c); }}
             className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${canal === c ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
           >
             <Ic className="size-3.5" /> {rot}
           </button>
         ))}
+        <ChevronLeft
+          aria-hidden
+          className={`anim-setinha-esq pointer-events-none absolute left-1 top-1/2 size-4 text-muted-foreground transition-opacity ${canal === "suporte" ? "opacity-70" : "opacity-0"}`}
+        />
+        <ChevronRight
+          aria-hidden
+          className={`anim-setinha-dir pointer-events-none absolute right-1 top-1/2 size-4 text-muted-foreground transition-opacity ${canal === "atestado" ? "opacity-70" : "opacity-0"}`}
+        />
       </div>
-      <div className="flex-1 space-y-2 overflow-y-auto bg-surface px-3 py-4">
+      <div className="relative flex-1 overflow-hidden bg-surface">
+        <div
+          onPointerDown={arrastoInicio}
+          onPointerMove={arrastoMover}
+          onPointerUp={arrastoFim}
+          onPointerCancel={arrastoFim}
+          className="h-full touch-pan-y space-y-2 overflow-y-auto px-3 py-4"
+          style={{ transform: `translateX(${dxArrasto(arrasto) * 0.45}px)`, transition: arrasto ? "none" : "transform 220ms ease" }}
+        >
         <div className="mx-auto w-fit rounded-lg bg-gold/20 px-3 py-1 text-center text-[11px] text-foreground">
           Mensagens do atendimento oficial ValidDoc
         </div>
@@ -418,6 +477,16 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
           <PedidoChatCard key={pedido.codigo} codigo={pedido.codigo} pago={pedido.pago} logado={logado} onPago={() => void chamar().catch(() => {})} onPersonalizado={() => opcao("personalizado")} />
         )}
         <div ref={fim} />
+        </div>
+        {dicaArraste && (
+          <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center">
+            <div className="flex items-center gap-1 rounded-full bg-background/95 px-3 py-1 text-[11px] text-muted-foreground shadow-sm">
+              <ChevronLeft className="anim-setinha-esq size-3" />
+              arraste pro lado para trocar o chat
+              <ChevronRight className="anim-setinha-dir size-3" />
+            </div>
+          </div>
+        )}
       </div>
       {pergunta && (
         <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto border-t border-border bg-background px-2 pt-2">
