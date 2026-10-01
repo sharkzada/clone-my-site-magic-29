@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Copy, CreditCard, Eye, Loader2, QrCode, ShieldCheck } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { gerarPix, statusPagamento } from "@/lib/pagamentos.functions";
@@ -64,19 +64,33 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
     } finally { setCarregando(false); }
   }
 
+  const onPagoRef = useRef(onPago);
+  onPagoRef.current = onPago;
+  const temPix = !!pix;
+
   useEffect(() => {
-    if (aberto !== "pix" || !pix || confirmado) return;
-    const t = setInterval(() => {
+    if (aberto !== "pix" || !temPix || confirmado) return;
+    let ativo = true;
+    const checar = () => {
       void statusPagamento({ data: { codigo } }).then((r) => {
-        if (r.status === "pago") {
-          clearInterval(t);
-          setConfirmado(true);
-          setTimeout(() => { setAberto(null); setConfirmado(false); onPago(); }, 1800);
-        }
-      });
-    }, 5000);
-    return () => clearInterval(t);
-  }, [aberto, pix, codigo, onPago, confirmado]);
+        if (!ativo || r.status !== "pago") return;
+        ativo = false;
+        clearInterval(t);
+        setConfirmado(true);
+        setTimeout(() => { setAberto(null); setConfirmado(false); onPagoRef.current(); }, 1800);
+      }).catch(() => {});
+    };
+    const t = setInterval(checar, 3000);
+    const aoVoltar = () => { if (document.visibilityState === "visible") checar(); };
+    document.addEventListener("visibilitychange", aoVoltar);
+    window.addEventListener("focus", aoVoltar);
+    return () => {
+      ativo = false;
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", aoVoltar);
+      window.removeEventListener("focus", aoVoltar);
+    };
+  }, [aberto, temPix, codigo, confirmado]);
 
   const qrSrc = pix?.qrCode
     ? (pix.qrCode.startsWith("data:") || pix.qrCode.startsWith("http") ? pix.qrCode : `data:image/png;base64,${pix.qrCode}`)
