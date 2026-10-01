@@ -91,7 +91,8 @@ function Convite() {
           <h1 className="mt-5 text-center text-2xl font-extrabold leading-tight">
             {afiliado.nome ? (
               <>
-                <span className="text-gold">{afiliado.nome}</span> te convidou para o ValidDoc
+                <span className="text-gold">{afiliado.nome}</span>
+                {" te convidou para o ValidDoc"}
               </>
             ) : (
               <>Você foi convidado para o ValidDoc</>
