@@ -49,9 +49,23 @@ export function PedidoChatCard({ codigo, pago, logado, onPago, onPersonalizado }
     } catch {
       /* tenta de novo no próximo ciclo */
     }
-  }, [codigo, logado]);
+  }, [codigo, logado, pagoAtual, onPago]);
 
   useEffect(() => { void carregar(); }, [carregar, pago]);
+
+  // Enquanto não pagou, confere o status a cada 3s para virar verde na hora.
+  useEffect(() => {
+    if (!logado || pagoAtual) return;
+    const id = setInterval(() => void carregar(), 3000);
+    const aoVoltar = () => void carregar();
+    window.addEventListener("focus", aoVoltar);
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", aoVoltar);
+      document.removeEventListener("visibilitychange", aoVoltar);
+    };
+  }, [logado, pagoAtual, carregar]);
 
   return (
     <div className="mr-6 space-y-2 rounded-2xl border border-primary/30 bg-background p-3 text-sm shadow-sm">
