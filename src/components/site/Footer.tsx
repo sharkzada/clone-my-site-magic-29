@@ -59,6 +59,9 @@ export function Footer() {
           <a href="/#duvidas" className="hover:text-deep-foreground">
             Dúvidas frequentes
           </a>
+          <Link to="/guia" className="hover:text-deep-foreground">
+            Como usar a plataforma
+          </Link>
           <Link to="/privacidade" className="hover:text-deep-foreground">
             Política de Privacidade
           </Link>
