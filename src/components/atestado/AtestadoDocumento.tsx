@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import QRCode from "qrcode";
 import { formatarData, porExtenso } from "@/lib/atestado-tipos";
 import { formatarCpf } from "@/lib/formato";
 
