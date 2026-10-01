@@ -51,6 +51,11 @@ export function PedidoChatCard({ codigo, pago, logado, onPago, onPersonalizado }
       <p className="font-semibold">
         {pago ? "✅ Pagamento confirmado! Aqui está o seu atestado original." : "📄 Prévia do seu atestado"}
       </p>
+      {pago && (
+        <p className="rounded-xl bg-muted p-2.5 text-xs">
+          📁 Seu atestado fica guardado na sua conta: toque em <strong>Minha conta</strong> no menu do site e abra a aba <strong>Histórico de atestados</strong> para baixar o PDF quando quiser.
+        </p>
+      )}
       {!logado ? (
         <p className="text-xs text-muted-foreground">Entre na sua conta para ver a prévia e pagar.</p>
       ) : !doc ? (
