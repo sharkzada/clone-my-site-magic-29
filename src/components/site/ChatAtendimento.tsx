@@ -199,10 +199,6 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       if (t.length <= 10) return `(${t.slice(0, 2)}) ${t.slice(2, 6)}-${t.slice(6)}`;
       return `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}`;
     }
-    if (chave === "rg") {
-      const r = d.slice(0, 9);
-      return r.replace(/(\d{2})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1})$/, "$1-$2");
-    }
     return valor;
   }
 
