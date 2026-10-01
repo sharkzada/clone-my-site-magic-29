@@ -71,6 +71,14 @@ function Conta() {
 
   useEffect(carregar, []);
 
+  // Vindo de "Solicitar atestado": abre o chat e o robô já começa.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("novo") === "1") {
+      novoAtestado();
+      window.history.replaceState(null, "", "/minha-conta");
+    }
+  }, []);
+
   // Avisa (som + notificação) quando chega atestado novo ou é liberado.
   const assinatura = useRef<string | null>(null);
   useEffect(() => {
