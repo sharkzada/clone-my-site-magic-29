@@ -93,7 +93,7 @@ export function PedidoChatCard({ codigo, pago, logado, onPago, onPersonalizado }
       ) : !doc ? (
         <p className="text-xs text-muted-foreground">Carregando…</p>
       ) : (
-        !pago && (
+        !pagoAtual && (
           <>
             <div className="pointer-events-none select-none overflow-hidden rounded-lg border border-border" onContextMenu={(e) => e.preventDefault()}>
               <AtestadoDocumento dados={doc.dados} previa validado={false} marcaDagua {...(doc.modelo ? { modelo: doc.modelo } : {})} />
@@ -106,10 +106,10 @@ export function PedidoChatCard({ codigo, pago, logado, onPago, onPersonalizado }
       )}
       {logado && (
         <div className="flex flex-wrap items-center gap-2">
-          <AtestadoAcoes codigo={codigo} pago={pago} onPago={onPago} />
+          <AtestadoAcoes codigo={codigo} pago={pagoAtual} onPago={onPago} />
         </div>
       )}
-      {logado && pago && onPersonalizado && (
+      {logado && pagoAtual && onPersonalizado && (
         <div className="space-y-2 rounded-xl bg-muted p-2.5">
           <p className="text-xs">
             🔎 Confira o seu atestado com atenção (nome, datas e dias). Se precisar de algo diferente, peça um atestado personalizado e um atendente cuida de você.
