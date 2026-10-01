@@ -205,3 +205,16 @@
   animation: marquee-x 60s linear infinite;
 }
 
+
+@keyframes setinha-dir {
+  0%, 100% { opacity: 0.4; transform: translateY(-50%); }
+  50% { opacity: 1; transform: translateY(-50%) translateX(3px); }
+}
+
+@keyframes setinha-esq {
+  0%, 100% { opacity: 0.4; transform: translateY(-50%); }
+  50% { opacity: 1; transform: translateY(-50%) translateX(-3px); }
+}
+
+.anim-setinha-dir { animation: setinha-dir 1.6s ease-in-out infinite; }
+.anim-setinha-esq { animation: setinha-esq 1.6s ease-in-out infinite; }
