@@ -31,7 +31,7 @@ export function lerRef(): string | null {
   }
   try {
     const m = document.cookie.match(new RegExp(`(?:^|; )${CHAVE_REF}=([A-Za-z0-9]{4,12})`));
-    if (m) return m[1];
+    if (m?.[1]) return m[1];
   } catch {
     /* ignore */
   }

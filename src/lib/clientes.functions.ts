@@ -291,9 +291,9 @@ export const minhaConta = createServerFn({ method: "POST" })
       indicados: count ?? 0,
       indicadosLista: ((inds ?? []) as { user_id: string; nome: string | null; email: string | null; created_at: string }[]).map((i) => {
         const g = ((ganhos ?? []) as { valor: number; indicado_id: string }[]).filter((x) => x.indicado_id === i.user_id);
-        const base = i.nome?.trim() || (i.email ? i.email.split("@")[0] : "Indicado");
+        const base: string = i.nome?.trim() || (i.email ? (i.email.split("@")[0] ?? "") : "") || "Indicado";
         const partes = base.split(/\s+/);
-        const nome = partes.length > 1 ? `${partes[0]} ${partes[partes.length - 1][0]}.` : base.slice(0, 3) + "***";
+        const nome = partes.length > 1 ? `${partes[0]} ${(partes[partes.length - 1] ?? "").charAt(0)}.` : base.slice(0, 3) + "***";
         return { nome, desde: i.created_at, pedidos: g.length, ganho: g.reduce((a, x) => a + Number(x.valor), 0) };
       }),
       ganhos: ((ganhos ?? []) as { valor: number; created_at: string }[]).map((g) => ({
