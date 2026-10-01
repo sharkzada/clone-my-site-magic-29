@@ -7,13 +7,20 @@ import type { ModeloAtestado } from "@/lib/modelos";
 /** Cartão no chat: prévia protegida (sem assinatura) + Pix; após o webhook confirmar, o original. */
 export function PedidoChatCard({ codigo, pago, logado, onPago, onPersonalizado }: { codigo: string; pago: boolean; logado: boolean; onPago: () => void; onPersonalizado?: () => void }) {
   const [conferido, setConferido] = useState(false);
+  const [pagoAtual, setPagoAtual] = useState(pago);
   const [doc, setDoc] = useState<{ dados: DadosAtestado; modelo?: ModeloAtestado; valor?: number } | null>(null);
+
+  useEffect(() => { setPagoAtual(pago); }, [pago]);
 
   const carregar = useCallback(async () => {
     if (!logado) return;
     try {
       const r = await meuAtestado({ data: { codigo } });
       if (!r) return;
+      if (r.pago && !pagoAtual) {
+        setPagoAtual(true);
+        onPago();
+      }
       const c = r.campos;
       const s = (k: string) => (c[k] as string | null) ?? null;
       setDoc({
@@ -42,16 +49,41 @@ export function PedidoChatCard({ codigo, pago, logado, onPago, onPersonalizado }
     } catch {
       /* tenta de novo no próximo ciclo */
     }
-  }, [codigo, logado]);
+  }, [codigo, logado, pagoAtual, onPago]);
 
   useEffect(() => { void carregar(); }, [carregar, pago]);
 
+  // Enquanto não pagou, confere o status a cada 3s para virar verde na hora.
+  useEffect(() => {
+    if (!logado || pagoAtual) return;
+    const id = setInterval(() => void carregar(), 3000);
+    const aoVoltar = () => void carregar();
+    window.addEventListener("focus", aoVoltar);
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", aoVoltar);
+      document.removeEventListener("visibilitychange", aoVoltar);
+    };
+  }, [logado, pagoAtual, carregar]);
+
   return (
     <div className="mr-6 space-y-2 rounded-2xl border border-primary/30 bg-background p-3 text-sm shadow-sm">
-      <p className="font-semibold">
-        {pago ? "✅ Pagamento confirmado! Aqui está o seu atestado original." : "📄 Prévia do seu atestado"}
-      </p>
-      {pago && (
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-semibold">
+          {pagoAtual ? "✅ Pagamento confirmado! Aqui está o seu atestado original." : "📄 Prévia do seu atestado"}
+        </p>
+        <span
+          className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+            pagoAtual
+              ? "bg-primary/15 text-primary"
+              : "animate-pulse bg-yellow-500/15 text-yellow-600 dark:text-yellow-400"
+          }`}
+        >
+          {pagoAtual ? "● Pago" : "● Pendente"}
+        </span>
+      </div>
+      {pagoAtual && (
         <p className="rounded-xl bg-muted p-2.5 text-xs">
           📁 Seu atestado fica guardado na sua conta: toque em <strong>Minha conta</strong> no menu do site e abra a aba <strong>Histórico de atestados</strong> para baixar o PDF quando quiser.
         </p>
@@ -61,7 +93,7 @@ export function PedidoChatCard({ codigo, pago, logado, onPago, onPersonalizado }
       ) : !doc ? (
         <p className="text-xs text-muted-foreground">Carregando…</p>
       ) : (
-        !pago && (
+        !pagoAtual && (
           <>
             <div className="pointer-events-none select-none overflow-hidden rounded-lg border border-border" onContextMenu={(e) => e.preventDefault()}>
               <AtestadoDocumento dados={doc.dados} previa validado={false} marcaDagua {...(doc.modelo ? { modelo: doc.modelo } : {})} />
@@ -74,10 +106,10 @@ export function PedidoChatCard({ codigo, pago, logado, onPago, onPersonalizado }
       )}
       {logado && (
         <div className="flex flex-wrap items-center gap-2">
-          <AtestadoAcoes codigo={codigo} pago={pago} onPago={onPago} />
+          <AtestadoAcoes codigo={codigo} pago={pagoAtual} onPago={onPago} />
         </div>
       )}
-      {logado && pago && onPersonalizado && (
+      {logado && pagoAtual && onPersonalizado && (
         <div className="space-y-2 rounded-xl bg-muted p-2.5">
           <p className="text-xs">
             🔎 Confira o seu atestado com atenção (nome, datas e dias). Se precisar de algo diferente, peça um atestado personalizado e um atendente cuida de você.
