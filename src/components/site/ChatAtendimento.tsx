@@ -81,6 +81,28 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const [cepCarregando, setCepCarregando] = useState(false);
   const { cidades: cidadesUf, carregando: carregandoCidades } = useCidades(cidadeUfSel);
   const pergunta = roteiro ? roteiro.perguntas[roteiro.passo] : undefined;
+
+  async function aoDigitarCep(valor: string) {
+    const formatado = formatarCep(valor);
+    setCepBusca(formatado);
+    const digitos = formatado.replace(/\D/g, "");
+    if (digitos.length !== 8) {
+      setCepMsg("");
+      return;
+    }
+    setCepCarregando(true);
+    const dados = await buscarCep(digitos);
+    setCepCarregando(false);
+    if (!dados || !dados.cidade || !dados.uf) {
+      setCepMsg("CEP não encontrado — use o seletor de estado e cidade abaixo.");
+      return;
+    }
+    setCepMsg("");
+    setCepBusca("");
+    setCidadeUfSel("");
+    setCidadeSel("");
+    void responder(`${dados.cidade} - ${dados.uf}`);
+  }
   const fim = useRef<HTMLDivElement>(null);
   const ultimaEquipe = useRef<string | null | undefined>(undefined);
   const abertoRef = useRef(aberto);
@@ -372,41 +394,57 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       {pergunta && (
         <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto border-t border-border bg-background px-2 pt-2">
           {pergunta.chave === "cidade" && (
-            <div className="flex w-full items-center gap-1.5 pb-0.5">
-              <select
-                value={cidadeUfSel}
-                onChange={(e) => { setCidadeUfSel(e.target.value); setCidadeSel(""); }}
-                aria-label="Estado"
-                className="rounded-full border border-primary/40 bg-background px-3 py-1.5 text-xs font-semibold text-primary"
-              >
-                <option value="">UF</option>
-                {ESTADOS.map((uf) => (
-                  <option key={uf} value={uf}>{uf}</option>
-                ))}
-              </select>
-              <select
-                value={cidadeSel}
-                disabled={!cidadeUfSel}
-                onChange={(e) => {
-                  setCidadeSel(e.target.value);
-                  if (e.target.value) {
-                    const uf = cidadeUfSel;
-                    void responder(`${e.target.value} - ${uf}`);
-                    setCidadeUfSel(""); setCidadeSel("");
-                  }
-                }}
-                aria-label="Cidade"
-                className="min-w-0 flex-1 rounded-full border border-primary/40 bg-background px-3 py-1.5 text-xs font-semibold text-primary disabled:opacity-40"
-              >
-                <option value="">
-                  {cidadeUfSel
-                    ? carregandoCidades ? "Carregando cidades…" : "Selecione a cidade"
-                    : "Escolha o estado primeiro"}
-                </option>
-                {cidadesUf.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
+            <div className="flex w-full flex-col gap-1.5 pb-0.5">
+              <div className="flex items-center gap-1.5">
+                <input
+                  value={cepBusca}
+                  onChange={(e) => void aoDigitarCep(e.target.value)}
+                  placeholder="Ou digite seu CEP…"
+                  inputMode="numeric"
+                  aria-label="CEP"
+                  className="w-full rounded-full border border-primary/40 bg-background px-3 py-1.5 text-xs font-semibold text-foreground outline-none focus:border-primary placeholder:font-normal placeholder:text-muted-foreground/70"
+                />
+                {cepCarregando ? (
+                  <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" aria-label="Buscando CEP" />
+                ) : null}
+              </div>
+              {cepMsg ? <p className="px-1 text-[11px] text-muted-foreground">{cepMsg}</p> : null}
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={cidadeUfSel}
+                  onChange={(e) => { setCidadeUfSel(e.target.value); setCidadeSel(""); }}
+                  aria-label="Estado"
+                  className="rounded-full border border-primary/40 bg-background px-3 py-1.5 text-xs font-semibold text-primary"
+                >
+                  <option value="">UF</option>
+                  {ESTADOS.map((uf) => (
+                    <option key={uf} value={uf}>{uf}</option>
+                  ))}
+                </select>
+                <select
+                  value={cidadeSel}
+                  disabled={!cidadeUfSel}
+                  onChange={(e) => {
+                    setCidadeSel(e.target.value);
+                    if (e.target.value) {
+                      const uf = cidadeUfSel;
+                      void responder(`${e.target.value} - ${uf}`);
+                      setCidadeUfSel(""); setCidadeSel("");
+                    }
+                  }}
+                  aria-label="Cidade"
+                  className="min-w-0 flex-1 rounded-full border border-primary/40 bg-background px-3 py-1.5 text-xs font-semibold text-primary disabled:opacity-40"
+                >
+                  <option value="">
+                    {cidadeUfSel
+                      ? carregandoCidades ? "Carregando cidades…" : "Selecione a cidade"
+                      : "Escolha o estado primeiro"}
+                  </option>
+                  {cidadesUf.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
             </div>
           )}
           {pergunta.opcoes?.map((o) => {
