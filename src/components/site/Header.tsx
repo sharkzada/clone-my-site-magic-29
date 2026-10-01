@@ -5,6 +5,7 @@ import { capturarRef } from "@/lib/conta-cliente";
 
 const links = [
   { label: "Como funciona", href: "/#como-funciona" },
+  { label: "Guia de uso", href: "/guia", rota: true },
   { label: "Diferenciais", href: "/#diferenciais" },
   { label: "Opiniões", href: "/#opinioes" },
   { label: "Dúvidas", href: "/#duvidas" },
@@ -59,17 +60,29 @@ export function Header() {
         </Link>
 
         <nav className="hidden items-center gap-8 lg:flex">
-          {links.map((l) => (
-            <a
-              key={l.href}
-              href={l.href}
-              className={`text-[15px] transition-opacity hover:opacity-70 ${
-                solid ? "text-foreground" : "text-deep-foreground"
-              }`}
-            >
-              {l.label}
-            </a>
-          ))}
+          {links.map((l) =>
+            l.rota ? (
+              <Link
+                key={l.href}
+                to={l.href}
+                className={`text-[15px] transition-opacity hover:opacity-70 ${
+                  solid ? "text-foreground" : "text-deep-foreground"
+                }`}
+              >
+                {l.label}
+              </Link>
+            ) : (
+              <a
+                key={l.href}
+                href={l.href}
+                className={`text-[15px] transition-opacity hover:opacity-70 ${
+                  solid ? "text-foreground" : "text-deep-foreground"
+                }`}
+              >
+                {l.label}
+              </a>
+            ),
+          )}
         </nav>
 
         <div className="flex items-center gap-3">
@@ -98,16 +111,27 @@ export function Header() {
       {open && (
         <div className="border-t border-border bg-background px-6 py-4 lg:hidden">
           <nav className="flex flex-col gap-3">
-            {links.map((l) => (
-              <a
-                key={l.href}
-                href={l.href}
-                onClick={() => setOpen(false)}
-                className="text-[15px] text-foreground"
-              >
-                {l.label}
-              </a>
-            ))}
+            {links.map((l) =>
+              l.rota ? (
+                <Link
+                  key={l.href}
+                  to={l.href}
+                  onClick={() => setOpen(false)}
+                  className="text-[15px] text-foreground"
+                >
+                  {l.label}
+                </Link>
+              ) : (
+                <a
+                  key={l.href}
+                  href={l.href}
+                  onClick={() => setOpen(false)}
+                  className="text-[15px] text-foreground"
+                >
+                  {l.label}
+                </a>
+              ),
+            )}
             <Link
               to="/solicitar-atestado"
               onClick={() => setOpen(false)}
