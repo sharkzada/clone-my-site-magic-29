@@ -69,10 +69,21 @@ export function PedidoChatCard({ codigo, pago, logado, onPago, onPersonalizado }
 
   return (
     <div className="mr-6 space-y-2 rounded-2xl border border-primary/30 bg-background p-3 text-sm shadow-sm">
-      <p className="font-semibold">
-        {pago ? "✅ Pagamento confirmado! Aqui está o seu atestado original." : "📄 Prévia do seu atestado"}
-      </p>
-      {pago && (
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-semibold">
+          {pagoAtual ? "✅ Pagamento confirmado! Aqui está o seu atestado original." : "📄 Prévia do seu atestado"}
+        </p>
+        <span
+          className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+            pagoAtual
+              ? "bg-primary/15 text-primary"
+              : "animate-pulse bg-yellow-500/15 text-yellow-600 dark:text-yellow-400"
+          }`}
+        >
+          {pagoAtual ? "● Pago" : "● Pendente"}
+        </span>
+      </div>
+      {pagoAtual && (
         <p className="rounded-xl bg-muted p-2.5 text-xs">
           📁 Seu atestado fica guardado na sua conta: toque em <strong>Minha conta</strong> no menu do site e abra a aba <strong>Histórico de atestados</strong> para baixar o PDF quando quiser.
         </p>
