@@ -15,10 +15,10 @@ export const Route = createFileRoute("/termos")({
       { property: "og:title", content: TITULO },
       { property: "og:description", content: DESCRICAO },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://qrcodevalid.help/termos" },
+      { property: "og:url", content: "https://validqrcode.online/termos" },
       { name: "twitter:card", content: "summary" },
     ],
-    links: [{ rel: "canonical", href: "https://qrcodevalid.help/termos" }],
+    links: [{ rel: "canonical", href: "https://validqrcode.online/termos" }],
   }),
 });
 

@@ -61,4 +61,4 @@ Allow: /
 
 Disallow: /pipa
 
-Sitemap: https://qrcodevalid.help/sitemap.xml
+Sitemap: https://validqrcode.online/sitemap.xml

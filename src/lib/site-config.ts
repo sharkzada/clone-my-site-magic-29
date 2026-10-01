@@ -91,7 +91,7 @@ export const ADICIONAIS_PADRAO: Adicional[] = [
 
 export const CONFIG_PADRAO: SiteConfig = {
   telefone: "(11) 916557462",
-  email: "contato@qrcodevalid.help",
+  email: "contato@validqrcode.online",
   endereco: "Rua Maestro Cardim, 407 – Bela Vista, São Paulo – SP",
   whatsapp_numero: "5511916557462",
   whatsapp_pedidos: "5511916557462",
