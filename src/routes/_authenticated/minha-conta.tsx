@@ -246,7 +246,7 @@ function Conta() {
                   <li key={n} className="flex flex-wrap items-center gap-3 py-3 text-sm">
                     <span className="font-semibold">{i.nome}</span>
                     <span className="mr-auto text-muted-foreground">desde {new Date(i.desde).toLocaleDateString("pt-BR")}</span>
-                    <span className="text-muted-foreground">{i.pedidos} pedido(s) pago(s)</span>
+                    <span className="text-muted-foreground">{i.atestados} atestado(s) · {i.pedidos} pedido(s) pago(s)</span>
                     <span className="font-bold text-primary">{brl(i.ganho)}</span>
                   </li>
                 ))}
