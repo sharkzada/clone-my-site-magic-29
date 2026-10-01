@@ -153,9 +153,9 @@ export function AtestadoDocumento({
   };
 
   const nascimento = dados.nascimento ? formatarData(dados.nascimento) : "—";
-  const endereco = [dados.endereco?.trim(), dados.cep ? `CEP: ${dados.cep}` : ""]
-    .filter(Boolean)
-    .join(", ");
+  const endereco =
+    [dados.endereco?.trim(), dados.cep ? `CEP: ${dados.cep}` : ""].filter(Boolean).join(", ") ||
+    [dados.cidade?.trim(), dados.estado?.trim()].filter(Boolean).join(" - ");
 
   return (
     <div
