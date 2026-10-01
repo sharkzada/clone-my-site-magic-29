@@ -4,6 +4,7 @@ import { Camera, FileText, Headset, MessageCircle, Send, Sparkles as Estrela, X 
 import { notificar } from "@/lib/notificar";
 import { comprimirImagem } from "@/lib/imagem-chat";
 import { AvisoNotificacoes } from "./AvisoNotificacoes";
+import { PedidoChatCard } from "./PedidoChatCard";
 import { supabase } from "@/integrations/supabase/client";
 import { chatPaciente, type MensagemChat } from "@/lib/chat.functions";
 import { HOSPITAIS } from "@/lib/hospitais";
@@ -68,6 +69,9 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const [aguardando, setAguardando] = useState(false);
   const [bot, setBot] = useState<Bot[]>([]);
   const [naoLidas, setNaoLidas] = useState(0);
+  const [pedido, setPedido] = useState<{ codigo: string; pago: boolean } | null>(null);
+  const [logado, setLogado] = useState(false);
+  const pagoAntes = useRef<boolean | null>(null);
   const [roteiro, setRoteiro] = useState<Roteiro | null>(null);
   const [cidadeUfSel, setCidadeUfSel] = useState("");
   const [cidadeSel, setCidadeSel] = useState("");
@@ -105,6 +109,12 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     }
     ultimaEquipe.current = ultima;
     setMsgs(r.mensagens);
+    setLogado(Boolean(data.session));
+    setPedido(r.pedido ?? null);
+    if (r.pedido) {
+      if (pagoAntes.current === false && r.pedido.pago) notificar("Pagamento confirmado!", "Seu atestado original já está no chat.");
+      pagoAntes.current = r.pedido.pago;
+    }
     setOperador(r.operador);
     setAguardando(r.aguardando);
   }, []);
@@ -175,7 +185,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     setEnviando(true);
     try {
       await chamar(resumo, true, undefined, personalizado, respostas);
-      falar("Prontinho! ✅ Enviei suas respostas e você entrou na fila. 🔔 O atendente já recebeu tudo e vai responder aqui em instantes. Ative as notificações para não perder a resposta.");
+      falar("Prontinho! ✅ Seu pedido foi registrado. Veja abaixo a prévia do atestado e toque em \"Pagar agora\" para gerar o Pix (QR Code e copia e cola). Assim que o pagamento for confirmado, o original assinado aparece aqui no chat.");
     } catch {
       falar("Não consegui enviar agora. Tente de novo em instantes.");
     } finally {
@@ -349,6 +359,9 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
               )}
             </div>
           ),
+        )}
+        {canal === "atestado" && pedido && (
+          <PedidoChatCard key={pedido.codigo} codigo={pedido.codigo} pago={pedido.pago} logado={logado} onPago={() => void chamar().catch(() => {})} />
         )}
         <div ref={fim} />
       </div>

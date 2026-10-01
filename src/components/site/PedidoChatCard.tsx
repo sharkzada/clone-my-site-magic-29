@@ -1,0 +1,76 @@
+import { useCallback, useEffect, useState } from "react";
+import { meuAtestado } from "@/lib/clientes.functions";
+import { AtestadoDocumento, type DadosAtestado } from "@/components/atestado/AtestadoDocumento";
+import { AtestadoAcoes } from "./AtestadoContaItem";
+import type { ModeloAtestado } from "@/lib/modelos";
+
+/** Cartão no chat: prévia protegida (sem assinatura) + Pix; após o webhook confirmar, o original. */
+export function PedidoChatCard({ codigo, pago, logado, onPago }: { codigo: string; pago: boolean; logado: boolean; onPago: () => void }) {
+  const [doc, setDoc] = useState<{ dados: DadosAtestado; modelo?: ModeloAtestado; valor?: number } | null>(null);
+
+  const carregar = useCallback(async () => {
+    if (!logado) return;
+    try {
+      const r = await meuAtestado({ data: { codigo } });
+      if (!r) return;
+      const c = r.campos;
+      const s = (k: string) => (c[k] as string | null) ?? null;
+      setDoc({
+        dados: {
+          codigo: s("codigo") ?? codigo,
+          pacienteNome: s("paciente_nome") ?? "",
+          cpf: s("cpf") ?? undefined,
+          nascimento: s("nascimento"),
+          endereco: s("endereco"),
+          cep: s("cep"),
+          cidade: s("cidade") ?? undefined,
+          estado: s("estado") ?? undefined,
+          hospital: s("hospital") ?? undefined,
+          dias: Number(c["dias"] ?? 1),
+          inicio: s("inicio_sintomas") ?? "",
+          cid: s("cid"),
+          medicoNome: s("medico_nome"),
+          medicoCrm: s("medico_crm"),
+          medicoUf: s("medico_uf"),
+          dataEmissao: s("data_emissao"),
+          emitidoEm: s("emitido_em"),
+          textoCorpo: s("texto_corpo"),
+        },
+        ...(r.modelo ? { modelo: r.modelo as unknown as ModeloAtestado } : {}),
+      });
+    } catch {
+      /* tenta de novo no próximo ciclo */
+    }
+  }, [codigo, logado]);
+
+  useEffect(() => { void carregar(); }, [carregar, pago]);
+
+  return (
+    <div className="mr-6 space-y-2 rounded-2xl border border-primary/30 bg-background p-3 text-sm shadow-sm">
+      <p className="font-semibold">
+        {pago ? "✅ Pagamento confirmado! Aqui está o seu atestado original." : "📄 Prévia do seu atestado"}
+      </p>
+      {!logado ? (
+        <p className="text-xs text-muted-foreground">Entre na sua conta para ver a prévia e pagar.</p>
+      ) : !doc ? (
+        <p className="text-xs text-muted-foreground">Carregando…</p>
+      ) : (
+        !pago && (
+          <>
+            <div className="pointer-events-none select-none overflow-hidden rounded-lg border border-border" onContextMenu={(e) => e.preventDefault()}>
+              <AtestadoDocumento dados={doc.dados} previa validado={false} marcaDagua {...(doc.modelo ? { modelo: doc.modelo } : {})} />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Prévia sem assinatura. Pague o Pix abaixo e o original assinado chega aqui no chat assim que o pagamento for confirmado.
+            </p>
+          </>
+        )
+      )}
+      {logado && (
+        <div className="flex flex-wrap items-center gap-2">
+          <AtestadoAcoes codigo={codigo} pago={pago} onPago={onPago} />
+        </div>
+      )}
+    </div>
+  );
+}
