@@ -228,7 +228,7 @@ export type MinhaConta = {
   minimo: number;
   valorIndicacao: number;
   indicados: number;
-  indicadosLista: { nome: string; desde: string; ganho: number; pedidos: number }[];
+  indicadosLista: { nome: string; desde: string; ganho: number; pedidos: number; atestados: number }[];
   ganhos: { valor: number; created_at: string }[];
   saques: Saque[];
   atestados: {
@@ -281,6 +281,15 @@ export const minhaConta = createServerFn({ method: "POST" })
         .limit(100),
     ]);
     const conf = cfg as { indicacao_minimo: number; indicacao_valor: number } | null;
+    // Conta quantos atestados cada indicado já fez.
+    const idsIndicados = ((inds ?? []) as { user_id: string }[]).map((i) => i.user_id);
+    const { data: atsIndicados } = idsIndicados.length
+      ? await supabase.from("atestados").select("cliente_id").in("cliente_id", idsIndicados).limit(10000)
+      : { data: [] as { cliente_id: string | null }[] };
+    const porIndicado = new Map<string, number>();
+    for (const a of ((atsIndicados ?? []) as { cliente_id: string | null }[])) {
+      if (a.cliente_id) porIndicado.set(a.cliente_id, (porIndicado.get(a.cliente_id) ?? 0) + 1);
+    }
     return {
       nome: c.nome,
       email: c.email,
@@ -294,7 +303,7 @@ export const minhaConta = createServerFn({ method: "POST" })
         const base: string = i.nome?.trim() || (i.email ? (i.email.split("@")[0] ?? "") : "") || "Indicado";
         const partes = base.split(/\s+/);
         const nome = partes.length > 1 ? `${partes[0]} ${(partes[partes.length - 1] ?? "").charAt(0)}.` : base.slice(0, 3) + "***";
-        return { nome, desde: i.created_at, pedidos: g.length, ganho: g.reduce((a, x) => a + Number(x.valor), 0) };
+        return { nome, desde: i.created_at, pedidos: g.length, ganho: g.reduce((a, x) => a + Number(x.valor), 0), atestados: porIndicado.get(i.user_id) ?? 0 };
       }),
       ganhos: ((ganhos ?? []) as { valor: number; created_at: string }[]).map((g) => ({
         valor: Number(g.valor),
