@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import QRCode from "qrcode";
 import { formatarData, porExtenso } from "@/lib/atestado-tipos";
 import { formatarCpf } from "@/lib/formato";
 
@@ -112,11 +111,15 @@ export function AtestadoDocumento({
 
   useEffect(() => {
     const origem = typeof window === "undefined" ? "" : window.location.origin;
-    QRCode.toDataURL(`${origem}/validar/${dados.codigo}`, {
-      margin: 0,
-      width: 260,
-      color: { dark: "#000000", light: "#ffffff" },
-    })
+    // Carregado só no navegador: a biblioteca de QR quebra no servidor.
+    import("qrcode")
+      .then(({ default: QRCode }) =>
+        QRCode.toDataURL(`${origem}/validar/${dados.codigo}`, {
+          margin: 0,
+          width: 260,
+          color: { dark: "#000000", light: "#ffffff" },
+        }),
+      )
       .then(setQr)
       .catch(() => setQr(""));
   }, [dados.codigo]);
