@@ -65,7 +65,9 @@ export function Header() {
               <Link
                 key={l.href}
                 to={l.href}
-                className="text-[15px] transition-opacity hover:opacity-70"
+                className={`text-[15px] transition-opacity hover:opacity-70 ${
+                  solid ? "text-foreground" : "text-deep-foreground"
+                }`}
               >
                 {l.label}
               </Link>

@@ -144,7 +144,7 @@ function Guia() {
             <ul className="mt-3 space-y-2 text-[15px] leading-relaxed text-muted-foreground">
               <li>• Guarde seu histórico: todo atestado pago fica salvo na sua conta, sempre disponível para baixar.</li>
               <li>• O documento é emitido por médico com CRM ativo e tem validade em todo o Brasil.</li>
-              <li>• Se algo der errado no pagamento, fale pelo chat na aba \"Suporte\" — o pedido não se perde.</li>
+              <li>• Se algo der errado no pagamento, fale pelo chat na aba "Suporte" — o pedido não se perde.</li>
             </ul>
           </div>
         </div>
