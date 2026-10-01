@@ -139,7 +139,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     setLogado(Boolean(data.session));
     setPedido(r.pedido ?? null);
     if (r.pedido) {
-      if (pagoAntes.current === false && r.pedido.pago) notificar("Pagamento confirmado!", "Seu atestado original já está no chat.");
+      if (pagoAntes.current === false && r.pedido.pago) notificar("Pagamento confirmado!", "Seu atestado original já está no chat e fica salvo no Histórico de atestados da sua conta.");
       pagoAntes.current = r.pedido.pago;
     }
     setOperador(r.operador);
