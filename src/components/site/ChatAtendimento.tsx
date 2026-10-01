@@ -187,6 +187,25 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     setRoteiro({ tipo, perguntas, passo: 0, respostas: {}, selecionados: [] });
   }
 
+  // Máscaras automáticas: CPF, telefone, RG e CEP se formatam enquanto a pessoa digita.
+  function mascara(chave: string, valor: string): string {
+    const d = valor.replace(/\D/g, "");
+    if (chave === "cpf")
+      return d.slice(0, 11).replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+    if (chave === "telefone") {
+      const t = d.slice(0, 11);
+      if (t.length <= 2) return t.length ? `(${t}` : "";
+      if (t.length <= 6) return `(${t.slice(0, 2)}) ${t.slice(2)}`;
+      if (t.length <= 10) return `(${t.slice(0, 2)}) ${t.slice(2, 6)}-${t.slice(6)}`;
+      return `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}`;
+    }
+    if (chave === "rg") {
+      const r = d.slice(0, 9);
+      return r.replace(/(\d{2})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1})$/, "$1-$2");
+    }
+    return valor;
+  }
+
   async function responder(valor: string) {
     if (!roteiro || !pergunta) return;
     // A data de nascimento chega em AAAA-MM-DD do seletor; mostra como DD/MM/AAAA.
