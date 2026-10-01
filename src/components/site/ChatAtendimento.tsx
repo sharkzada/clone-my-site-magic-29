@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Camera, FileText, Headset, MessageCircle, Send, Sparkles as Estrela, X } from "lucide-react";
+import { Camera, FileText, Headset, Loader2, MessageCircle, Send, Sparkles as Estrela, X } from "lucide-react";
 import { notificar } from "@/lib/notificar";
 import { comprimirImagem } from "@/lib/imagem-chat";
 import { AvisoNotificacoes } from "./AvisoNotificacoes";
@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { chatPaciente, type MensagemChat } from "@/lib/chat.functions";
 import { HOSPITAIS } from "@/lib/hospitais";
 import { ESTADOS } from "@/lib/localidades";
+import { buscarCep, formatarCep } from "@/lib/viacep";
 import { useCidades } from "@/lib/useCidades";
 
 const CHAVE_TOKEN = "validdoc_chat_token";
@@ -31,7 +32,7 @@ const PERGUNTAS_BASE: Pergunta[] = [
   { chave: "cpf", rotulo: "CPF", texto: "Qual o seu CPF?" },
   { chave: "nascimento", rotulo: "Nascimento", texto: "Qual a sua data de nascimento?" },
   { chave: "telefone", rotulo: "Telefone", texto: "Qual o seu telefone com DDD?" },
-  { chave: "cidade", rotulo: "Cidade/UF", texto: "Qual a sua cidade e estado? Selecione abaixo ou digite." },
+  { chave: "cidade", rotulo: "Cidade/UF", texto: "Qual a sua cidade e estado? Pode digitar seu CEP abaixo ou escolher no seletor." },
 ];
 const PERGUNTAS_PERSONALIZADO: Pergunta[] = [
   { chave: "finalidade", rotulo: "Para onde é", texto: "Para onde é o atestado personalizado?", opcoes: ["Escola / faculdade", "Trabalho", "Outro"] },
@@ -75,6 +76,9 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const [roteiro, setRoteiro] = useState<Roteiro | null>(null);
   const [cidadeUfSel, setCidadeUfSel] = useState("");
   const [cidadeSel, setCidadeSel] = useState("");
+  const [cepBusca, setCepBusca] = useState("");
+  const [cepMsg, setCepMsg] = useState("");
+  const [cepCarregando, setCepCarregando] = useState(false);
   const { cidades: cidadesUf, carregando: carregandoCidades } = useCidades(cidadeUfSel);
   const pergunta = roteiro ? roteiro.perguntas[roteiro.passo] : undefined;
   const fim = useRef<HTMLDivElement>(null);
