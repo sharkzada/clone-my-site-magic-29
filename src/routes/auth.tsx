@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { capturarRef, prepararContaCliente } from "@/lib/conta-cliente";
+import { Link } from "@tanstack/react-router";
+import { BookOpenCheck, FileCheck2, Google, UserPlus } from "lucide-react";
 
 type Busca = { voltar?: string | undefined };
 
@@ -29,6 +31,8 @@ function Auth() {
   const navigate = useNavigate();
   const [msg, setMsg] = useState("");
   const [carregando, setCarregando] = useState(false);
+
+  const veioDoAtestado = voltar === "/solicitar-atestado";
 
   async function seguir() {
     await prepararContaCliente();
@@ -58,20 +62,76 @@ function Auth() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-surface px-4 py-10">
       <div className="w-full max-w-md rounded-3xl bg-background p-6 shadow-sm sm:p-8">
-        <h1 className="text-2xl font-extrabold">Entrar ou criar conta</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {voltar === "/solicitar-atestado"
-            ? "Para solicitar seu atestado, entre na sua conta. Não tem conta? Ela é criada agora mesmo com o Google."
-            : "Veja seus atestados e ganhe créditos indicando amigos. Não tem conta? Ela é criada com o Google."}
-        </p>
+        <h1 className="text-2xl font-extrabold">
+          {veioDoAtestado ? "Falta só um passo: entrar na sua conta" : "Entrar ou criar conta"}
+        </h1>
+
+        {veioDoAtestado ? (
+          <>
+            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+              Para solicitar um atestado, <strong className="text-foreground">você precisa de uma conta</strong>.
+              Ela garante que o documento fique salvo no seu histórico, pronto para baixar em PDF quando quiser.
+            </p>
+            <ol className="mt-5 space-y-3">
+              <li className="flex items-start gap-3 rounded-xl bg-surface p-3.5">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[13px] font-bold text-primary">
+                  1
+                </span>
+                <span className="text-[14px] leading-relaxed">
+                  Toque em <strong>Continuar com Google</strong>. Se você ainda não tem conta,{" "}
+                  <strong>ela é criada na hora</strong> — não pede e-mail nem senha.
+                </span>
+              </li>
+              <li className="flex items-start gap-3 rounded-xl bg-surface p-3.5">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[13px] font-bold text-primary">
+                  2
+                </span>
+                <span className="text-[14px] leading-relaxed">
+                  Você volta direto para o pedido do atestado, sem repetir nada.
+                </span>
+              </li>
+              <li className="flex items-start gap-3 rounded-xl bg-surface p-3.5">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-[13px] font-bold text-primary">
+                  3
+                </span>
+                <span className="text-[14px] leading-relaxed">
+                  Paga pelo Pix e baixa o PDF assinado em <strong>Minha conta</strong>.
+                </span>
+              </li>
+            </ol>
+          </>
+        ) : (
+          <p className="mt-1 text-sm text-muted-foreground">
+            Veja seus atestados e ganhe créditos indicando amigos. Não tem conta? Ela é criada com o Google.
+          </p>
+        )}
+
         <button
           disabled={carregando}
           onClick={() => void google()}
-          className="mt-6 w-full rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:opacity-60"
+          className="mt-6 flex w-full items-center justify-center gap-3 rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:opacity-60"
         >
+          <Google className="size-5" />
           Continuar com Google
         </button>
         {msg && <p className="mt-3 text-sm text-primary">{msg}</p>}
+
+        <Link
+          to="/guia"
+          className="mt-5 flex items-center justify-center gap-2 text-[14px] font-medium text-primary hover:opacity-80"
+        >
+          <BookOpenCheck className="size-4" />
+          Ver guia de como usar a plataforma
+        </Link>
+
+        <div className="mt-6 flex items-center justify-center gap-5 text-[12px] text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            <UserPlus className="size-3.5" /> Conta criada em segundos
+          </span>
+          <span className="flex items-center gap-1.5">
+            <FileCheck2 className="size-3.5" /> Atestados salvos no histórico
+          </span>
+        </div>
       </div>
     </main>
   );
