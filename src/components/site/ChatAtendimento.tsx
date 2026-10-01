@@ -555,7 +555,8 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
         ) : (
           <input
             value={texto}
-            onChange={(e) => setTexto(e.target.value)}
+            onChange={(e) => setTexto(pergunta ? mascara(pergunta.chave, e.target.value) : e.target.value)}
+            inputMode={pergunta && ["cpf", "telefone", "rg"].includes(pergunta.chave) ? "numeric" : undefined}
             placeholder={pergunta ? "Digite sua resposta" : "Digite uma mensagem"}
             className="flex-1 rounded-full border border-border bg-surface px-4 py-2 text-sm outline-none focus:border-primary"
           />
