@@ -278,6 +278,16 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
 
   useEffect(() => { fim.current?.scrollIntoView({ block: "end" }); }, [msgs.length, bot.length, aberto]);
 
+  // Saiu da pergunta de cidade/UF: limpa o campo de CEP.
+  useEffect(() => {
+    if (pergunta?.chave !== "cidade") {
+      setCepBusca("");
+      setCepMsg("");
+      setCepCarregando(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pergunta?.chave]);
+
   // Disparado pela área da conta: o robô já inicia o questionário sozinho.
   const iniciadoTick = useRef(0);
   useEffect(() => {
