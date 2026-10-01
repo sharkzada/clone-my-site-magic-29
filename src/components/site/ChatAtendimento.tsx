@@ -423,7 +423,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
           </button>
         </div>
       )}
-      {canal === "atestado" && !atendido && !roteiro && <div className="flex flex-wrap gap-1.5 border-t border-border bg-background px-2 pt-2">
+      {canal === "atestado" && !roteiro && <div className="flex flex-wrap gap-1.5 border-t border-border bg-background px-2 pt-2">
         <button onClick={() => opcao("fazer")} className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary">
           <FileText className="size-3.5" /> Fazer meu atestado!
         </button>
