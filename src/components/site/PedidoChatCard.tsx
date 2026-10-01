@@ -17,6 +17,10 @@ export function PedidoChatCard({ codigo, pago, logado, onPago, onPersonalizado }
     try {
       const r = await meuAtestado({ data: { codigo } });
       if (!r) return;
+      if (r.pago && !pagoAtual) {
+        setPagoAtual(true);
+        onPago();
+      }
       const c = r.campos;
       const s = (k: string) => (c[k] as string | null) ?? null;
       setDoc({
