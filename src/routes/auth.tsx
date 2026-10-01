@@ -58,8 +58,12 @@ function Auth() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-surface px-4 py-10">
       <div className="w-full max-w-md rounded-3xl bg-background p-6 shadow-sm sm:p-8">
-        <h1 className="text-2xl font-extrabold">Entrar</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Veja seus atestados e ganhe créditos indicando amigos.</p>
+        <h1 className="text-2xl font-extrabold">Entrar ou criar conta</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {voltar === "/solicitar-atestado"
+            ? "Para solicitar seu atestado, entre na sua conta. Não tem conta? Ela é criada agora mesmo com o Google."
+            : "Veja seus atestados e ganhe créditos indicando amigos. Não tem conta? Ela é criada com o Google."}
+        </p>
         <button
           disabled={carregando}
           onClick={() => void google()}
