@@ -100,6 +100,8 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     canal === "atestado" ? (dx < 0 ? dx : dx * 0.2) : dx > 0 ? dx : dx * 0.2;
   function arrastoInicio(e: ReactPointerEvent) {
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    // Evita seleção de texto/arrasto nativo atrapalharem o gesto lateral.
+    e.preventDefault();
     arrastoInfo.current = { x: e.clientX, y: e.clientY, travado: "" };
     e.currentTarget.setPointerCapture(e.pointerId);
   }
@@ -114,13 +116,11 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       if (info.travado === "x") marcarArraste();
     }
     if (info.travado !== "x") return;
-    console.log("DBG move", dx, info.travado);
     setArrasto(dx);
   }
   function arrastoFim() {
     const info = arrastoInfo.current;
     arrastoInfo.current = null;
-    console.log("DBG fim", info?.travado, arrasto, canalRef.current);
     if (info?.travado === "x" && Math.abs(dxArrasto(arrasto)) > 55) {
       trocarCanal(canal === "atestado" ? "suporte" : "atestado");
     }
@@ -405,6 +405,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
           onPointerMove={arrastoMover}
           onPointerUp={arrastoFim}
           onPointerCancel={arrastoFim}
+          onDragStart={(e) => e.preventDefault()}
           className="h-full touch-pan-y space-y-2 overflow-y-auto px-3 py-4"
           style={{ transform: `translateX(${dxArrasto(arrasto) * 0.45}px)`, transition: arrasto ? "none" : "transform 220ms ease" }}
         >
