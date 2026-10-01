@@ -99,10 +99,29 @@ export const garantirCliente = createServerFn({ method: "POST" })
     const supabase = await clienteAdmin();
     const { data: existente } = await supabase
       .from("clientes")
-      .select("user_id")
+      .select("user_id,indicado_por")
       .eq("user_id", context.userId)
       .maybeSingle();
-    if (existente) return { ok: true };
+    if (existente) {
+      // Conta já existe sem indicador: vincula ao último afiliado rastreado (vínculo permanente).
+      const ex = existente as { user_id: string; indicado_por: string | null };
+      if (!ex.indicado_por && data.ref) {
+        const { data: ind } = await supabase
+          .from("clientes")
+          .select("user_id")
+          .eq("codigo_indicacao", data.ref)
+          .maybeSingle();
+        const idInd = (ind as { user_id: string } | null)?.user_id;
+        if (idInd && idInd !== context.userId) {
+          await supabase
+            .from("clientes")
+            .update({ indicado_por: idInd } as never)
+            .eq("user_id", context.userId)
+            .is("indicado_por", null);
+        }
+      }
+      return { ok: true };
+    }
 
     // Membros da equipe não viram clientes.
     const { data: papeis } = await supabase
@@ -209,6 +228,7 @@ export type MinhaConta = {
   minimo: number;
   valorIndicacao: number;
   indicados: number;
+  indicadosLista: { nome: string; desde: string; ganho: number; pedidos: number }[];
   ganhos: { valor: number; created_at: string }[];
   saques: Saque[];
   atestados: {
@@ -233,18 +253,20 @@ export const minhaConta = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!cli) return null;
     const c = cli as { nome: string | null; email: string | null; codigo_indicacao: string; saldo: number };
-    const [{ data: cfg }, { count }, { data: ganhos }, { data: ats }, { data: saqs }] = await Promise.all([
+    const [{ data: cfg }, { count, data: inds }, { data: ganhos }, { data: ats }, { data: saqs }] = await Promise.all([
       supabase.from("site_config").select("indicacao_minimo,indicacao_valor").limit(1).maybeSingle(),
       supabase
         .from("clientes")
-        .select("user_id", { count: "exact", head: true })
-        .eq("indicado_por", context.userId),
+        .select("user_id,nome,email,created_at", { count: "exact" })
+        .eq("indicado_por", context.userId)
+        .order("created_at", { ascending: false })
+        .limit(500),
       supabase
         .from("indicacoes_ganhos")
-        .select("valor,created_at")
+        .select("valor,created_at,indicado_id")
         .eq("indicador_id", context.userId)
         .order("created_at", { ascending: false })
-        .limit(50),
+        .limit(1000),
       supabase
         .from("atestados")
         .select("codigo,status,pagamento_status,dias,valor,hospital,created_at")
@@ -267,6 +289,13 @@ export const minhaConta = createServerFn({ method: "POST" })
       minimo: Number(conf?.indicacao_minimo ?? 15),
       valorIndicacao: Number(conf?.indicacao_valor ?? 5),
       indicados: count ?? 0,
+      indicadosLista: ((inds ?? []) as { user_id: string; nome: string | null; email: string | null; created_at: string }[]).map((i) => {
+        const g = ((ganhos ?? []) as { valor: number; indicado_id: string }[]).filter((x) => x.indicado_id === i.user_id);
+        const base = i.nome?.trim() || (i.email ? i.email.split("@")[0] : "Indicado");
+        const partes = base.split(/\s+/);
+        const nome = partes.length > 1 ? `${partes[0]} ${partes[partes.length - 1][0]}.` : base.slice(0, 3) + "***";
+        return { nome, desde: i.created_at, pedidos: g.length, ganho: g.reduce((a, x) => a + Number(x.valor), 0) };
+      }),
       ganhos: ((ganhos ?? []) as { valor: number; created_at: string }[]).map((g) => ({
         valor: Number(g.valor),
         created_at: g.created_at,

@@ -229,6 +229,21 @@ function Conta() {
               <div className="rounded-2xl bg-surface p-4"><p className="text-xs text-muted-foreground">Indicados</p><p className="text-xl font-extrabold">{conta.indicados}</p></div>
               <div className="rounded-2xl bg-surface p-4"><p className="text-xs text-muted-foreground">Total ganho</p><p className="text-xl font-extrabold">{brl(conta.ganhos.reduce((a, g) => a + g.valor, 0))}</p></div>
             </div>
+            <h3 className="mt-6 text-base font-bold">Seus indicados</h3>
+            {conta.indicadosLista.length === 0 ? (
+              <p className="mt-2 text-sm text-muted-foreground">Ninguém se cadastrou pelo seu link ainda.</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-border">
+                {conta.indicadosLista.map((i, n) => (
+                  <li key={n} className="flex flex-wrap items-center gap-3 py-3 text-sm">
+                    <span className="font-semibold">{i.nome}</span>
+                    <span className="mr-auto text-muted-foreground">desde {new Date(i.desde).toLocaleDateString("pt-BR")}</span>
+                    <span className="text-muted-foreground">{i.pedidos} pedido(s) pago(s)</span>
+                    <span className="font-bold text-primary">{brl(i.ganho)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         )}
       </div>
