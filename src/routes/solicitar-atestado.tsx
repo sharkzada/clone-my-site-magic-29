@@ -1,5 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { FormularioSolicitacao } from "@/components/site/FormularioSolicitacao";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/solicitar-atestado")({
   head: () => ({
@@ -20,5 +22,25 @@ export const Route = createFileRoute("/solicitar-atestado")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: () => <FormularioSolicitacao />,
+  component: Pagina,
 });
+
+function Pagina() {
+  const navigate = useNavigate();
+  const [ok, setOk] = useState(false);
+
+  useEffect(() => {
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session) setOk(true);
+      else navigate({ to: "/auth", search: { voltar: "/solicitar-atestado" }, replace: true });
+    });
+  }, [navigate]);
+
+  if (!ok)
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-surface text-sm text-muted-foreground">
+        Carregando…
+      </main>
+    );
+  return <FormularioSolicitacao />;
+}
