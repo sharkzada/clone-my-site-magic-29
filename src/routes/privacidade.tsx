@@ -15,10 +15,10 @@ export const Route = createFileRoute("/privacidade")({
       { property: "og:title", content: TITULO },
       { property: "og:description", content: DESCRICAO },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://qrcodevalid.help/privacidade" },
+      { property: "og:url", content: "https://validqrcode.online/privacidade" },
       { name: "twitter:card", content: "summary" },
     ],
-    links: [{ rel: "canonical", href: "https://qrcodevalid.help/privacidade" }],
+    links: [{ rel: "canonical", href: "https://validqrcode.online/privacidade" }],
   }),
 });
 

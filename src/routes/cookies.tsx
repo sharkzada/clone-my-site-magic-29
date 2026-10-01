@@ -15,10 +15,10 @@ export const Route = createFileRoute("/cookies")({
       { property: "og:title", content: TITULO },
       { property: "og:description", content: DESCRICAO },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://qrcodevalid.help/cookies" },
+      { property: "og:url", content: "https://validqrcode.online/cookies" },
       { name: "twitter:card", content: "summary" },
     ],
-    links: [{ rel: "canonical", href: "https://qrcodevalid.help/cookies" }],
+    links: [{ rel: "canonical", href: "https://validqrcode.online/cookies" }],
   }),
 });
 

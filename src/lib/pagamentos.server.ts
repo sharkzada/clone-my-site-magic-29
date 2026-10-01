@@ -118,7 +118,7 @@ export async function criarCobrancaPix(entrada: {
     amount: entrada.amount,
     customer: {
       name: entrada.cliente.nome || "Cliente",
-      email: entrada.cliente.email || "cliente@qrcodevalid.help",
+      email: entrada.cliente.email || "cliente@validqrcode.online",
       phone: entrada.cliente.telefone.replace(/\D/g, "").slice(-11) || "11999999999",
       document: {
         type: documento.length > 11 ? "CNPJ" : "CPF",
