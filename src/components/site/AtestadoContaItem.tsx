@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Copy, CreditCard, Eye, X } from "lucide-react";
+import { Check, Copy, CreditCard, Eye, Loader2, QrCode, ShieldCheck } from "lucide-react";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { gerarPix, statusPagamento } from "@/lib/pagamentos.functions";
 import { meuAtestado } from "@/lib/clientes.functions";
 import { PreviaAtestado } from "@/components/atestado/PreviaAtestado";
@@ -15,9 +16,10 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
   const [erro, setErro] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  const [confirmado, setConfirmado] = useState(false);
 
   async function pagar() {
-    setAberto("pix"); setErro(""); setCarregando(true);
+    setAberto("pix"); setErro(""); setCarregando(true); setConfirmado(false); setPix(null);
     try {
       const r = await gerarPix({ data: { codigo, origem: window.location.origin } });
       if (r.status === "pago") { onPago(); setAberto(null); return; }
@@ -63,14 +65,22 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
   }
 
   useEffect(() => {
-    if (aberto !== "pix" || !pix) return;
+    if (aberto !== "pix" || !pix || confirmado) return;
     const t = setInterval(() => {
       void statusPagamento({ data: { codigo } }).then((r) => {
-        if (r.status === "pago") { clearInterval(t); setAberto(null); onPago(); }
+        if (r.status === "pago") {
+          clearInterval(t);
+          setConfirmado(true);
+          setTimeout(() => { setAberto(null); setConfirmado(false); onPago(); }, 1800);
+        }
       });
     }, 5000);
     return () => clearInterval(t);
-  }, [aberto, pix, codigo, onPago]);
+  }, [aberto, pix, codigo, onPago, confirmado]);
+
+  const qrSrc = pix?.qrCode
+    ? (pix.qrCode.startsWith("data:") || pix.qrCode.startsWith("http") ? pix.qrCode : `data:image/png;base64,${pix.qrCode}`)
+    : null;
 
   return (
     <>
@@ -79,40 +89,111 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
           <Eye className="size-3.5" /> Ver / baixar atestado
         </button>
       ) : (
-        <button type="button" onClick={() => void pagar()} className="inline-flex items-center gap-1 rounded-full bg-gold px-3 py-1.5 text-xs font-semibold text-deep">
+        <button type="button" onClick={() => void pagar()} className="inline-flex items-center gap-1 rounded-full bg-gold px-3 py-1.5 text-xs font-semibold text-deep-foreground">
           <CreditCard className="size-3.5" /> Pagar agora
         </button>
       )}
-      {aberto && (
+
+      <Dialog open={aberto === "pix"} onOpenChange={(o) => { if (!o) setAberto(null); }}>
+        <DialogContent className="bottom-0 left-1/2 top-auto w-full max-w-md translate-x-[-50%] translate-y-0 gap-0 overflow-hidden rounded-t-3xl border-border p-0 sm:bottom-auto sm:top-1/2 sm:translate-y-[-50%] sm:rounded-3xl [&>button]:text-white/80 [&>button]:hover:opacity-100">
+          {confirmado ? (
+            <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+              <div className="grid size-16 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30">
+                <Check className="size-8" />
+              </div>
+              <p className="text-lg font-extrabold">Pagamento confirmado! 🎉</p>
+              <p className="text-sm text-muted-foreground">Seu atestado original está liberado.</p>
+            </div>
+          ) : (
+            <>
+              <div className="relative flex flex-col gap-1 bg-gradient-to-br from-deep to-primary px-6 pb-5 pt-5 text-deep-foreground">
+                <div className="flex items-center gap-2">
+                  <QrCode className="size-5" />
+                  <p className="text-base font-extrabold">Pagamento via Pix</p>
+                </div>
+                <p className="text-xs opacity-80">Escaneie o QR Code ou copie o código — confirmação automática.</p>
+              </div>
+
+              <div className="flex flex-col items-center gap-4 px-5 pb-6 pt-4 text-center">
+                {carregando && (
+                  <div className="flex flex-col items-center gap-3 py-8">
+                    <Loader2 className="size-8 animate-spin text-primary" />
+                    <p className="text-sm text-muted-foreground">Gerando o seu Pix…</p>
+                  </div>
+                )}
+                {erro && !carregando && (
+                  <div className="w-full space-y-3 py-4">
+                    <p className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{erro}</p>
+                    <button type="button" onClick={() => void pagar()} className="h-11 w-full rounded-2xl bg-primary font-semibold text-primary-foreground">
+                      Tentar de novo
+                    </button>
+                  </div>
+                )}
+                {pix && !carregando && !erro && (
+                  <>
+                    <div className="flex flex-col items-center">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Valor a pagar</p>
+                      <p className="text-3xl font-extrabold tabular-nums">R$ {pix.valor.toFixed(2).replace(".", ",")}</p>
+                    </div>
+
+                    {qrSrc && (
+                      <div className="rounded-2xl border border-border bg-background p-3 shadow-sm">
+                        <img src={qrSrc} alt="QR Code Pix" className="size-52 rounded-xl" />
+                      </div>
+                    )}
+
+                    <ol className="w-full space-y-1 rounded-xl bg-muted p-3 text-left text-xs text-muted-foreground">
+                      <li><span className="font-semibold text-foreground">1.</span> Abra o app do seu banco e toque em Pix</li>
+                      <li><span className="font-semibold text-foreground">2.</span> Escaneie o QR Code ou cole o código abaixo</li>
+                      <li><span className="font-semibold text-foreground">3.</span> Pronto! A confirmação é automática ✨</li>
+                    </ol>
+
+                    {pix.qrCodeText && (
+                      <div className="w-full space-y-2">
+                        <div className="rounded-2xl border border-border bg-muted p-3">
+                          <p className="mb-1 flex items-center gap-1.5 text-left text-xs font-semibold text-muted-foreground">
+                            <Copy className="size-3.5" /> Pix copia e cola
+                          </p>
+                          <p className="break-all text-left font-mono text-[11px] leading-relaxed text-muted-foreground line-clamp-2" title={pix.qrCodeText}>{pix.qrCodeText}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => { void navigator.clipboard.writeText(pix.qrCodeText ?? ""); setCopiado(true); setTimeout(() => setCopiado(false), 3000); }}
+                          className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold shadow-sm transition-colors ${copiado ? "bg-primary text-primary-foreground" : "bg-gold text-deep-foreground hover:bg-gold/90"}`}
+                        >
+                          {copiado ? <Check className="size-5" /> : <Copy className="size-4" />}
+                          {copiado ? "Código copiado!" : "Copiar código Pix"}
+                        </button>
+                      </div>
+                    )}
+
+                    <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <span className="relative flex size-2">
+                        <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />
+                        <span className="relative inline-flex size-2 rounded-full bg-primary" />
+                      </span>
+                      Aguardando pagamento… confirmamos sozinhos
+                    </p>
+                    <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <ShieldCheck className="size-3.5 text-primary" /> Pagamento seguro processado pelo gateway oficial
+                    </p>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {aberto === "doc" && (
         <div className="basis-full rounded-xl border border-border bg-surface p-4">
           <div className="mb-3 flex items-center justify-between">
-            <p className="font-semibold">{aberto === "pix" ? "Pagamento via Pix" : "Seu atestado"}</p>
-            <button type="button" onClick={() => setAberto(null)} aria-label="Fechar"><X className="size-4" /></button>
+            <p className="font-semibold">Seu atestado</p>
+            <button type="button" onClick={() => setAberto(null)} aria-label="Fechar">✕</button>
           </div>
           {carregando && <p className="text-sm text-muted-foreground">Carregando…</p>}
           {erro && <p className="text-sm text-destructive">{erro}</p>}
-          {aberto === "pix" && pix && !carregando && (
-            <div className="flex flex-col items-center gap-3 text-center">
-              {pix.qrCode && (
-                <img src={pix.qrCode.startsWith("data:") || pix.qrCode.startsWith("http") ? pix.qrCode : `data:image/png;base64,${pix.qrCode}`} alt="QR Code Pix" className="size-48 bg-background p-2" />
-              )}
-              {pix.qrCodeText && (
-                <div className="w-full max-w-md">
-                  <p className="mb-1 text-left text-xs font-semibold text-muted-foreground">Pix copia e cola (valor: R$ {pix.valor.toFixed(2).replace(".", ",")}):</p>
-                  <div className="flex items-center gap-2 rounded-xl border border-border bg-background p-2">
-                    <p className="min-w-0 flex-1 truncate text-left text-xs text-muted-foreground" title={pix.qrCodeText}>{pix.qrCodeText}</p>
-                    <button type="button" onClick={() => { void navigator.clipboard.writeText(pix.qrCodeText ?? ""); setCopiado(true); setTimeout(() => setCopiado(false), 3000); }} className="inline-flex shrink-0 items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">
-                      <Copy className="size-4" /> {copiado ? "Copiado!" : "Copiar"}
-                    </button>
-                  </div>
-                </div>
-              )}
-              <p className="text-xs text-muted-foreground">Assim que o pagamento for confirmado, seu atestado assinado aparece aqui automaticamente.</p>
-            </div>
-          )}
-          {aberto === "doc" && doc && !carregando && (
-            <PreviaAtestado dados={doc.dados} previa={false} validado {...(doc.modelo ? { modelo: doc.modelo } : {})} />
-          )}
+          {doc && !carregando && <PreviaAtestado dados={doc.dados} previa={false} validado {...(doc.modelo ? { modelo: doc.modelo } : {})} />}
         </div>
       )}
     </>
