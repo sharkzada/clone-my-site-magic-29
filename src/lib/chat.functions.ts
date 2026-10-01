@@ -100,7 +100,7 @@ export const chatPaciente = createServerFn({ method: "POST" })
 
     if (!conversa) {
       if (!data.texto && !data.atendente)
-        return { operador: await nomeOperador(db, operador || null), mensagens: [] as MensagemChat[], aguardando: false };
+        return { operador: await nomeOperador(db, operador || null), mensagens: [] as MensagemChat[], aguardando: false, pedido: null as { codigo: string; pago: boolean } | null };
       const { data: nova, error } = await db
         .from("conversas")
         .insert({
@@ -134,7 +134,7 @@ export const chatPaciente = createServerFn({ method: "POST" })
       conversa!.aguardando_atendente = true;
     }
 
-    if (data.pedido && data.canal === "atestado" && !conversa!.atestado_id) {
+    if (data.pedido && data.canal === "atestado") {
       const id = await criarPedidoDoChat(db, data.pedido, conversa!, clienteId);
       if (id) conversa!.atestado_id = id;
     }
@@ -161,8 +161,16 @@ export const chatPaciente = createServerFn({ method: "POST" })
       operador: await nomeOperador(db, conversa!.operador_codigo),
       mensagens: (msgs ?? []) as MensagemChat[],
       aguardando: Boolean(conversa!.aguardando_atendente),
+      pedido: await pedidoDaConversa(db, conversa!.atestado_id as string | null),
     };
   });
+
+async function pedidoDaConversa(db: Awaited<ReturnType<typeof clienteAdmin>>, id: string | null) {
+  if (!id) return null;
+  const { data } = await db.from("atestados").select("codigo,pagamento_status").eq("id", id).maybeSingle();
+  if (!data) return null;
+  return { codigo: data.codigo as string, pago: data.pagamento_status === "pago" };
+}
 
 async function criarPedidoDoChat(
   db: Awaited<ReturnType<typeof clienteAdmin>>,
