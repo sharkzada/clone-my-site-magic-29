@@ -51,5 +51,6 @@ export async function prepararContaCliente(): Promise<boolean> {
 }
 
 export function linkIndicacao(codigo: string) {
-  return `${window.location.origin}/?ref=${codigo}`;
+  // Tela de convite dedicada: quem abre o link cai direto nela, sem passar pela home.
+  return `${window.location.origin}/convite?ref=${codigo}`;
 }
