@@ -114,11 +114,13 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       if (info.travado === "x") marcarArraste();
     }
     if (info.travado !== "x") return;
+    console.log("DBG move", dx, info.travado);
     setArrasto(dx);
   }
   function arrastoFim() {
     const info = arrastoInfo.current;
     arrastoInfo.current = null;
+    console.log("DBG fim", info?.travado, arrasto, canalRef.current);
     if (info?.travado === "x" && Math.abs(dxArrasto(arrasto)) > 55) {
       trocarCanal(canal === "atestado" ? "suporte" : "atestado");
     }
