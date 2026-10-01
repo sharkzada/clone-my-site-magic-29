@@ -166,7 +166,7 @@ function Guia() {
             <LifeBuoy className="mx-auto size-8 text-primary" />
             <h2 className="mt-3 text-[18px] font-semibold">Ainda tem dúvidas?</h2>
             <p className="mx-auto mt-2 max-w-[420px] text-[15px] text-muted-foreground">
-              Fale com a gente pelo chat na aba \"Suporte\" ou pelos contatos no rodapé da página.
+              Fale com a gente pelo chat na aba "Suporte" ou pelos contatos no rodapé da página.
             </p>
           </div>
         </div>
