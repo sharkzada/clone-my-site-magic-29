@@ -187,7 +187,8 @@
   h1,
   h2,
   h3 {
-    letter-spacing: -0.03em;
+    /* Mais leve que -0.03em: na Plus Jakarta Sans os espaços quase sumiam. */
+    letter-spacing: -0.01em;
   }
 }
 
