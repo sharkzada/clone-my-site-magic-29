@@ -5,6 +5,7 @@ import { capturarRef } from "@/lib/conta-cliente";
 
 const links = [
   { label: "Como funciona", href: "/#como-funciona" },
+  { label: "Guia de uso", href: "/guia", rota: true },
   { label: "Diferenciais", href: "/#diferenciais" },
   { label: "Opiniões", href: "/#opinioes" },
   { label: "Dúvidas", href: "/#duvidas" },
@@ -59,17 +60,27 @@ export function Header() {
         </Link>
 
         <nav className="hidden items-center gap-8 lg:flex">
-          {links.map((l) => (
-            <a
-              key={l.href}
-              href={l.href}
-              className={`text-[15px] transition-opacity hover:opacity-70 ${
-                solid ? "text-foreground" : "text-deep-foreground"
-              }`}
-            >
-              {l.label}
-            </a>
-          ))}
+          {links.map((l) =>
+            l.rota ? (
+              <Link
+                key={l.href}
+                to={l.href}
+                className="text-[15px] transition-opacity hover:opacity-70"
+              >
+                {l.label}
+              </Link>
+            ) : (
+              <a
+                key={l.href}
+                href={l.href}
+                className={`text-[15px] transition-opacity hover:opacity-70 ${
+                  solid ? "text-foreground" : "text-deep-foreground"
+                }`}
+              >
+                {l.label}
+              </a>
+            ),
+          )}
         </nav>
 
         <div className="flex items-center gap-3">
