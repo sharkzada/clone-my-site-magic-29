@@ -301,7 +301,7 @@ function ConfigurarTotp({ onOk, onSair }: { onOk: () => void; onSair: () => void
       .then((r) => {
         setUri(r.uri);
         setSegredo(r.segredo);
-        return QRCode.toDataURL(r.uri, { margin: 1, width: 240 });
+        return import("qrcode").then(({ default: QRCode }) => QRCode.toDataURL(r.uri, { margin: 1, width: 240 }));
       })
       .then((img) => setQr(img ?? ""))
       .catch((e: Error) => setMsg(e.message));
