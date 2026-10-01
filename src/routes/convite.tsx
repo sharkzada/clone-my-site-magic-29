@@ -15,7 +15,8 @@ export const Route = createFileRoute("/convite")({
   beforeLoad: ({ search }) => {
     if (!search.ref) throw redirect({ to: "/" });
   },
-  loader: async ({ search }) => buscarAfiliado({ data: { ref: search.ref } }),
+  loader: async ({ location }) =>
+    buscarAfiliado({ data: { ref: (location.search as { ref?: string } | undefined)?.ref } }),
   head: () => ({
     meta: [
       { title: "Você foi convidado — ValidDoc" },
