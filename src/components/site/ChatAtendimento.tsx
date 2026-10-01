@@ -406,7 +406,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
           onPointerUp={arrastoFim}
           onPointerCancel={arrastoFim}
           onDragStart={(e) => e.preventDefault()}
-          className="h-full touch-pan-y space-y-2 overflow-y-auto px-3 py-4"
+          className={`h-full touch-pan-y space-y-2 overflow-y-auto px-3 py-4 ${dicaArraste ? "pt-9" : ""}`}
           style={{ transform: `translateX(${dxArrasto(arrasto) * 0.45}px)`, transition: arrasto ? "none" : "transform 220ms ease" }}
         >
         <div className="mx-auto w-fit rounded-lg bg-gold/20 px-3 py-1 text-center text-[11px] text-foreground">
