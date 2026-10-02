@@ -274,7 +274,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     falar(v, true);
     const respostas = { ...roteiro.respostas, [pergunta.chave]: v };
     // O CEP vai no pedido: aparece no endereço do atestado.
-    if (pergunta.chave === "cidade" && cepValido) respostas.cep = cepValido;
+    if (pergunta.chave === "cidade" && cepValido) respostas["cep"] = cepValido;
     const proximo = roteiro.passo + 1;
     if (proximo < roteiro.perguntas.length) {
       falar(roteiro.perguntas[proximo]!.texto);
