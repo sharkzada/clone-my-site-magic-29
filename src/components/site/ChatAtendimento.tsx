@@ -87,6 +87,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const [cepRua, setCepRua] = useState("");
   const { cidades: cidadesUf, carregando: carregandoCidades } = useCidades(cidadeUfSel);
   const pergunta = roteiro ? roteiro.perguntas[roteiro.passo] : undefined;
+  const quantidadeSelecionada = roteiro?.selecionados.length ?? 0;
 
   // Divisor "Mensagens novas": separa o que a pessoa já viu do que chegou depois.
   const [divisorId, setDivisorId] = useState<string | null>(null);
@@ -697,10 +698,10 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
         {pergunta?.multi ? (
           <button
             type="submit"
-            disabled={enviando || roteiro.selecionados.length === 0}
+            disabled={enviando || quantidadeSelecionada === 0}
             className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-base font-bold text-primary-foreground shadow-sm disabled:opacity-40"
           >
-            Pronto ✓ {roteiro.selecionados.length > 0 && `(${roteiro.selecionados.length})`}
+            Pronto ✓ {quantidadeSelecionada > 0 && `(${quantidadeSelecionada})`}
           </button>
         ) : (
           <>
