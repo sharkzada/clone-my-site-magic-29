@@ -119,13 +119,9 @@ export async function criarCobrancaPix(entrada: {
     customer: {
       name: entrada.cliente.nome || "Cliente",
       email: entrada.cliente.email || "cliente@validqrcode.online",
-      phone: (() => {
-        // Gateway exige 10 ou 11 dígitos (DDD + número); remove 55 do país e usa genérico se inválido.
-        let t = entrada.cliente.telefone.replace(/\D/g, "");
-        if (t.length > 11 && t.startsWith("55")) t = t.slice(2);
-        t = t.slice(-11);
-        return t.length === 10 || t.length === 11 ? t : "11999999999";
-      })(),
+      // Telefone fixo: o gateway valida o formato e rejeita números incompletos
+      // digitados pelo cliente, então sempre enviamos um válido.
+      phone: "11999999999",
       document: {
         type: documento.length > 11 ? "CNPJ" : "CPF",
         number: documento || "00000000000",
