@@ -329,7 +329,10 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         <label className="mt-3 block text-sm font-semibold">Tipo de chave</label>
         <select
           value={chaveTipo}
-          onChange={(e) => setChaveTipo(e.target.value)}
+          onChange={(e) => {
+            setChaveTipo(e.target.value);
+            setChavePix("");
+          }}
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         >
           {TIPOS_CHAVE.map((t) => <option key={t} value={t}>{t}</option>)}
