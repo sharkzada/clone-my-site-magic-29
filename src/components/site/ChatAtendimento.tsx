@@ -33,7 +33,7 @@ const PERGUNTAS_BASE: Pergunta[] = [
   { chave: "cpf", rotulo: "CPF", texto: "Qual o seu CPF?" },
   { chave: "nascimento", rotulo: "Nascimento", texto: "Qual a sua data de nascimento?" },
   { chave: "telefone", rotulo: "Telefone", texto: "Qual o seu telefone com DDD?" },
-  { chave: "cidade", rotulo: "Cidade/UF", texto: "Qual a sua cidade e estado? Pode digitar seu CEP abaixo ou escolher no seletor.", pular: true },
+  { chave: "cidade", rotulo: "CEP / Cidade", texto: "Agora digite seu CEP — é obrigatório e define a cidade e o estado que vão no endereço do seu atestado. 🏠" },
 ];
 const PERGUNTAS_PERSONALIZADO: Pergunta[] = [
   { chave: "finalidade", rotulo: "Para onde é", texto: "Para onde é o atestado personalizado?", opcoes: ["Escola / faculdade", "Trabalho", "Outro"] },
@@ -80,6 +80,8 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const [cepBusca, setCepBusca] = useState("");
   const [cepMsg, setCepMsg] = useState("");
   const [cepCarregando, setCepCarregando] = useState(false);
+  const [cepValido, setCepValido] = useState("");
+  const [cepFalhou, setCepFalhou] = useState(false);
   const { cidades: cidadesUf, carregando: carregandoCidades } = useCidades(cidadeUfSel);
   const pergunta = roteiro ? roteiro.perguntas[roteiro.passo] : undefined;
 
@@ -133,19 +135,25 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     const digitos = formatado.replace(/\D/g, "");
     if (digitos.length !== 8) {
       setCepMsg("");
+      setCepValido("");
+      setCepFalhou(false);
       return;
     }
     setCepCarregando(true);
     const dados = await buscarCep(digitos);
     setCepCarregando(false);
     if (!dados || !dados.cidade || !dados.uf) {
+      // CEP que não existe: libera o seletor manual como reserva.
+      setCepValido("");
+      setCepFalhou(true);
       setCidadeUfSel("");
       setCidadeSel("");
-      setCepMsg("CEP não encontrado — use o seletor de estado e cidade abaixo ou toque em Pular.");
+      setCepMsg("CEP não encontrado — escolha o estado e a cidade abaixo.");
       return;
     }
-    // Preenche estado e cidade sozinho; a pessoa só confirma (ou pula).
+    // CEP preenche cidade e estado sozinho; vão no endereço do atestado.
     setCepMsg("");
+    setCepValido(formatado);
     setCidadeUfSel(dados.uf);
     setCidadeSel(dados.cidade);
   }
@@ -265,6 +273,8 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     const v = br || "—";
     falar(v, true);
     const respostas = { ...roteiro.respostas, [pergunta.chave]: v };
+    // O CEP vai no pedido: aparece no endereço do atestado.
+    if (pergunta.chave === "cidade" && cepValido) respostas.cep = cepValido;
     const proximo = roteiro.passo + 1;
     if (proximo < roteiro.perguntas.length) {
       falar(roteiro.perguntas[proximo]!.texto);
@@ -276,6 +286,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     const resumo = [
       personalizado ? "⭐ PEDIDO DE ATESTADO PERSONALIZADO" : "📋 PEDIDO DE ATESTADO",
       ...roteiro.perguntas.map((p) => `${p.rotulo}: ${respostas[p.chave] ?? "—"}`),
+      ...(respostas.cep ? [`CEP: ${respostas.cep}`] : []),
     ].join("\n");
     setEnviando(true);
     try {
@@ -353,6 +364,8 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       setCepBusca("");
       setCepMsg("");
       setCepCarregando(false);
+      setCepValido("");
+      setCepFalhou(false);
       setCidadeUfSel("");
       setCidadeSel("");
     }
