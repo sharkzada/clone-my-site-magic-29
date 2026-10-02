@@ -53,45 +53,6 @@ export function SaquesPainel() {
     }
   }
 
-  // Função para confirmar adição de saldo com 2FA
-  async function handleConfirmarAdicionarSaldo(e: React.FormEvent) {
-    e.preventDefault();
-
-    const valNum = Number(valorAdicionar.replace(/\./g, "").replace(",", "."));
-    if (!valNum || valNum <= 0) {
-      toast.error("Informe um valor válido maior que R$ 0,00.");
-      return;
-    }
-
-    if (!codigo2FA || codigo2FA.length < 6) {
-      toast.error("Informe o código de 6 dígitos do seu autenticador (2FA).");
-      return;
-    }
-
-    if (!modalAfiliado) return;
-
-    setEnviandoSaldo(true);
-    try {
-      await adicionarSaldoCliente({
-        data: {
-          cliente_id: modalAfiliado.cliente_id || modalAfiliado.user_id,
-          valor: valNum,
-          codigo2FA: codigo2FA.trim(),
-        },
-      });
-
-      toast.success(`R$ ${valNum.toFixed(2).replace(".", ",")} adicionados ao saldo de ${modalAfiliado.cliente}!`);
-      setModalAfiliado(null);
-      setValorAdicionar("");
-      setCodigo2FA("");
-      carregar();
-    } catch (e) {
-      toast.error((e as Error).message || "Falha ao adicionar saldo. Verifique o código 2FA.");
-    } finally {
-      setEnviandoSaldo(false);
-    }
-  }
-
   if (!itens) return <p className="p-6 text-sm text-muted-foreground">Carregando saques…</p>;
 
   const pendentes = itens.filter((s) => s.status === "pendente" || s.status === "processando");
