@@ -124,7 +124,12 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     if (!info.travado) {
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
       info.travado = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
-      if (info.travado === "x") marcarArraste();
+      if (info.travado === "x") {
+        marcarArraste();
+        // Captura o ponteiro apenas durante o arraste lateral real,
+        // para cliques normais (botões, chips) continuarem funcionando.
+        conversaRef.current?.setPointerCapture(info.id);
+      }
     }
     if (info.travado !== "x") return;
     setArrasto(dx);
