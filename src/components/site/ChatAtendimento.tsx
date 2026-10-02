@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
-import { Camera, ChevronLeft, ChevronRight, FileText, Headset, Loader2, MessageCircle, Send, Sparkles as Estrela, X } from "lucide-react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Camera, ChevronLeft, ChevronRight, FileText, Headset, Loader2, LogOut, MessageCircle, Send, Sparkles as Estrela, X } from "lucide-react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { notificar } from "@/lib/notificar";
 import { comprimirImagem } from "@/lib/imagem-chat";
@@ -72,6 +72,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const [bot, setBot] = useState<Bot[]>([]);
   const [naoLidas, setNaoLidas] = useState(0);
   const [pedido, setPedido] = useState<{ codigo: string; pago: boolean } | null>(null);
+  const navigate = useNavigate();
   const [ocultarPedido, setOcultarPedido] = useState<string | null>(null);
   const [inicioNovaConversa, setInicioNovaConversa] = useState<string | null>(null);
   const [logado, setLogado] = useState(false);
@@ -96,7 +97,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
 
   // Arraste pro lado troca o chat (Solicitar atestado ⇄ Suporte), com setinhas de dica.
   const [arrasto, setArrasto] = useState(0);
-  const arrastoInfo = useRef<{ x: number; y: number; travado: "" | "x" | "y" } | null>(null);
+  const arrastoInfo = useRef<{ x: number; y: number; travado: "" | "x" | "y"; id: number } | null>(null);
   const [dicaArraste, setDicaArraste] = useState(false);
   useEffect(() => {
     if (!localStorage.getItem("validdoc_arrastou")) setDicaArraste(true);
@@ -113,8 +114,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     if (e.pointerType === "mouse" && e.button !== 0) return;
     // Evita seleção de texto/arrasto nativo atrapalharem o gesto lateral.
     e.preventDefault();
-    arrastoInfo.current = { x: e.clientX, y: e.clientY, travado: "" };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    arrastoInfo.current = { x: e.clientX, y: e.clientY, travado: "", id: e.pointerId };
   }
   function arrastoMover(e: ReactPointerEvent) {
     const info = arrastoInfo.current;
@@ -124,7 +124,12 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     if (!info.travado) {
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
       info.travado = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
-      if (info.travado === "x") marcarArraste();
+      if (info.travado === "x") {
+        marcarArraste();
+        // Captura o ponteiro apenas durante o arraste lateral real,
+        // para cliques normais (botões, chips) continuarem funcionando.
+        conversaRef.current?.setPointerCapture(info.id);
+      }
     }
     if (info.travado !== "x") return;
     setArrasto(dx);
@@ -565,6 +570,15 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
         )}
         {canal === "atestado" && pedido && pedido.codigo !== ocultarPedido && (
           <PedidoChatCard key={pedido.codigo} codigo={pedido.codigo} pago={pedido.pago} logado={logado} onPago={() => void chamar().catch(() => {})} onNovo={() => opcao("fazer")} onPersonalizado={() => opcao("personalizado")} onIncorreto={() => void chamar(`⚠️ A prévia do pedido ${pedido.codigo} não está correta. Preciso de ajuda de um atendente.`, true).catch(() => {})} />
+        )}
+        {canal === "atestado" && pedido?.pago && pedido.codigo !== ocultarPedido && (
+          <button
+            type="button"
+            onClick={() => { if (!embutido) setAberto(false); void navigate({ to: "/minha-conta" }); }}
+            className="mx-auto mt-1 flex items-center justify-center gap-2 rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+          >
+            <LogOut className="size-4" /> Sair do chat
+          </button>
         )}
         <div ref={fim} />
         </div>
