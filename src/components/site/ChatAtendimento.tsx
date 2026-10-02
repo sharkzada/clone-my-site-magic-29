@@ -86,6 +86,11 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const { cidades: cidadesUf, carregando: carregandoCidades } = useCidades(cidadeUfSel);
   const pergunta = roteiro ? roteiro.perguntas[roteiro.passo] : undefined;
 
+  // Divisor "Mensagens novas": separa o que a pessoa já viu do que chegou depois.
+  const [divisorId, setDivisorId] = useState<string | null>(null);
+  const divisorPronto = useRef(false);
+  const vistoEm = useRef<string>(localStorage.getItem("validdoc_visto_" + canalRef.current) ?? "");
+
   // Arraste pro lado troca o chat (Solicitar atestado ⇄ Suporte), com setinhas de dica.
   const [arrasto, setArrasto] = useState(0);
   const arrastoInfo = useRef<{ x: number; y: number; travado: "" | "x" | "y" } | null>(null);
