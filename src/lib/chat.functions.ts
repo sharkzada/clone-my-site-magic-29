@@ -9,6 +9,8 @@ export type MensagemChat = {
   autor_nome: string | null;
   texto: string;
   imagem?: string | null;
+  lida?: boolean;
+  lida_paciente?: boolean;
   created_at: string;
 };
 
@@ -152,15 +154,22 @@ export const chatPaciente = createServerFn({ method: "POST" })
       await db.from("conversas").update({ ultima_mensagem_em: new Date().toISOString() }).eq("id", conversa!.id);
     }
 
+    // Marca as mensagens da equipe como vistas pelo paciente (✓✓ azul no painel).
+    await db
+      .from("mensagens_chat")
+      .update({ lida_paciente: true })
+      .eq("conversa_id", conversa!.id)
+      .eq("autor", "equipe")
+      .eq("lida_paciente", false);
     const { data: msgs } = await db
       .from("mensagens_chat")
-      .select("id,autor,autor_nome,texto,imagem,created_at")
+      .select("id,autor,autor_nome,texto,imagem,lida,lida_paciente,created_at")
       .eq("conversa_id", conversa!.id)
       .order("created_at", { ascending: true })
       .limit(300);
     return {
       operador: await nomeOperador(db, conversa!.operador_codigo),
-      mensagens: (msgs ?? []) as MensagemChat[],
+      mensagens: (msgs ?? []) as unknown as MensagemChat[],
       aguardando: Boolean(conversa!.aguardando_atendente),
       pedido: await pedidoDaConversa(db, conversa!.atestado_id as string | null),
     };
@@ -358,9 +367,9 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
       .eq("lida", false);
     const { data: msgs } = await db
       .from("mensagens_chat")
-      .select("id,autor,autor_nome,texto,imagem,created_at")
+      .select("id,autor,autor_nome,texto,imagem,lida,lida_paciente,created_at")
       .eq("conversa_id", conversa.id)
       .order("created_at", { ascending: true })
       .limit(500);
-    return { nome: conversa.nome as string, mensagens: (msgs ?? []) as MensagemChat[] };
+    return { nome: conversa.nome as string, mensagens: (msgs ?? []) as unknown as MensagemChat[] };
   });
