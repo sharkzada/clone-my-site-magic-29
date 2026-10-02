@@ -89,7 +89,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   // Divisor "Mensagens novas": separa o que a pessoa já viu do que chegou depois.
   const [divisorId, setDivisorId] = useState<string | null>(null);
   const divisorPronto = useRef(false);
-  const vistoEm = useRef<string>(localStorage.getItem("validdoc_visto_" + canalRef.current) ?? "");
+  const vistoEm = useRef<string>(typeof window !== "undefined" ? localStorage.getItem("validdoc_visto_" + canalRef.current) ?? "" : "");
 
   // Arraste pro lado troca o chat (Solicitar atestado ⇄ Suporte), com setinhas de dica.
   const [arrasto, setArrasto] = useState(0);
