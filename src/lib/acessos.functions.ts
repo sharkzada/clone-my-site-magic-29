@@ -1,3 +1,4 @@
+import { exigir2fa } from "./exigir-2fa";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clienteAdmin, exigirAdmin } from "./atestados.server";
@@ -89,7 +90,7 @@ export const listarAcessos = createServerFn({ method: "POST" })
 /** Cria o acesso direto pelo painel: libera na hora se a conta já existe,
  *  senão deixa autorizado para o primeiro login com Google. */
 export const criarAcesso = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([exigir2fa])
   .inputValidator((input: { email: string; papel: string }) => ({
     email: String(input.email ?? "").trim().toLowerCase(),
     papel: input.papel === "admin" ? "admin" : "operador",
@@ -132,7 +133,7 @@ export const criarAcesso = createServerFn({ method: "POST" })
   });
 
 export const removerAcessoPrevio = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([exigir2fa])
   .inputValidator((input: { email: string }) => ({
     email: String(input.email ?? "").trim().toLowerCase(),
   }))
@@ -144,7 +145,7 @@ export const removerAcessoPrevio = createServerFn({ method: "POST" })
   });
 
 export const aprovarAcesso = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([exigir2fa])
   .inputValidator((input: { userId: string; papel: string }) => ({
     userId: String(input.userId),
     papel: input.papel === "admin" ? "admin" : "operador",
@@ -171,7 +172,7 @@ export const aprovarAcesso = createServerFn({ method: "POST" })
   });
 
 export const revogarAcesso = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([exigir2fa])
   .inputValidator((input: { userId: string }) => ({ userId: String(input.userId) }))
   .handler(async ({ data, context }) => {
     await exigirAdmin(context.supabase, context.userId);
@@ -194,7 +195,7 @@ export const revogarAcesso = createServerFn({ method: "POST" })
   });
 
 export const recusarAcesso = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([exigir2fa])
   .inputValidator((input: { userId: string }) => ({ userId: String(input.userId) }))
   .handler(async ({ data, context }) => {
     await exigirAdmin(context.supabase, context.userId);
