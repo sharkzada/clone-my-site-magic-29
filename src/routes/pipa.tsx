@@ -20,7 +20,6 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Janela2fa } from "@/components/admin/Janela2fa";
 import { pedirCodigo2fa } from "@/lib/pedir-2fa";
-import { confirmarCodigoAcao } from "@/lib/admin.functions";
 import InformacoesPainel from "@/components/admin/InformacoesPainel";
 import { ClarityPainel } from "@/components/admin/ClarityPainel";
 import { lovable } from "@/integrations/lovable";
