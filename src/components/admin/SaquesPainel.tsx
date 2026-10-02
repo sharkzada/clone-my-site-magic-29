@@ -4,7 +4,6 @@ import {
   atualizarSaque,
   listarSaques,
   pagarSaqueHubpay,
-  adicionarSaldoCliente, // Função que envia o crédito + 2FA para o backend
   type Saque,
 } from "@/lib/clientes.functions";
 
@@ -14,12 +13,6 @@ const brl = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 
 export function SaquesPainel() {
   const [itens, setItens] = useState<SaqueAdmin[] | null>(null);
-
-  // Estados do Modal de Adicionar Saldo com 2FA
-  const [modalAfiliado, setModalAfiliado] = useState<SaqueAdmin | null>(null);
-  const [valorAdicionar, setValorAdicionar] = useState("");
-  const [codigo2FA, setCodigo2FA] = useState("");
-  const [enviandoSaldo, setEnviandoSaldo] = useState(false);
 
   const carregar = useCallback(() => {
     listarSaques()
