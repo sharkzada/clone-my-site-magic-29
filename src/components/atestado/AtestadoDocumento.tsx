@@ -160,7 +160,7 @@ export function AtestadoDocumento({
 
   return (
     <div
-      className="relative flex aspect-[1/1.414] w-full flex-col overflow-hidden bg-background p-[5%] text-foreground shadow-sm ring-1 ring-border"
+      className="atestado-documento relative flex aspect-[1/1.414] w-full flex-col overflow-hidden bg-background p-[5%] text-foreground shadow-sm ring-1 ring-border"
       style={{ containerType: "inline-size", fontFamily: "Arial, Helvetica, sans-serif" }}
     >
       {marcaDagua && (
