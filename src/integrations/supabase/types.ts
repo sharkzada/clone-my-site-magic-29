@@ -495,6 +495,7 @@ export type Database = {
           id: string
           imagem: string | null
           lida: boolean
+          lida_paciente: boolean
           texto: string
         }
         Insert: {
@@ -505,6 +506,7 @@ export type Database = {
           id?: string
           imagem?: string | null
           lida?: boolean
+          lida_paciente?: boolean
           texto: string
         }
         Update: {
@@ -515,6 +517,7 @@ export type Database = {
           id?: string
           imagem?: string | null
           lida?: boolean
+          lida_paciente?: boolean
           texto?: string
         }
         Relationships: [
