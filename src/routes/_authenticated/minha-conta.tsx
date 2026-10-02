@@ -28,7 +28,15 @@ const MIN_SAQUE = 15;
 const TAXA_SAQUE = 1;
 
 /** Botão que abre o chat e o robô já inicia as perguntas do novo atestado. */
-function BotaoNovoAtestado({ className, children, onIniciar }: { className: string; children: React.ReactNode; onIniciar: () => void }) {
+function BotaoNovoAtestado({
+  className,
+  children,
+  onIniciar,
+}: {
+  className: string;
+  children: React.ReactNode;
+  onIniciar: () => void;
+}) {
   return (
     <button onClick={onIniciar} className={className}>
       {children}
@@ -69,7 +77,10 @@ function Conta() {
   }
 
   function carregar() {
-    void prepararContaCliente().then(() => minhaConta()).then(setConta).catch(() => setConta(null));
+    void prepararContaCliente()
+      .then(() => minhaConta())
+      .then(setConta)
+      .catch(() => setConta(null));
   }
 
   useEffect(carregar, []);
@@ -89,15 +100,17 @@ function Conta() {
     const chave = (c: MinhaConta) => c.atestados.map((a) => `${a.codigo}:${a.pagamento_status}`).join("|");
     if (assinatura.current === null) assinatura.current = chave(conta);
     const id = setInterval(() => {
-      void minhaConta().then((nova) => {
-        if (!nova) return;
-        const k = chave(nova);
-        if (assinatura.current !== null && k !== assinatura.current) {
-          notificar("Seu atestado está disponível", 'Abra a aba "Histórico de atestados" para ver.');
-          setConta(nova);
-        }
-        assinatura.current = k;
-      }).catch(() => {});
+      void minhaConta()
+        .then((nova) => {
+          if (!nova) return;
+          const k = chave(nova);
+          if (assinatura.current !== null && k !== assinatura.current) {
+            notificar("Seu atestado está disponível", 'Abra a aba "Histórico de atestados" para ver.');
+            setConta(nova);
+          }
+          assinatura.current = k;
+        })
+        .catch(() => {});
     }, 20000);
     return () => clearInterval(id);
   }, [conta]);
@@ -109,16 +122,27 @@ function Conta() {
 
   if (conta === undefined) return <p className="p-10 text-center">Carregando…</p>;
   if (conta === null)
-    return <p className="p-10 text-center">Esta conta não é de paciente. <button onClick={() => void sair()} className="underline">Sair</button></p>;
+    return (
+      <p className="p-10 text-center">
+        Esta conta não é de paciente.{" "}
+        <button onClick={() => void sair()} className="underline">
+          Sair
+        </button>
+      </p>
+    );
 
   const link = linkIndicacao(conta.codigo);
   return (
     <main className="min-h-screen bg-surface px-4 py-8">
       <div className="mx-auto max-w-3xl space-y-5">
         <div className="flex flex-wrap items-center gap-3">
-          <Link to="/" className="text-sm text-primary underline">← Início</Link>
+          <Link to="/" className="text-sm text-primary underline">
+            ← Início
+          </Link>
           <h1 className="mr-auto text-2xl font-extrabold">Olá{conta.nome ? `, ${conta.nome}` : ""}</h1>
-          <button onClick={() => void sair()} className="rounded-xl border border-border px-4 py-2 text-sm">Sair</button>
+          <button onClick={() => void sair()} className="rounded-xl border border-border px-4 py-2 text-sm">
+            Sair
+          </button>
         </div>
 
         <div className="flex items-center justify-between rounded-3xl bg-background p-5 shadow-sm">
@@ -193,24 +217,27 @@ function Conta() {
           <section className="rounded-3xl bg-background p-6 shadow-sm">
             <h2 className="text-lg font-bold">Solicitar atestado</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Tudo acontece pelo chat: o nosso robô faz as perguntas rapidinho e o atendente já recebe
-              tudo pronto para emitir o seu atestado com QR Code válido.
+              Tudo acontece pelo chat: o nosso robô faz as perguntas rapidinho e o atendente já recebe tudo pronto para
+              emitir o seu atestado com QR Code válido.
             </p>
             <ol className="mt-4 space-y-2 text-sm">
               {[
-                "Toque em \"Novo atestado\" para abrir o chat.",
+                'Toque em "Novo atestado" para abrir o chat.',
                 "O robô do chat pergunta: onde vai apresentar, sintomas, dias de afastamento e seus dados.",
                 "O atendente recebe tudo pronto e gera o Pix.",
                 "Pronto! Logo após o pagamento você recebe o atestado assinado automaticamente na sua conta.",
               ].map((passo, i) => (
                 <li key={i} className="flex items-start gap-3 rounded-2xl bg-surface p-3">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{i + 1}</span>
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                    {i + 1}
+                  </span>
                   <span>{passo}</span>
                 </li>
               ))}
             </ol>
             <p className="mt-3 text-xs text-muted-foreground">
-              Quer um atestado personalizado (escola, empresa ou modelo diferente)? É só pedir no chat — o atendente é avisado na hora.
+              Quer um atestado personalizado (escola, empresa ou modelo diferente)? É só pedir no chat — o atendente é
+              avisado na hora.
             </p>
             <BotaoNovoAtestado
               onIniciar={novoAtestado}
@@ -233,28 +260,46 @@ function Conta() {
           />
         )}
 
-        {aba === "saques" && (
-          <SaqueSecao conta={conta} onAtualizado={carregar} />
-        )}
+        {aba === "saques" && <SaqueSecao conta={conta} onAtualizado={carregar} />}
 
         {aba === "afiliado" && (
           <section className="rounded-3xl bg-background p-6 shadow-sm">
             <h2 className="text-lg font-bold">Indique e ganhe</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Você ganha {brl(conta.valorIndicacao)} a cada atestado pago por quem se cadastrar pelo seu link.
-              Use o saldo como desconto a partir de {brl(conta.minimo)} ou saque via Pix a partir de {brl(MIN_SAQUE)}. A cada {brl(MIN_SAQUE)} acumulados, você recebe mais {brl(TAXA_SAQUE)} para cobrir a taxa do saque.
+              Você ganha {brl(conta.valorIndicacao)} a cada atestado pago por quem se cadastrar pelo seu link. Use o
+              saldo como desconto a partir de {brl(conta.minimo)} ou saque via Pix a partir de {brl(MIN_SAQUE)}. A cada{" "}
+              {brl(MIN_SAQUE)} acumulados, você recebe mais {brl(TAXA_SAQUE)} para cobrir a taxa do saque.
             </p>
             <div className="mt-4 flex gap-2">
-              <input readOnly value={link} className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm" />
+              <input
+                readOnly
+                value={link}
+                className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm"
+              />
               <button
-                onClick={() => { void navigator.clipboard.writeText(link); setCopiado(true); setTimeout(() => setCopiado(false), 2000); }}
+                onClick={() => {
+                  void navigator.clipboard.writeText(link);
+                  setCopiado(true);
+                  setTimeout(() => setCopiado(false), 2000);
+                }}
                 className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
-              >{copiado ? "Copiado!" : "Copiar"}</button>
+              >
+                {copiado ? "Copiado!" : "Copiar"}
+              </button>
             </div>
             <div className="mt-5 grid grid-cols-3 gap-3 text-center">
-              <div className="rounded-2xl bg-surface p-4"><p className="text-xs text-muted-foreground">Saldo disponível</p><p className="text-xl font-extrabold text-primary">{brl(conta.saldo)}</p></div>
-              <div className="rounded-2xl bg-surface p-4"><p className="text-xs text-muted-foreground">Indicados</p><p className="text-xl font-extrabold">{conta.indicados}</p></div>
-              <div className="rounded-2xl bg-surface p-4"><p className="text-xs text-muted-foreground">Total ganho</p><p className="text-xl font-extrabold">{brl(conta.ganhos.reduce((a, g) => a + g.valor, 0))}</p></div>
+              <div className="rounded-2xl bg-surface p-4">
+                <p className="text-xs text-muted-foreground">Saldo disponível</p>
+                <p className="text-xl font-extrabold text-primary">{brl(conta.saldo)}</p>
+              </div>
+              <div className="rounded-2xl bg-surface p-4">
+                <p className="text-xs text-muted-foreground">Indicados</p>
+                <p className="text-xl font-extrabold">{conta.indicados}</p>
+              </div>
+              <div className="rounded-2xl bg-surface p-4">
+                <p className="text-xs text-muted-foreground">Total ganho</p>
+                <p className="text-xl font-extrabold">{brl(conta.ganhos.reduce((a, g) => a + g.valor, 0))}</p>
+              </div>
             </div>
             <h3 className="mt-6 text-base font-bold">Seus indicados</h3>
             {conta.indicadosLista.length === 0 ? (
@@ -264,8 +309,12 @@ function Conta() {
                 {conta.indicadosLista.map((i, n) => (
                   <li key={n} className="flex flex-wrap items-center gap-3 py-3 text-sm">
                     <span className="font-semibold">{i.nome}</span>
-                    <span className="mr-auto text-muted-foreground">desde {new Date(i.desde).toLocaleDateString("pt-BR")}</span>
-                    <span className="text-muted-foreground">{i.atestados} atestado(s) · {i.pedidos} pedido(s) pago(s)</span>
+                    <span className="mr-auto text-muted-foreground">
+                      desde {new Date(i.desde).toLocaleDateString("pt-BR")}
+                    </span>
+                    <span className="text-muted-foreground">
+                      {i.atestados} atestado(s) · {i.pedidos} pedido(s) pago(s)
+                    </span>
                     <span className="font-bold text-primary">{brl(i.ganho)}</span>
                   </li>
                 ))}
@@ -286,19 +335,37 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
   const [msg, setMsg] = useState("");
   const [enviando, setEnviando] = useState(false);
 
+  // Valor líquido digitado pelo usuário (ex: 15)
   const valorNum = Number(valor.replace(/\./g, "").replace(",", ".")) || 0;
-  const podeSacar = conta.saldo >= MIN_SAQUE + TAXA_SAQUE && valorNum >= MIN_SAQUE && valorNum + TAXA_SAQUE <= conta.saldo && !enviando;
+
+  // Valor total bruto a ser debitado da conta (ex: 15 + 1 de taxa = 16)
+  const valorTotalDebito = valorNum > 0 ? valorNum + TAXA_SAQUE : 0;
+
+  // Validação: precisa querer sacar no mínimo R$ 15 e ter saldo suficiente para cobrir (Valor + Taxa de R$ 1)
+  const podeSacar =
+    conta.saldo >= MIN_SAQUE + TAXA_SAQUE && valorNum >= MIN_SAQUE && valorTotalDebito <= conta.saldo && !enviando;
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     setMsg("");
     setEnviando(true);
     try {
-      await solicitarSaque({ data: { valor: valorNum, chaveTipo, chavePix, documento } });
+      // Envia no payload o valor TOTAL BRUTO (16), assim o backend debita os 16 inteiros da conta do usuário
+      await solicitarSaque({
+        data: {
+          valor: valorTotalDebito,
+          chaveTipo,
+          chavePix,
+          documento,
+        },
+      });
+
       setValor("");
       setChavePix("");
       setDocumento("");
-      setMsg("Saque solicitado! O valor será enviado para a sua chave Pix.");
+      setMsg(
+        `Saque de R$ ${valorNum.toFixed(2).replace(".", ",")} solicitado! (R$ ${valorTotalDebito.toFixed(2).replace(".", ",")} debitados do saldo).`,
+      );
       onAtualizado();
     } catch (err) {
       setMsg((err as Error).message);
@@ -316,16 +383,36 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         </div>
         <h2 className="text-lg font-bold">Sacar saldo</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Mínimo {brl(MIN_SAQUE)} · máximo {brl(Math.min(Math.max(conta.saldo - TAXA_SAQUE, 0), 5000))}. Ao atingir o mínimo, o sistema acrescenta {brl(TAXA_SAQUE)} para pagar a taxa do saque.
+          Mínimo {brl(MIN_SAQUE)} · A taxa de {brl(TAXA_SAQUE)} será acrescida e debitada do seu saldo automaticamente.
         </p>
-        <label className="mt-4 block text-sm font-semibold">Valor</label>
+
+        <label className="mt-4 block text-sm font-semibold">Valor do saque (que deseja receber)</label>
         <input
           value={valor}
           onChange={(e) => setValor(e.target.value)}
           inputMode="decimal"
-          placeholder="0,00"
+          placeholder="15,00"
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         />
+
+        {/* Resumo do Débito Transparente para o Usuário */}
+        {valorNum > 0 && (
+          <div className="mt-3 rounded-2xl bg-surface p-3 text-xs space-y-1">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Valor a receber Pix:</span>
+              <span className="font-bold">{brl(valorNum)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Taxa de saque:</span>
+              <span className="font-bold">{brl(TAXA_SAQUE)}</span>
+            </div>
+            <div className="flex justify-between border-t border-border pt-1 text-primary">
+              <span className="font-bold">Total a ser debitado da conta:</span>
+              <span className="font-extrabold">{brl(valorTotalDebito)}</span>
+            </div>
+          </div>
+        )}
+
         <label className="mt-3 block text-sm font-semibold">Tipo de chave</label>
         <select
           value={chaveTipo}
@@ -335,26 +422,33 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
           }}
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         >
-          {TIPOS_CHAVE.map((t) => <option key={t} value={t}>{t}</option>)}
+          {TIPOS_CHAVE.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
         </select>
+
         <label className="mt-3 block text-sm font-semibold">Chave Pix</label>
         <input
           value={chaveTipo === "CPF" ? formatarCpf(chavePix) : chavePix}
           onChange={(e) => {
-            const valor = e.target.value;
+            const val = e.target.value;
             if (chaveTipo === "CPF") {
-              const digitos = valor.replace(/\D/g, "").slice(0, 11);
+              const digitos = val.replace(/\D/g, "").slice(0, 11);
               setChavePix(digitos);
               setDocumento(digitos);
             } else if (chaveTipo === "Telefone") {
-              setChavePix(valor.replace(/[^\d+]/g, "").slice(0, 14));
+              setChavePix(val.replace(/[^\d+]/g, "").slice(0, 14));
             } else if (chaveTipo === "E-mail") {
-              setChavePix(valor.trim().toLowerCase().slice(0, 120));
+              setChavePix(val.trim().toLowerCase().slice(0, 120));
             } else {
-              setChavePix(valor.trim().slice(0, 77));
+              setChavePix(val.trim().slice(0, 77));
             }
           }}
-          inputMode={chaveTipo === "CPF" || chaveTipo === "Telefone" ? "numeric" : chaveTipo === "E-mail" ? "email" : "text"}
+          inputMode={
+            chaveTipo === "CPF" || chaveTipo === "Telefone" ? "numeric" : chaveTipo === "E-mail" ? "email" : "text"
+          }
           placeholder={
             chaveTipo === "CPF"
               ? "000.000.000-00"
@@ -368,13 +462,14 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
           }
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         />
+
         <div className="mt-3 rounded-xl border border-gold/40 bg-gold/10 p-3 text-xs leading-relaxed">
           <p className="font-bold">Documento do titular da chave Pix</p>
           <p className="mt-1 text-muted-foreground">
-            O CPF ou CNPJ abaixo precisa ser de quem é dono da chave Pix informada. Se não bater com o
-            titular, o banco recusa o saque.
+            O CPF ou CNPJ abaixo precisa ser de quem é dono da chave Pix informada.
           </p>
         </div>
+
         <label className="mt-3 block text-sm font-semibold">Documento do titular (CPF ou CNPJ)</label>
         <input
           value={documento.length <= 11 ? formatarCpf(documento) : documento}
@@ -383,21 +478,24 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
           placeholder="000.000.000-00 ou 00.000.000/0000-00"
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         />
+
         <div className="mt-4 rounded-xl border border-primary/40 bg-primary/10 p-3 text-xs leading-relaxed">
           <p className="font-semibold">⏱️ Prazo de recebimento</p>
           <p className="mt-1 text-muted-foreground">
             Após solicitar, nossa equipe autoriza o saque e o valor costuma cair na sua conta em cerca de 20 minutos.
           </p>
         </div>
+
         <button
           disabled={!podeSacar}
           className="mt-4 w-full rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-40"
         >
           {enviando ? "Enviando…" : "Solicitar saque"}
         </button>
+
         {conta.saldo < MIN_SAQUE + TAXA_SAQUE && (
           <p className="mt-2 text-xs text-muted-foreground">
-            Saldo insuficiente. Ao acumular {brl(MIN_SAQUE)} em indicações, você recebe automaticamente mais {brl(TAXA_SAQUE)} para cobrir a taxa.
+            Saldo insuficiente. É necessário ter no mínimo {brl(MIN_SAQUE + TAXA_SAQUE)} (R$ 15,00 + R$ 1,00 de taxa).
           </p>
         )}
         {msg && <p className="mt-2 text-xs font-semibold text-primary">{msg}</p>}
@@ -418,13 +516,15 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
                 <span className="mr-auto text-muted-foreground">
                   {new Date(s.created_at).toLocaleDateString("pt-BR")}
                 </span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                  s.status === "pago"
-                    ? "bg-primary/15 text-primary"
-                    : s.status === "recusado"
-                      ? "bg-destructive/15 text-destructive"
-                      : "bg-gold/20 text-gold-foreground"
-                }`}>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                    s.status === "pago"
+                      ? "bg-primary/15 text-primary"
+                      : s.status === "recusado"
+                        ? "bg-destructive/15 text-destructive"
+                        : "bg-gold/20 text-gold-foreground"
+                  }`}
+                >
                   {STATUS_SAQUE[s.status] ?? s.status}
                 </span>
               </li>
