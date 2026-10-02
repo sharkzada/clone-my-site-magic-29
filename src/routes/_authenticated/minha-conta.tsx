@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { notificar } from "@/lib/notificar";
+import { toast } from "sonner";
 import { AvisoNotificacoes } from "@/components/site/AvisoNotificacoes";
 import { formatarCpf } from "@/lib/formato";
 import { supabase } from "@/integrations/supabase/client";
