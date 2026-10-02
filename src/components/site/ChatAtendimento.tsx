@@ -169,6 +169,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     setCepRua([dados.logradouro?.trim(), dados.bairro?.trim()].filter(Boolean).join(", "));
   }
   const fim = useRef<HTMLDivElement>(null);
+  const conversaRef = useRef<HTMLDivElement>(null);
   const ultimaEquipe = useRef<string | null | undefined>(undefined);
   const abertoRef = useRef(aberto);
   abertoRef.current = aberto;
@@ -388,7 +389,13 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     return () => clearInterval(id);
   }, [aberto, embutido, chamar]);
 
-  useEffect(() => { fim.current?.scrollIntoView({ block: "end" }); }, [msgs.length, bot.length, aberto]);
+  // Mantém a pergunta atual visível sem mover a página inteira para baixo.
+  useEffect(() => {
+    const conversa = conversaRef.current;
+    if (!conversa) return;
+    const id = requestAnimationFrame(() => conversa.scrollTo({ top: conversa.scrollHeight, behavior: "smooth" }));
+    return () => cancelAnimationFrame(id);
+  }, [msgs.length, bot.length, aberto, roteiro?.passo]);
 
   // Saiu da pergunta de cidade/UF: limpa o campo de CEP e os selects.
   useEffect(() => {
@@ -419,7 +426,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   if (!embutido && (caminho.startsWith("/pipa") || caminho.startsWith("/minha-conta"))) return null;
 
   const painel = (
-    <div className={`flex flex-col overflow-hidden bg-background ${embutido ? "h-[520px] rounded-3xl shadow-sm" : "h-[min(560px,80vh)] w-[min(380px,calc(100vw-2rem))] rounded-3xl shadow-2xl"}`}>
+    <div className={`flex flex-col overflow-hidden bg-background ${embutido ? "h-[calc(100dvh-1rem)] min-h-[520px] max-h-[820px] rounded-3xl shadow-sm sm:h-[680px]" : "h-[min(680px,calc(100dvh-2rem))] w-[min(420px,calc(100vw-1rem))] rounded-3xl shadow-2xl"}`}>
       <div className="flex items-center gap-3 bg-deep px-4 py-3 text-deep-foreground">
         <div className="flex size-10 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
           {(operador ?? "A").slice(0, 1).toUpperCase()}
@@ -455,6 +462,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       </div>
       <div className="relative flex-1 overflow-hidden bg-surface">
         <div
+          ref={conversaRef}
           onPointerDown={arrastoInicio}
           onPointerMove={arrastoMover}
           onPointerUp={arrastoFim}
@@ -570,8 +578,8 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
         )}
       </div>
       {pergunta && (
-        <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto border-t border-border bg-background px-2 pt-2">
-          <div className="flex w-full items-start gap-1.5 rounded-xl bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
+        <div className="flex max-h-[42dvh] flex-wrap content-start gap-2 overflow-y-auto border-t border-border bg-background px-3 py-3">
+          <div className="sticky top-0 z-10 flex w-full items-start gap-2 rounded-xl bg-primary/10 px-3 py-2.5 text-sm font-semibold text-primary shadow-sm">
             <span aria-hidden>❓</span>
             <span>{pergunta.texto}</span>
           </div>
@@ -650,23 +658,18 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
                     ? setRoteiro({ ...roteiro!, selecionados: sel ? roteiro!.selecionados.filter((x) => x !== o) : [...roteiro!.selecionados, o] })
                     : void responder(o)
                 }
-                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${sel ? "border-primary bg-primary text-primary-foreground" : "border-primary/40 text-primary"}`}
+                className={`rounded-full border px-4 py-2.5 text-sm font-semibold ${sel ? "border-primary bg-primary text-primary-foreground" : "border-primary/40 text-primary"}`}
               >
                 {o}
               </button>
             );
           })}
-          {pergunta.multi && (
-            <button onClick={() => void responder(roteiro!.selecionados.join(", "))} className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">
-              Pronto ✓
-            </button>
-          )}
           {pergunta.pular && (
-            <button onClick={() => void responder("—")} className="rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground">
+            <button onClick={() => void responder("—")} className="rounded-full border border-border px-4 py-2.5 text-sm text-muted-foreground">
               Pular
             </button>
           )}
-          <button onClick={() => { setRoteiro(null); falar("Tudo bem, cancelei as perguntas. Escolha outra opção abaixo."); }} className="rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground">
+          <button onClick={() => { setRoteiro(null); falar("Tudo bem, cancelei as perguntas. Escolha outra opção abaixo."); }} className="rounded-full border border-border px-4 py-2.5 text-sm text-muted-foreground">
             Cancelar
           </button>
         </div>
@@ -682,13 +685,25 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (roteiro && texto.trim()) {
+          if (roteiro && pergunta?.multi && roteiro.selecionados.length > 0) {
+            void responder(roteiro.selecionados.join(", "));
+          } else if (roteiro && texto.trim()) {
             void responder(texto);
             setTexto("");
           } else void enviar(texto);
         }}
-        className="flex gap-2 bg-background p-2"
+        className="flex gap-2 border-t border-border bg-background p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]"
       >
+        {pergunta?.multi ? (
+          <button
+            type="submit"
+            disabled={enviando || roteiro.selecionados.length === 0}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-base font-bold text-primary-foreground shadow-sm disabled:opacity-40"
+          >
+            Pronto ✓ {roteiro.selecionados.length > 0 && `(${roteiro.selecionados.length})`}
+          </button>
+        ) : (
+          <>
         <input ref={fotoRef} type="file" accept="image/*" className="hidden" onChange={(e) => void enviarFoto(e.target.files?.[0])} />
         <button
           type="button"
@@ -722,6 +737,8 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
         >
           <Send className="size-4" />
         </button>
+          </>
+        )}
       </form>
     </div>
   );
