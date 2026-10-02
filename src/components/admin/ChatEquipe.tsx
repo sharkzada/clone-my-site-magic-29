@@ -160,7 +160,15 @@ export function ChatEquipe() {
                       </a>
                     )}
                     {m.texto}
-                    <span className="ml-2 align-bottom text-[10px] opacity-70">{hora(m.created_at)}</span>
+                    <span className="ml-2 inline-flex items-center gap-0.5 align-bottom text-[10px] opacity-70">
+                      {hora(m.created_at)}
+                      {m.autor === "equipe" && (
+                        <svg viewBox="0 0 18 10" className={`h-2.5 w-4 ${m.lida_paciente ? "text-sky-300" : "text-current opacity-60"}`} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-label={m.lida_paciente ? "Visualizada" : "Entregue"}>
+                          <path d="M1 5.5 3.5 8 8 2.5" />
+                          <path d="M7 5.5 9.5 8 14 2.5" />
+                        </svg>
+                      )}
+                    </span>
                   </div>
                 </div>
               ))}
