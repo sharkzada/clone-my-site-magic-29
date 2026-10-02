@@ -199,17 +199,17 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
         </DialogContent>
       </Dialog>
 
-      {aberto === "doc" && (
-        <div className="basis-full rounded-xl border border-border bg-surface p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <p className="font-semibold">Seu atestado</p>
-            <button type="button" onClick={() => setAberto(null)} aria-label="Fechar">✕</button>
+      <Dialog open={aberto === "doc"} onOpenChange={(o) => { if (!o) setAberto(null); }}>
+        <DialogContent className="bottom-0 left-1/2 top-auto max-h-[92dvh] w-full max-w-3xl translate-x-[-50%] translate-y-0 overflow-y-auto rounded-t-3xl border-border bg-surface p-3 sm:bottom-auto sm:top-1/2 sm:translate-y-[-50%] sm:rounded-2xl sm:p-5">
+          <div className="pr-10">
+            <p className="font-semibold">Seu atestado original</p>
+            <p className="text-xs text-muted-foreground">Confira o documento e use as opções de download abaixo.</p>
           </div>
-          {carregando && <p className="text-sm text-muted-foreground">Carregando…</p>}
-          {erro && <p className="text-sm text-destructive">{erro}</p>}
+          {carregando && <div className="grid min-h-52 place-items-center"><Loader2 className="size-7 animate-spin text-primary" /></div>}
+          {erro && <p className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{erro}</p>}
           {doc && !carregando && <PreviaAtestado dados={doc.dados} previa={false} validado cliente {...(doc.modelo ? { modelo: doc.modelo } : {})} />}
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
