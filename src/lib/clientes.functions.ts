@@ -77,9 +77,47 @@ export const atualizarSaque = createServerFn({ method: "POST" })
       .from("saques")
       .update({ status: data.status } as never)
       .eq("id", data.id)
-      .eq("status", "pendente");
+      .in("status", ["pendente", "processando"]);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+/** Envia o saque pendente automaticamente pela Hub Pay; o aviso do gateway confirma ou estorna. */
+export const pagarSaqueHubpay = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { id: string }) => ({ id: String(input?.id ?? "") }))
+  .handler(async ({ data, context }) => {
+    await exigirAdmin(context.supabase, context.userId);
+    const supabase = await clienteAdmin();
+    // Trava atômica: só um clique consegue passar o saque para "processando".
+    const { data: linha, error } = await supabase
+      .from("saques")
+      .update({ status: "processando" } as never)
+      .eq("id", data.id)
+      .eq("status", "pendente")
+      .select("id,valor,chave_tipo,chave_pix,documento")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!linha) throw new Error("Esse saque já foi processado.");
+    const s = linha as { id: string; valor: number; chave_tipo: string; chave_pix: string; documento: string };
+    const { enviarSaquePix, situacaoLocal } = await import("./pagamentos.server");
+    try {
+      const r = await enviarSaquePix({
+        saqueId: s.id,
+        valor: Number(s.valor),
+        chaveTipo: s.chave_tipo,
+        chavePix: s.chave_pix,
+        documento: s.documento,
+      });
+      if (situacaoLocal(r.status) === "pago") {
+        await supabase.from("saques").update({ status: "pago" } as never).eq("id", s.id);
+      }
+      return { ok: true };
+    } catch (e) {
+      // Gateway recusou na hora: volta para pendente (nada foi transferido).
+      await supabase.from("saques").update({ status: "pendente" } as never).eq("id", s.id);
+      throw e;
+    }
   });
 
 function novoCodigo() {

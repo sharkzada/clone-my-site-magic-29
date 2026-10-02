@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { atualizarSaque, listarSaques, type Saque } from "@/lib/clientes.functions";
+import { atualizarSaque, listarSaques, pagarSaqueHubpay, type Saque } from "@/lib/clientes.functions";
 
 type SaqueAdmin = Saque & { cliente: string };
 
@@ -27,16 +27,30 @@ export function SaquesPainel() {
     }
   }
 
+  const [enviando, setEnviando] = useState<string | null>(null);
+  async function pagarAuto(id: string) {
+    setEnviando(id);
+    try {
+      await pagarSaqueHubpay({ data: { id } });
+      toast.success("Saque enviado pela Hub Pay. Assim que o Pix cair, fica como pago sozinho.");
+      carregar();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setEnviando(null);
+    }
+  }
+
   if (!itens) return <p className="p-6 text-sm text-muted-foreground">Carregando saques…</p>;
 
-  const pendentes = itens.filter((s) => s.status === "pendente");
-  const outros = itens.filter((s) => s.status !== "pendente");
+  const pendentes = itens.filter((s) => s.status === "pendente" || s.status === "processando");
+  const outros = itens.filter((s) => s.status !== "pendente" && s.status !== "processando");
 
   return (
     <section className="mt-6 rounded-2xl bg-background p-5 shadow-sm">
       <h2 className="text-lg font-bold">Saques de indicações</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        {pendentes.length} pendente(s). Pague pelo Pix informado e marque como pago; se recusar, o valor volta ao saldo do cliente.
+        {pendentes.length} pendente(s). Toque em "Pagar via Hub Pay" para enviar o Pix automático; se recusar, o valor volta ao saldo do cliente.
       </p>
       {itens.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">Nenhum saque solicitado ainda.</p>
@@ -53,7 +67,7 @@ export function SaquesPainel() {
                       ? "bg-destructive/15 text-destructive"
                       : "bg-gold/20 text-gold-foreground"
                 }`}>
-                  {s.status === "pago" ? "Pago" : s.status === "recusado" ? "Recusado" : "Pendente"}
+                  {s.status === "pago" ? "Pago" : s.status === "recusado" ? "Recusado" : s.status === "processando" ? "Enviando Pix…" : "Pendente"}
                 </span>
                 <span className="ml-auto text-xs text-muted-foreground">
                   {new Date(s.created_at).toLocaleString("pt-BR")}
@@ -63,12 +77,19 @@ export function SaquesPainel() {
                 {s.cliente} · {s.chave_tipo}: <span className="font-semibold text-foreground">{s.chave_pix}</span> · Doc: {s.documento}
               </p>
               {s.status === "pendente" && (
-                <div className="mt-3 flex gap-2">
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    disabled={enviando === s.id}
+                    onClick={() => void pagarAuto(s.id)}
+                    className="rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-gold-foreground disabled:opacity-60"
+                  >
+                    {enviando === s.id ? "Enviando…" : "⚡ Pagar via Hub Pay"}
+                  </button>
                   <button
                     onClick={() => void marcar(s.id, "pago")}
                     className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
                   >
-                    Marcar como pago
+                    Já paguei manualmente
                   </button>
                   <button
                     onClick={() => void marcar(s.id, "recusado")}

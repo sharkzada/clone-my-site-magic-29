@@ -177,3 +177,59 @@ export function situacaoLocal(status: string) {
   if (s === "CANCELED" || s === "CANCELLED" || s === "REFUSED" || s === "FAILED") return "cancelado";
   return "pendente";
 }
+
+const TIPO_CHAVE_HUBPAY: Record<string, string> = {
+  CPF: "CPF",
+  CNPJ: "CNPJ",
+  "E-mail": "EMAIL",
+  Telefone: "PHONE",
+  "Chave aleatória": "RANDOM",
+};
+
+/** Envia um saque Pix pela Hub Pay (uma única tentativa, para nunca transferir em dobro). */
+export async function enviarSaquePix(entrada: {
+  saqueId: string;
+  valor: number;
+  chaveTipo: string;
+  chavePix: string;
+  documento: string;
+}) {
+  const tipo = TIPO_CHAVE_HUBPAY[entrada.chaveTipo] ?? "RANDOM";
+  let chavePix = entrada.chavePix.trim();
+  if (tipo === "CPF" || tipo === "CNPJ") chavePix = chavePix.replace(/\D/g, "");
+  if (tipo === "PHONE") {
+    const d = chavePix.replace(/\D/g, "");
+    chavePix = d.startsWith("55") && d.length > 11 ? d.slice(2) : d;
+  }
+  const resp = await fetch(`${BASE}/cash-out`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${chave()}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      amount: Math.round(entrada.valor * 100),
+      pixKey: chavePix,
+      pixKeyType: tipo,
+      holderDocument: entrada.documento.replace(/\D/g, ""),
+      description: "Saque ValidDoc",
+      externalId: `SAQUE_${entrada.saqueId}`,
+      postbackUrl: "https://validqrcode.online/webhooks/hubpay",
+    }),
+  });
+  const texto = await resp.text();
+  let j: Record<string, unknown> = {};
+  try {
+    j = texto ? (JSON.parse(texto) as Record<string, unknown>) : {};
+  } catch {
+    j = {};
+  }
+  if (!resp.ok) {
+    console.error("[hubpay-saque]", resp.status, texto.slice(0, 300));
+    const motivo = String(j["error"] ?? j["message"] ?? "");
+    throw new Error(motivo ? `Hub Pay recusou o saque: ${motivo}` : "Hub Pay não aceitou o saque agora.");
+  }
+  const d = (j["data"] as Record<string, unknown> | undefined) ?? j;
+  return { id: String(d["id"] ?? ""), status: String(d["status"] ?? "") };
+}
