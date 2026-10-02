@@ -198,6 +198,13 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     }
     ultimaEquipe.current = ultima;
     setMsgs(r.mensagens);
+    if (!divisorPronto.current) {
+      divisorPronto.current = true;
+      const visto = vistoEm.current;
+      const primeiraNova = visto ? r.mensagens.find((m) => m.created_at > visto) : undefined;
+      setDivisorId(primeiraNova?.id ?? null);
+      localStorage.setItem("validdoc_visto_" + canalRef.current, new Date().toISOString());
+    }
     setLogado(Boolean(data.session));
     setPedido(r.pedido ?? null);
     if (r.pedido) {
@@ -214,6 +221,9 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     setCanal(c);
     setMsgs([]); setBot([]); setRoteiro(null); setAguardando(false); setTexto("");
     ultimaEquipe.current = undefined;
+    divisorPronto.current = false;
+    vistoEm.current = localStorage.getItem("validdoc_visto_" + c) ?? "";
+    setDivisorId(null);
     void chamar().catch(() => {});
   }
 
