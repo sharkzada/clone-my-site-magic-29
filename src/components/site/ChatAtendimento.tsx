@@ -114,8 +114,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     if (e.pointerType === "mouse" && e.button !== 0) return;
     // Evita seleção de texto/arrasto nativo atrapalharem o gesto lateral.
     e.preventDefault();
-    arrastoInfo.current = { x: e.clientX, y: e.clientY, travado: "" };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    arrastoInfo.current = { x: e.clientX, y: e.clientY, travado: "", id: e.pointerId };
   }
   function arrastoMover(e: ReactPointerEvent) {
     const info = arrastoInfo.current;
