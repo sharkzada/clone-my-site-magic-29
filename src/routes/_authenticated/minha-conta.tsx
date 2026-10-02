@@ -353,10 +353,14 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         </div>
         <label className="mt-3 block text-sm font-semibold">Documento do titular (CPF ou CNPJ)</label>
         <input
-          value={documento}
-          onChange={(e) => setDocumento(e.target.value)}
+          value={chaveTipo === "CPF" ? formatarCpf(documento) : documento}
+          onChange={(e) =>
+            setDocumento(
+              chaveTipo === "CPF" ? e.target.value.replace(/\D/g, "").slice(0, 11) : e.target.value,
+            )
+          }
           inputMode="numeric"
-          placeholder="Somente números"
+          placeholder={chaveTipo === "CPF" ? "000.000.000-00" : "Somente números"}
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         />
         <button
