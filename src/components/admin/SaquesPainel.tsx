@@ -134,20 +134,6 @@ export function SaquesPainel() {
               <div className="mt-2 flex flex-wrap items-center gap-2 text-muted-foreground">
                 <span>{s.cliente}</span>
 
-                {/* BOTÃO ADICIONAR SALDO */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setModalAfiliado(s);
-                    setValorAdicionar("");
-                    setCodigo2FA("");
-                  }}
-                  className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary hover:bg-primary/20 transition-colors"
-                  title="Creditar saldo manualmente na conta deste afiliado"
-                >
-                  ➕ Adicionar Saldo
-                </button>
-
                 <span>
                   · {s.chave_tipo}: <strong className="text-foreground">{s.chave_pix}</strong> · Doc: {s.documento}
                 </span>
