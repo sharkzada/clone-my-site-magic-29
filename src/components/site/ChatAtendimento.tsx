@@ -220,7 +220,15 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const falar = (texto: string, meu = false) =>
     setBot((b) => [...b, { id: crypto.randomUUID(), texto: meu ? texto + "\u0000" : texto }]);
 
-  function iniciar(tipo: "padrao" | "personalizado") {
+  async function iniciar(tipo: "padrao" | "personalizado") {
+    const { data: s } = await supabase.auth.getSession();
+    if (!s.session) {
+      falar("Para solicitar seu atestado você precisa entrar na sua conta (é rapidinho, só com o Google). Vou te levar para lá… 🔐");
+      setTimeout(() => {
+        window.location.href = "/auth?voltar=" + encodeURIComponent("/minha-conta?novo=1");
+      }, 1200);
+      return;
+    }
     const perguntas = tipo === "padrao" ? PERGUNTAS_BASE : [...PERGUNTAS_PERSONALIZADO, ...PERGUNTAS_BASE];
     falar(tipo === "padrao" ? "Fazer meu atestado!" : "Atestado personalizado!", true);
     falar(
@@ -282,7 +290,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
 
   function opcao(tipo: "fazer" | "atendente" | "personalizado") {
     if (tipo === "atendente") return void falarComAtendente();
-    iniciar(tipo === "fazer" ? "padrao" : "personalizado");
+    void iniciar(tipo === "fazer" ? "padrao" : "personalizado");
   }
 
   const enviar = useCallback(
@@ -357,7 +365,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     if (iniciarTick > 0 && iniciarTick !== iniciadoTick.current) {
       iniciadoTick.current = iniciarTick;
       trocarCanal("atestado");
-      iniciar("padrao");
+      void iniciar("padrao");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [iniciarTick]);
