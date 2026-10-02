@@ -9,6 +9,8 @@ export type MensagemChat = {
   autor_nome: string | null;
   texto: string;
   imagem?: string | null;
+  lida?: boolean;
+  lida_paciente?: boolean;
   created_at: string;
 };
 
