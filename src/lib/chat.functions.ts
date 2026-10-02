@@ -169,7 +169,7 @@ export const chatPaciente = createServerFn({ method: "POST" })
       .limit(300);
     return {
       operador: await nomeOperador(db, conversa!.operador_codigo),
-      mensagens: (msgs ?? []) as MensagemChat[],
+      mensagens: (msgs ?? []) as unknown as MensagemChat[],
       aguardando: Boolean(conversa!.aguardando_atendente),
       pedido: await pedidoDaConversa(db, conversa!.atestado_id as string | null),
     };
@@ -371,5 +371,5 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
       .eq("conversa_id", conversa.id)
       .order("created_at", { ascending: true })
       .limit(500);
-    return { nome: conversa.nome as string, mensagens: (msgs ?? []) as MensagemChat[] };
+    return { nome: conversa.nome as string, mensagens: (msgs ?? []) as unknown as MensagemChat[] };
   });
