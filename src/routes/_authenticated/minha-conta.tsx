@@ -383,6 +383,12 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
           placeholder="000.000.000-00 ou 00.000.000/0000-00"
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         />
+        <div className="mt-4 rounded-xl border border-primary/40 bg-primary/10 p-3 text-xs leading-relaxed">
+          <p className="font-semibold">⏱️ Prazo de recebimento</p>
+          <p className="mt-1 text-muted-foreground">
+            Após solicitar, nossa equipe autoriza o saque e o valor costuma cair na sua conta em cerca de 20 minutos.
+          </p>
+        </div>
         <button
           disabled={!podeSacar}
           className="mt-4 w-full rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-40"
