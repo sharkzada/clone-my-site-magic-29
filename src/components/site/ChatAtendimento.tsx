@@ -493,7 +493,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
           ),
         )}
         {canal === "atestado" && pedido && (
-          <PedidoChatCard key={pedido.codigo} codigo={pedido.codigo} pago={pedido.pago} logado={logado} onPago={() => void chamar().catch(() => {})} onPersonalizado={() => opcao("personalizado")} />
+          <PedidoChatCard key={pedido.codigo} codigo={pedido.codigo} pago={pedido.pago} logado={logado} onPago={() => void chamar().catch(() => {})} onPersonalizado={() => opcao("personalizado")} onIncorreto={() => void chamar(`⚠️ A prévia do pedido ${pedido.codigo} não está correta. Preciso de ajuda de um atendente.`, true).catch(() => {})} />
         )}
         <div ref={fim} />
         </div>

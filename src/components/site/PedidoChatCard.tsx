@@ -5,8 +5,19 @@ import { AtestadoAcoes } from "./AtestadoContaItem";
 import type { ModeloAtestado } from "@/lib/modelos";
 
 /** Cartão no chat: prévia protegida (sem assinatura) + Pix; após o webhook confirmar, o original. */
-export function PedidoChatCard({ codigo, pago, logado, onPago, onPersonalizado }: { codigo: string; pago: boolean; logado: boolean; onPago: () => void; onPersonalizado?: () => void }) {
+export function PedidoChatCard({ codigo, pago, logado, onPago, onPersonalizado, onIncorreto }: { codigo: string; pago: boolean; logado: boolean; onPago: () => void; onPersonalizado?: () => void; onIncorreto?: () => void }) {
   const [conferido, setConferido] = useState(false);
+  const chavePrevia = `previa-conferida-${codigo}`;
+  const [previaOk, setPreviaOk] = useState<"ok" | "erro" | null>(null);
+  useEffect(() => {
+    const v = localStorage.getItem(chavePrevia);
+    if (v === "ok" || v === "erro") setPreviaOk(v);
+  }, [chavePrevia]);
+  function marcarPrevia(v: "ok" | "erro") {
+    localStorage.setItem(chavePrevia, v);
+    setPreviaOk(v);
+    if (v === "erro") onIncorreto?.();
+  }
   const [pagoAtual, setPagoAtual] = useState(pago);
   const [doc, setDoc] = useState<{ dados: DadosAtestado; modelo?: ModeloAtestado; valor?: number } | null>(null);
 
@@ -98,13 +109,34 @@ export function PedidoChatCard({ codigo, pago, logado, onPago, onPersonalizado }
             <div className="pointer-events-none select-none overflow-hidden rounded-lg border border-border" onContextMenu={(e) => e.preventDefault()}>
               <AtestadoDocumento dados={doc.dados} previa validado={false} marcaDagua {...(doc.modelo ? { modelo: doc.modelo } : {})} />
             </div>
-            <p className="text-xs text-muted-foreground">
-              Prévia sem assinatura. Pague o Pix abaixo e o original assinado chega aqui no chat assim que o pagamento for confirmado.
-            </p>
+            {previaOk === null ? (
+              <div className="space-y-2 rounded-xl bg-muted p-2.5">
+                <p className="text-xs font-semibold">🔎 Confira nome, datas e dias. Está tudo certo?</p>
+                <div className="flex flex-wrap gap-2">
+                  <button onClick={() => marcarPrevia("ok")} className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">
+                    ✅ Conferi, está tudo certo
+                  </button>
+                  <button onClick={() => marcarPrevia("erro")} className="rounded-full border border-destructive/50 px-3 py-1.5 text-xs font-semibold text-destructive">
+                    ❌ Não está correto
+                  </button>
+                </div>
+              </div>
+            ) : previaOk === "erro" ? (
+              <div className="space-y-2 rounded-xl bg-muted p-2.5">
+                <p className="text-xs">🛟 Avisamos o suporte — um atendente vai corrigir com você aqui no chat.</p>
+                <button onClick={() => marcarPrevia("ok")} className="text-xs font-semibold text-primary underline">
+                  Na verdade está certo, quero pagar
+                </button>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Prévia sem assinatura. Pague o Pix abaixo e o original assinado chega aqui no chat assim que o pagamento for confirmado.
+              </p>
+            )}
           </>
         )
       )}
-      {logado && (
+      {logado && (pagoAtual || previaOk === "ok") && (
         <div className="flex flex-wrap items-center gap-2">
           <AtestadoAcoes codigo={codigo} pago={pagoAtual} onPago={onPago} />
         </div>
