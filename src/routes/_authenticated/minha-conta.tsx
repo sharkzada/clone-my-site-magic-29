@@ -339,16 +339,15 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
   // Conversão numérica do saldo disponível
   const saldoAtual = Number(conta.saldo) || 0;
 
-  // Valor total digitado pelo utilizador (ex: 16,00)
+  // Valor total digitado pelo usuário (ex: 16,00)
   const totalDebito = parseFloat(valor.replace(/\./g, "").replace(",", ".")) || 0;
 
-  // Quanto o utilizador REALMENTE vai receber no Pix (Valor digitado - R$ 1,00 de taxa)
+  // Quanto o usuário vai receber no Pix (Valor digitado - R$ 1,00 descontado pelo gateway no Pix)
   const valorAReceber = totalDebito > TAXA_SAQUE ? Number((totalDebito - TAXA_SAQUE).toFixed(2)) : 0;
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
 
-    // Validações com alertas claros ao clicar no botão
     if (!totalDebito || valorAReceber < MIN_SAQUE) {
       toast.error(
         `Para receber o valor mínimo de R$ ${MIN_SAQUE},00 no Pix, digite no mínimo R$ ${MIN_SAQUE + TAXA_SAQUE},00.`,
@@ -375,10 +374,10 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
     setEnviando(true);
 
     try {
-      // Envia valorAReceber (ex: 15) para que a procedure do Supabase adicione a taxa de R$ 1,00 (15 + 1 = 16) e valide com o saldo de R$ 16,00
+      // ENVIAMOS O VALOR BRUTO (ex: 16). O banco debita 16, registra 16 e o gateway entrega R$ 15 no Pix!
       await solicitarSaque({
         data: {
-          valor: valorAReceber,
+          valor: totalDebito,
           chaveTipo,
           chavePix,
           documento,
@@ -411,7 +410,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
 
         <h2 className="text-lg font-bold">Sacar saldo</h2>
 
-        {/* Quadro explicativo */}
+        {/* Quadro explicativo da taxa */}
         <div className="mt-2 rounded-2xl border border-primary/30 bg-primary/5 p-3 text-xs leading-relaxed text-foreground">
           <p className="font-bold text-primary">💡 Como funciona a taxa de saque:</p>
           <ul className="mt-1 list-disc space-y-1 pl-4 text-muted-foreground">
@@ -419,16 +418,16 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
               O valor mínimo de recebimento no Pix é de <strong>R$ 15,00</strong>.
             </li>
             <li>
-              Existe uma taxa fixa de <strong>R$ 1,00</strong> cobrada pelo gateway no momento do débito.
+              Existe uma taxa fixa de <strong>R$ 1,00</strong> cobrada pelo gateway no momento do envio do Pix.
             </li>
             <li>
-              <strong>Exemplo:</strong> Para receber <strong>R$ 15,00</strong> no Pix, digite <strong>16</strong> no
-              campo abaixo (serão debitados R$ 16,00 da sua conta).
+              <strong>Exemplo:</strong> Para receber <strong>R$ 15,00</strong> na sua conta bancária, digite{" "}
+              <strong>16</strong> no campo abaixo.
             </li>
           </ul>
         </div>
 
-        <label className="mt-4 block text-sm font-semibold">Valor total a ser debitado da conta (R$)</label>
+        <label className="mt-4 block text-sm font-semibold">Valor do saque (R$)</label>
         <input
           value={valor}
           onChange={(e) => setValor(e.target.value)}
@@ -437,7 +436,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         />
 
-        {/* Resumo Transparente do Débito */}
+        {/* Resumo do Débito */}
         {totalDebito > 0 && (
           <div className="mt-3 rounded-2xl bg-surface p-3 text-xs space-y-1">
             <div className="flex justify-between">
@@ -445,11 +444,11 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
               <span className="font-bold text-foreground">{brl(totalDebito)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Taxa do gateway:</span>
+              <span className="text-muted-foreground">Taxa da transferência Pix:</span>
               <span className="font-bold text-foreground">{brl(TAXA_SAQUE)}</span>
             </div>
             <div className="flex justify-between border-t border-border pt-1 text-primary">
-              <span className="font-bold">Valor líquido a receber no Pix:</span>
+              <span className="font-bold">Valor líquido a receber na conta bancária:</span>
               <span className="font-extrabold">{brl(valorAReceber)}</span>
             </div>
           </div>
