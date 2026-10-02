@@ -464,7 +464,15 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
           </div>
         )}
         {msgs.map((m) => (
-          <div key={m.id} className={`flex ${m.autor === "paciente" ? "justify-end" : "justify-start"}`}>
+          <div key={m.id} className="contents">
+          {m.id === divisorId && (
+            <div className="flex items-center gap-2 py-1" aria-label="Mensagens novas">
+              <div className="h-px flex-1 bg-primary/30" />
+              <span className="rounded-full bg-primary/10 px-3 py-0.5 text-[11px] font-semibold text-primary">✨ Mensagens novas</span>
+              <div className="h-px flex-1 bg-primary/30" />
+            </div>
+          )}
+          <div className={`flex ${m.autor === "paciente" ? "justify-end" : "justify-start"}`}>
             <div
               className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm shadow-sm ${
                 m.autor === "paciente"
