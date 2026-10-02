@@ -373,10 +373,10 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
     setEnviando(true);
 
     try {
-      // Executa a requisição de saque para o backend
+      // Envia o valorDesejado (ex: 15) para que o backend/Supabase faça o processamento correto
       await solicitarSaque({
         data: {
-          valor: totalDebito,
+          valor: valorDesejado,
           chaveTipo,
           chavePix,
           documento,
