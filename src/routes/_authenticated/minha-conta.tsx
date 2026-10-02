@@ -219,7 +219,17 @@ function Conta() {
           </section>
         )}
 
-        {aba === "chat" && <ChatAtendimento embutido iniciarTick={iniciarChatTick} />}
+        {aba === "chat" && (
+          <ChatAtendimento
+            embutido
+            iniciarTick={iniciarChatTick}
+            onSair={() => {
+              setAba("atestados");
+              carregar();
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
+        )}
 
         {aba === "saques" && (
           <SaqueSecao conta={conta} onAtualizado={carregar} />
