@@ -224,7 +224,7 @@ function Conta() {
             <h2 className="text-lg font-bold">Indique e ganhe</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Você ganha {brl(conta.valorIndicacao)} a cada atestado pago por quem se cadastrar pelo seu link.
-              Use o saldo como desconto a partir de {brl(conta.minimo)} ou saque via Pix a partir de {brl(MIN_SAQUE)} (taxa de {brl(TAXA_SAQUE)} por saque).
+              Use o saldo como desconto a partir de {brl(conta.minimo)} ou saque via Pix a partir de {brl(MIN_SAQUE)}. A cada {brl(MIN_SAQUE)} acumulados, você recebe mais {brl(TAXA_SAQUE)} para cobrir a taxa do saque.
             </p>
             <div className="mt-4 flex gap-2">
               <input readOnly value={link} className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm" />
@@ -298,7 +298,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         </div>
         <h2 className="text-lg font-bold">Sacar saldo</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Taxa de {brl(TAXA_SAQUE)} por saque. Mínimo {brl(MIN_SAQUE)} · máximo {brl(Math.min(Math.max(conta.saldo - TAXA_SAQUE, 0), 5000))}
+          Mínimo {brl(MIN_SAQUE)} · máximo {brl(Math.min(Math.max(conta.saldo - TAXA_SAQUE, 0), 5000))}. Ao atingir o mínimo, o sistema acrescenta {brl(TAXA_SAQUE)} para pagar a taxa do saque.
         </p>
         <label className="mt-4 block text-sm font-semibold">Valor</label>
         <input
@@ -346,7 +346,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         </button>
         {conta.saldo < MIN_SAQUE + TAXA_SAQUE && (
           <p className="mt-2 text-xs text-muted-foreground">
-            Saldo insuficiente — para sacar {brl(MIN_SAQUE)} é preciso ter {brl(MIN_SAQUE + TAXA_SAQUE)} (valor + taxa de {brl(TAXA_SAQUE)}).
+            Saldo insuficiente. Ao acumular {brl(MIN_SAQUE)} em indicações, você recebe automaticamente mais {brl(TAXA_SAQUE)} para cobrir a taxa.
           </p>
         )}
         {msg && <p className="mt-2 text-xs font-semibold text-primary">{msg}</p>}
