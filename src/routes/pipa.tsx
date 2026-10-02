@@ -8,13 +8,11 @@ import {
   Download,
   Eye,
   LogOut,
-  Moon,
   Pencil,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
-  Sun,
   Trash2,
   X,
 } from "lucide-react";
@@ -113,34 +111,12 @@ export const Route = createFileRoute("/pipa")({
 
 type Estado = "carregando" | "login" | "2fa-config" | "2fa-codigo" | "painel" | "sem-acesso";
 
-const CHAVE_TEMA = "validdoc-pipa-tema";
-
-function lerTemaInicial() {
-  if (typeof window === "undefined") return false;
-  try {
-    const salvo = localStorage.getItem(CHAVE_TEMA);
-    if (salvo === "dark") return true;
-    if (salvo === "light") return false;
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
-  } catch {
-    return false;
-  }
-}
-
-function salvarTema(escuro: boolean) {
-  try {
-    localStorage.setItem(CHAVE_TEMA, escuro ? "dark" : "light");
-  } catch {
-    /* ignore */
-  }
-}
 
 function Admin() {
   const [estado, setEstado] = useState<Estado>("carregando");
   const [erro, setErro] = useState("");
   const [papeis, setPapeis] = useState<string[]>([]);
   const [email, setEmail] = useState("");
-  const [modoEscuro, setModoEscuro] = useState(lerTemaInicial);
 
   async function atualizarEstado() {
     const { data } = await supabase.auth.getSession();
@@ -171,11 +147,9 @@ function Admin() {
   }, []);
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", modoEscuro);
-    return () => {
-      document.documentElement.classList.remove("dark");
-    };
-  }, [modoEscuro]);
+    // Site só no modo claro: nunca aplicar o tema escuro.
+    document.documentElement.classList.remove("dark");
+  }, []);
 
   async function sair() {
     await encerrarSessaoAdmin();
@@ -183,13 +157,6 @@ function Admin() {
     setEstado("login");
   }
 
-  function alternarModoEscuro() {
-    setModoEscuro((v) => {
-      const proximo = !v;
-      salvarTema(proximo);
-      return proximo;
-    });
-  }
 
   if (estado === "carregando") {
     return <Centro>Carregando painel…</Centro>;
@@ -220,8 +187,6 @@ function Admin() {
       email={email}
       papeis={papeis}
       onSair={sair}
-      modoEscuro={modoEscuro}
-      onAlternarModoEscuro={alternarModoEscuro}
     />
   );
 }
@@ -432,14 +397,10 @@ function Painel({
   email,
   papeis,
   onSair,
-  modoEscuro,
-  onAlternarModoEscuro,
 }: {
   email: string;
   papeis: string[];
   onSair: () => void;
-  modoEscuro: boolean;
-  onAlternarModoEscuro: () => void;
 }) {
   const [itens, setItens] = useState<AtestadoRegistro[]>([]);
   const [total, setTotal] = useState(0);
@@ -655,14 +616,6 @@ function Painel({
                 <Bell className="size-4" /> Notificações
               </button>
             )}
-            <button
-              onClick={onAlternarModoEscuro}
-              title={modoEscuro ? "Ativar modo claro" : "Ativar modo escuro"}
-              className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm"
-            >
-              {modoEscuro ? <Sun className="size-4" /> : <Moon className="size-4" />}
-              {modoEscuro ? "Claro" : "Escuro"}
-            </button>
             <button
               onClick={onSair}
               className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm"
