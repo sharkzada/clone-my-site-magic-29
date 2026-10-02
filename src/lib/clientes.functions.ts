@@ -209,6 +209,26 @@ export const vincularAtestado = createServerFn({ method: "POST" })
       .update({ cliente_id: context.userId } as never)
       .eq("codigo", data.codigo)
       .is("cliente_id", null);
+    // Copia os dados preenchidos no pedido para a conta e para o nome da conversa,
+    // assim o painel mostra o nome real do paciente ao lado da conta.
+    const { data: at } = await supabase
+      .from("atestados")
+      .select("paciente_nome,email,telefone")
+      .eq("codigo", data.codigo)
+      .eq("cliente_id", context.userId)
+      .maybeSingle();
+    const nome = String((at as { paciente_nome?: string } | null)?.paciente_nome ?? "").trim().slice(0, 120);
+    if (nome) {
+      const email = String((at as { email?: string } | null)?.email ?? "").trim().slice(0, 120);
+      await supabase
+        .from("clientes")
+        .update({ nome, ...(email ? { email } : {}) } as never)
+        .eq("user_id", context.userId);
+      await supabase
+        .from("conversas")
+        .update({ nome } as never)
+        .eq("cliente_id", context.userId);
+    }
     return { ok: true };
   });
 

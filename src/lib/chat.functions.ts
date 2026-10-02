@@ -83,8 +83,24 @@ export const chatPaciente = createServerFn({ method: "POST" })
         await db.from("conversas").update({ cliente_id: clienteId, nome: nome || convidada.nome }).eq("id", convidada.id);
         if (convidada.atestado_id) {
           await db.from("atestados").update({ cliente_id: clienteId } as never).eq("id", convidada.atestado_id).is("cliente_id", null);
+          // Usa o nome preenchido no pedido como nome da conta e da conversa.
+          const { data: at } = await db
+            .from("atestados")
+            .select("paciente_nome,email")
+            .eq("id", convidada.atestado_id)
+            .maybeSingle();
+          const nomePedido = String((at as { paciente_nome?: string } | null)?.paciente_nome ?? "").trim().slice(0, 120);
+          if (nomePedido) {
+            const emailPedido = String((at as { email?: string } | null)?.email ?? "").trim().slice(0, 120);
+            await db.from("clientes").update({ nome: nomePedido, ...(emailPedido ? { email: emailPedido } : {}) } as never).eq("user_id", clienteId);
+            await db.from("conversas").update({ nome: nomePedido } as never).eq("id", convidada.id);
+            conversa = { ...convidada, cliente_id: clienteId, nome: nomePedido };
+          } else {
+            conversa = { ...convidada, cliente_id: clienteId };
+          }
+        } else {
+          conversa = { ...convidada, cliente_id: clienteId };
         }
-        conversa = { ...convidada, cliente_id: clienteId };
       }
     }
 
