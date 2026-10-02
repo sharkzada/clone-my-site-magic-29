@@ -528,7 +528,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
                 <input
                   value={cepBusca}
                   onChange={(e) => void aoDigitarCep(e.target.value)}
-                  placeholder="Ou digite seu CEP…"
+                  placeholder="Digite seu CEP (obrigatório)…"
                   inputMode="numeric"
                   aria-label="CEP"
                   className="w-full rounded-full border border-primary/40 bg-background px-3 py-1.5 text-xs font-semibold text-foreground outline-none focus:border-primary placeholder:font-normal placeholder:text-muted-foreground/70"
@@ -541,9 +541,10 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
               <div className="flex items-center gap-1.5">
                 <select
                   value={cidadeUfSel}
+                  disabled={!cepFalhou}
                   onChange={(e) => { setCidadeUfSel(e.target.value); setCidadeSel(""); }}
                   aria-label="Estado"
-                  className="rounded-full border border-primary/40 bg-background px-3 py-1.5 text-xs font-semibold text-primary"
+                  className="rounded-full border border-primary/40 bg-background px-3 py-1.5 text-xs font-semibold text-primary disabled:opacity-40"
                 >
                   <option value="">UF</option>
                   {ESTADOS.map((uf) => (
@@ -552,23 +553,26 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
                 </select>
                 <select
                   value={cidadeSel}
-                  disabled={!cidadeUfSel}
+                  disabled={!cidadeUfSel || !cepFalhou}
                   onChange={(e) => setCidadeSel(e.target.value)}
                   aria-label="Cidade"
                   className="min-w-0 flex-1 rounded-full border border-primary/40 bg-background px-3 py-1.5 text-xs font-semibold text-primary disabled:opacity-40"
                 >
                   <option value="">
-                    {cidadeUfSel
-                      ? carregandoCidades ? "Carregando cidades…" : "Selecione a cidade"
-                      : "Escolha o estado primeiro"}
+                    {cepFalhou
+                      ? cidadeUfSel
+                        ? carregandoCidades ? "Carregando cidades…" : "Selecione a cidade"
+                        : "Escolha o estado primeiro"
+                      : "Cidade (o CEP preenche aqui)"}
                   </option>
-                  {cidadesUf.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
+                  {cepFalhou &&
+                    cidadesUf.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
                 </select>
                 <button
                   type="button"
-                  disabled={!cidadeUfSel || !cidadeSel}
+                  disabled={!cidadeUfSel || !cidadeSel || (!cepValido && !cepFalhou)}
                   onClick={() => {
                     void responder(`${cidadeSel} - ${cidadeUfSel}`);
                     setCidadeUfSel("");
