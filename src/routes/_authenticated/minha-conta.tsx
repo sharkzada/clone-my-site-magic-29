@@ -24,6 +24,7 @@ export const Route = createFileRoute("/_authenticated/minha-conta")({
 
 const brl = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 const MIN_SAQUE = 15;
+const TAXA_SAQUE = 1;
 
 /** Botão que abre o chat e o robô já inicia as perguntas do novo atestado. */
 function BotaoNovoAtestado({ className, children, onIniciar }: { className: string; children: React.ReactNode; onIniciar: () => void }) {
@@ -268,7 +269,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
   const [enviando, setEnviando] = useState(false);
 
   const valorNum = Number(valor.replace(/\./g, "").replace(",", ".")) || 0;
-  const podeSacar = conta.saldo >= MIN_SAQUE && valorNum >= MIN_SAQUE && valorNum <= conta.saldo && !enviando;
+  const podeSacar = conta.saldo >= MIN_SAQUE + TAXA_SAQUE && valorNum >= MIN_SAQUE && valorNum + TAXA_SAQUE <= conta.saldo && !enviando;
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
@@ -297,7 +298,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         </div>
         <h2 className="text-lg font-bold">Sacar saldo</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Sem taxa. Mínimo {brl(MIN_SAQUE)} · máximo {brl(Math.min(conta.saldo, 5000))}
+          Taxa de {brl(TAXA_SAQUE)} por saque. Mínimo {brl(MIN_SAQUE)} · máximo {brl(Math.min(Math.max(conta.saldo - TAXA_SAQUE, 0), 5000))}
         </p>
         <label className="mt-4 block text-sm font-semibold">Valor</label>
         <input
