@@ -64,6 +64,13 @@
       "when": 1790378245797,
       "tag": "0008_conversas_canal",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1790961852272,
+      "tag": "0009_creditar_taxa_saque_a_cada_meta",
+      "breakpoints": true
     }
   ]
 }
