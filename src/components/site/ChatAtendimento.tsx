@@ -86,6 +86,11 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const { cidades: cidadesUf, carregando: carregandoCidades } = useCidades(cidadeUfSel);
   const pergunta = roteiro ? roteiro.perguntas[roteiro.passo] : undefined;
 
+  // Divisor "Mensagens novas": separa o que a pessoa já viu do que chegou depois.
+  const [divisorId, setDivisorId] = useState<string | null>(null);
+  const divisorPronto = useRef(false);
+  const vistoEm = useRef<string>(typeof window !== "undefined" ? localStorage.getItem("validdoc_visto_" + canalRef.current) ?? "" : "");
+
   // Arraste pro lado troca o chat (Solicitar atestado ⇄ Suporte), com setinhas de dica.
   const [arrasto, setArrasto] = useState(0);
   const arrastoInfo = useRef<{ x: number; y: number; travado: "" | "x" | "y" } | null>(null);
@@ -193,6 +198,13 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     }
     ultimaEquipe.current = ultima;
     setMsgs(r.mensagens);
+    if (!divisorPronto.current) {
+      divisorPronto.current = true;
+      const visto = vistoEm.current;
+      const primeiraNova = visto ? r.mensagens.find((m) => m.created_at > visto) : undefined;
+      setDivisorId(primeiraNova?.id ?? null);
+      localStorage.setItem("validdoc_visto_" + canalRef.current, new Date().toISOString());
+    }
     setLogado(Boolean(data.session));
     setPedido(r.pedido ?? null);
     if (r.pedido) {
@@ -209,6 +221,9 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     setCanal(c);
     setMsgs([]); setBot([]); setRoteiro(null); setAguardando(false); setTexto("");
     ultimaEquipe.current = undefined;
+    divisorPronto.current = false;
+    vistoEm.current = localStorage.getItem("validdoc_visto_" + c) ?? "";
+    setDivisorId(null);
     void chamar().catch(() => {});
   }
 
@@ -449,7 +464,15 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
           </div>
         )}
         {msgs.map((m) => (
-          <div key={m.id} className={`flex ${m.autor === "paciente" ? "justify-end" : "justify-start"}`}>
+          <div key={m.id} className="contents">
+          {m.id === divisorId && (
+            <div className="flex items-center gap-2 py-1" aria-label="Mensagens novas">
+              <div className="h-px flex-1 bg-primary/30" />
+              <span className="rounded-full bg-primary/10 px-3 py-0.5 text-[11px] font-semibold text-primary">✨ Mensagens novas</span>
+              <div className="h-px flex-1 bg-primary/30" />
+            </div>
+          )}
+          <div className={`flex ${m.autor === "paciente" ? "justify-end" : "justify-start"}`}>
             <div
               className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm shadow-sm ${
                 m.autor === "paciente"
@@ -473,6 +496,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
                 )}
               </span>
             </div>
+          </div>
           </div>
         ))}
         {(roteiro || !atendido) && bot.map((b) =>
@@ -530,6 +554,10 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       </div>
       {pergunta && (
         <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto border-t border-border bg-background px-2 pt-2">
+          <div className="flex w-full items-start gap-1.5 rounded-xl bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
+            <span aria-hidden>❓</span>
+            <span>{pergunta.texto}</span>
+          </div>
           {pergunta.chave === "cidade" && (
             <div className="flex w-full flex-col gap-1.5 pb-0.5">
               <div className="flex items-center gap-1.5">
