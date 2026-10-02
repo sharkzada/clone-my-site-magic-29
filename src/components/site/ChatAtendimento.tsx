@@ -97,7 +97,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
 
   // Arraste pro lado troca o chat (Solicitar atestado ⇄ Suporte), com setinhas de dica.
   const [arrasto, setArrasto] = useState(0);
-  const arrastoInfo = useRef<{ x: number; y: number; travado: "" | "x" | "y" } | null>(null);
+  const arrastoInfo = useRef<{ x: number; y: number; travado: "" | "x" | "y"; id: number } | null>(null);
   const [dicaArraste, setDicaArraste] = useState(false);
   useEffect(() => {
     if (!localStorage.getItem("validdoc_arrastou")) setDicaArraste(true);
