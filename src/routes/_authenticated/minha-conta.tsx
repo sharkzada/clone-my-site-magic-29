@@ -170,9 +170,15 @@ function Conta() {
                     <span className="text-muted-foreground">{new Date(a.created_at).toLocaleDateString("pt-BR")}</span>
                     <span>{a.dias} dia(s)</span>
                     <span className="mr-auto">{brl(a.valor)}</span>
-                    <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-semibold">
-                      {a.pagamento_status === "pago" ? "Pago" : "Aguardando pagamento"} · {a.status}
-                    </span>
+                    {a.pagamento_status === "pago" ? (
+                      <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
+                        Pago · {a.status}
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-gold px-2 py-0.5 text-xs font-semibold text-gold-foreground">
+                        Aguardando pagamento · {a.status}
+                      </span>
+                    )}
                     <AtestadoAcoes codigo={a.codigo} pago={a.pagamento_status === "pago"} onPago={carregar} />
                   </li>
                 ))}
