@@ -72,6 +72,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const [bot, setBot] = useState<Bot[]>([]);
   const [naoLidas, setNaoLidas] = useState(0);
   const [pedido, setPedido] = useState<{ codigo: string; pago: boolean } | null>(null);
+  const navigate = useNavigate();
   const [ocultarPedido, setOcultarPedido] = useState<string | null>(null);
   const [inicioNovaConversa, setInicioNovaConversa] = useState<string | null>(null);
   const [logado, setLogado] = useState(false);
