@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { notificar } from "@/lib/notificar";
 import { AvisoNotificacoes } from "@/components/site/AvisoNotificacoes";
+import { formatarCpf } from "@/lib/formato";
 import { supabase } from "@/integrations/supabase/client";
 import { minhaConta, solicitarSaque, type MinhaConta, type Saque } from "@/lib/clientes.functions";
 import { AtestadoAcoes } from "@/components/site/AtestadoContaItem";
@@ -334,9 +335,13 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         </select>
         <label className="mt-3 block text-sm font-semibold">Chave Pix</label>
         <input
-          value={chavePix}
-          onChange={(e) => setChavePix(e.target.value)}
-          placeholder="Sua chave Pix"
+          value={chaveTipo === "CPF" ? formatarCpf(chavePix) : chavePix}
+          onChange={(e) => {
+            const valor = e.target.value;
+            setChavePix(chaveTipo === "CPF" ? valor.replace(/\D/g, "").slice(0, 11) : valor);
+            if (chaveTipo === "CPF") setDocumento(valor.replace(/\D/g, "").slice(0, 11));
+          }}
+          placeholder="Seu CPF"
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         />
         <div className="mt-3 rounded-xl border border-gold/40 bg-gold/10 p-3 text-xs leading-relaxed">
@@ -348,10 +353,14 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         </div>
         <label className="mt-3 block text-sm font-semibold">Documento do titular (CPF ou CNPJ)</label>
         <input
-          value={documento}
-          onChange={(e) => setDocumento(e.target.value)}
+          value={chaveTipo === "CPF" ? formatarCpf(documento) : documento}
+          onChange={(e) =>
+            setDocumento(
+              chaveTipo === "CPF" ? e.target.value.replace(/\D/g, "").slice(0, 11) : e.target.value,
+            )
+          }
           inputMode="numeric"
-          placeholder="Somente números"
+          placeholder={chaveTipo === "CPF" ? "000.000.000-00" : "Somente números"}
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         />
         <button
