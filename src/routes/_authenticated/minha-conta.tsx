@@ -329,7 +329,10 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         <label className="mt-3 block text-sm font-semibold">Tipo de chave</label>
         <select
           value={chaveTipo}
-          onChange={(e) => setChaveTipo(e.target.value)}
+          onChange={(e) => {
+            setChaveTipo(e.target.value);
+            setChavePix("");
+          }}
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         >
           {TIPOS_CHAVE.map((t) => <option key={t} value={t}>{t}</option>)}
@@ -339,10 +342,30 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
           value={chaveTipo === "CPF" ? formatarCpf(chavePix) : chavePix}
           onChange={(e) => {
             const valor = e.target.value;
-            setChavePix(chaveTipo === "CPF" ? valor.replace(/\D/g, "").slice(0, 11) : valor);
-            if (chaveTipo === "CPF") setDocumento(valor.replace(/\D/g, "").slice(0, 11));
+            if (chaveTipo === "CPF") {
+              const digitos = valor.replace(/\D/g, "").slice(0, 11);
+              setChavePix(digitos);
+              setDocumento(digitos);
+            } else if (chaveTipo === "Telefone") {
+              setChavePix(valor.replace(/[^\d+]/g, "").slice(0, 14));
+            } else if (chaveTipo === "E-mail") {
+              setChavePix(valor.trim().toLowerCase().slice(0, 120));
+            } else {
+              setChavePix(valor.trim().slice(0, 77));
+            }
           }}
-          placeholder="Seu CPF"
+          inputMode={chaveTipo === "CPF" || chaveTipo === "Telefone" ? "numeric" : chaveTipo === "E-mail" ? "email" : "text"}
+          placeholder={
+            chaveTipo === "CPF"
+              ? "000.000.000-00"
+              : chaveTipo === "CNPJ"
+                ? "00.000.000/0000-00"
+                : chaveTipo === "E-mail"
+                  ? "seu@email.com"
+                  : chaveTipo === "Telefone"
+                    ? "11999998888 (com DDD)"
+                    : "Cole a chave aleatória (UUID)"
+          }
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         />
         <div className="mt-3 rounded-xl border border-gold/40 bg-gold/10 p-3 text-xs leading-relaxed">
@@ -354,14 +377,10 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         </div>
         <label className="mt-3 block text-sm font-semibold">Documento do titular (CPF ou CNPJ)</label>
         <input
-          value={chaveTipo === "CPF" ? formatarCpf(documento) : documento}
-          onChange={(e) =>
-            setDocumento(
-              chaveTipo === "CPF" ? e.target.value.replace(/\D/g, "").slice(0, 11) : e.target.value,
-            )
-          }
+          value={documento.length <= 11 ? formatarCpf(documento) : documento}
+          onChange={(e) => setDocumento(e.target.value.replace(/\D/g, "").slice(0, 14))}
           inputMode="numeric"
-          placeholder={chaveTipo === "CPF" ? "000.000.000-00" : "Somente números"}
+          placeholder="000.000.000-00 ou 00.000.000/0000-00"
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         />
         <button
