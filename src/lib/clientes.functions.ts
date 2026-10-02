@@ -12,7 +12,7 @@ export type Saque = {
   created_at: string;
 };
 
-/** Solicita saque do saldo de indicações via Pix (mínimo R$ 15, sem taxa). */
+/** Solicita saque do saldo de indicações via Pix (mínimo R$ 15, taxa de R$ 1 por saque). */
 export const solicitarSaque = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { valor: number; chaveTipo: string; chavePix: string; documento: string }) => ({

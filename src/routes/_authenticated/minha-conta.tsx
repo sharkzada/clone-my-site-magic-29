@@ -24,6 +24,7 @@ export const Route = createFileRoute("/_authenticated/minha-conta")({
 
 const brl = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
 const MIN_SAQUE = 15;
+const TAXA_SAQUE = 1;
 
 /** Botão que abre o chat e o robô já inicia as perguntas do novo atestado. */
 function BotaoNovoAtestado({ className, children, onIniciar }: { className: string; children: React.ReactNode; onIniciar: () => void }) {
@@ -223,7 +224,7 @@ function Conta() {
             <h2 className="text-lg font-bold">Indique e ganhe</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Você ganha {brl(conta.valorIndicacao)} a cada atestado pago por quem se cadastrar pelo seu link.
-              Use o saldo como desconto a partir de {brl(conta.minimo)} ou saque via Pix a partir de {brl(MIN_SAQUE)}.
+              Use o saldo como desconto a partir de {brl(conta.minimo)} ou saque via Pix a partir de {brl(MIN_SAQUE)} (taxa de {brl(TAXA_SAQUE)} por saque).
             </p>
             <div className="mt-4 flex gap-2">
               <input readOnly value={link} className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm" />
@@ -268,7 +269,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
   const [enviando, setEnviando] = useState(false);
 
   const valorNum = Number(valor.replace(/\./g, "").replace(",", ".")) || 0;
-  const podeSacar = conta.saldo >= MIN_SAQUE && valorNum >= MIN_SAQUE && valorNum <= conta.saldo && !enviando;
+  const podeSacar = conta.saldo >= MIN_SAQUE + TAXA_SAQUE && valorNum >= MIN_SAQUE && valorNum + TAXA_SAQUE <= conta.saldo && !enviando;
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
@@ -297,7 +298,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         </div>
         <h2 className="text-lg font-bold">Sacar saldo</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Sem taxa. Mínimo {brl(MIN_SAQUE)} · máximo {brl(Math.min(conta.saldo, 5000))}
+          Taxa de {brl(TAXA_SAQUE)} por saque. Mínimo {brl(MIN_SAQUE)} · máximo {brl(Math.min(Math.max(conta.saldo - TAXA_SAQUE, 0), 5000))}
         </p>
         <label className="mt-4 block text-sm font-semibold">Valor</label>
         <input
@@ -343,9 +344,9 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         >
           {enviando ? "Enviando…" : "Solicitar saque"}
         </button>
-        {conta.saldo < MIN_SAQUE && (
+        {conta.saldo < MIN_SAQUE + TAXA_SAQUE && (
           <p className="mt-2 text-xs text-muted-foreground">
-            Saldo insuficiente — o mínimo para saque é {brl(MIN_SAQUE)}.
+            Saldo insuficiente — para sacar {brl(MIN_SAQUE)} é preciso ter {brl(MIN_SAQUE + TAXA_SAQUE)} (valor + taxa de {brl(TAXA_SAQUE)}).
           </p>
         )}
         {msg && <p className="mt-2 text-xs font-semibold text-primary">{msg}</p>}
