@@ -1,3 +1,4 @@
+import { exigir2fa } from "./exigir-2fa";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clienteAdmin, exigirAdmin, exigirEquipe } from "./atestados.server";
@@ -26,7 +27,7 @@ export const carregarConfigAdmin = createServerFn({ method: "POST" })
   });
 
 export const salvarConfigSite = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([exigir2fa])
   .inputValidator((input: Record<string, unknown>) => {
     const tem = (k: string) => Object.prototype.hasOwnProperty.call(input, k);
     const patch: Record<string, unknown> = {};
@@ -79,7 +80,7 @@ export const salvarConfigSite = createServerFn({ method: "POST" })
 
 
 export const salvarAvaliacao = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([exigir2fa])
   .inputValidator((input: Record<string, unknown>) => ({
     id: input["id"] ? String(input["id"]) : null,
     nome: texto(input["nome"], 80),
@@ -109,7 +110,7 @@ export const salvarAvaliacao = createServerFn({ method: "POST" })
   });
 
 export const excluirAvaliacao = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([exigir2fa])
   .inputValidator((input: { id: string }) => ({ id: String(input.id) }))
   .handler(async ({ data, context }) => {
     await exigirAdmin(context.supabase, context.userId);
@@ -120,7 +121,7 @@ export const excluirAvaliacao = createServerFn({ method: "POST" })
   });
 
 export const salvarAdicional = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([exigir2fa])
   .inputValidator((input: Record<string, unknown>) => ({
     id: input["id"] ? String(input["id"]) : null,
     chave: texto(input["chave"], 30).toLowerCase().replace(/[^a-z0-9_-]/g, ""),
@@ -154,7 +155,7 @@ export const salvarAdicional = createServerFn({ method: "POST" })
   });
 
 export const excluirAdicional = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([exigir2fa])
   .inputValidator((input: { id: string }) => ({ id: String(input.id) }))
   .handler(async ({ data, context }) => {
     await exigirAdmin(context.supabase, context.userId);
