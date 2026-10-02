@@ -327,6 +327,7 @@ export type Database = {
           indicado_por: string | null
           nome: string | null
           saldo: number
+          taxas_saque_creditadas: number
           updated_at: string
           user_id: string
         }
@@ -337,6 +338,7 @@ export type Database = {
           indicado_por?: string | null
           nome?: string | null
           saldo?: number
+          taxas_saque_creditadas?: number
           updated_at?: string
           user_id: string
         }
@@ -347,6 +349,7 @@ export type Database = {
           indicado_por?: string | null
           nome?: string | null
           saldo?: number
+          taxas_saque_creditadas?: number
           updated_at?: string
           user_id?: string
         }
