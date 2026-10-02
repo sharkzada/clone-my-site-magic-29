@@ -58,7 +58,7 @@ function token() {
 
 const hora = (d: string) => new Date(d).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
-export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutido?: boolean; iniciarTick?: number }) {
+export function ChatAtendimento({ embutido = false, iniciarTick = 0, onSair }: { embutido?: boolean; iniciarTick?: number; onSair?: () => void }) {
   const caminho = useRouterState({ select: (s) => s.location.pathname });
   const [aberto, setAberto] = useState(embutido);
   const [canal, setCanal] = useState<Canal>("atestado");
@@ -574,7 +574,11 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
         {canal === "atestado" && pedido?.pago && pedido.codigo !== ocultarPedido && (
           <button
             type="button"
-            onClick={() => { if (!embutido) setAberto(false); void navigate({ to: "/minha-conta" }); }}
+            onClick={() => {
+              if (onSair) { onSair(); return; }
+              setAberto(false);
+              void navigate({ to: "/minha-conta" });
+            }}
             className="mx-auto mt-1 flex items-center justify-center gap-2 rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
           >
             <LogOut className="size-4" /> Sair do chat
