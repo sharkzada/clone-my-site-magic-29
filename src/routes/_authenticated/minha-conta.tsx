@@ -339,10 +339,10 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
   // Conversão numérica do saldo disponível
   const saldoAtual = Number(conta.saldo) || 0;
 
-  // Valor total digitado pelo usuário (ex: 16,00)
+  // Valor total digitado pelo utilizador (ex: 16,00)
   const totalDebito = parseFloat(valor.replace(/\./g, "").replace(",", ".")) || 0;
 
-  // Quanto o usuário REALMENTE vai receber no Pix (Valor digitado - R$ 1,00 de taxa)
+  // Quanto o utilizador REALMENTE vai receber no Pix (Valor digitado - R$ 1,00 de taxa)
   const valorAReceber = totalDebito > TAXA_SAQUE ? Number((totalDebito - TAXA_SAQUE).toFixed(2)) : 0;
 
   async function enviar(e: React.FormEvent) {
@@ -375,10 +375,10 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
     setEnviando(true);
 
     try {
-      // Envia exatamente o valor digitado (ex: 16), que é o valor total que a API vai debitar da conta
+      // Envia valorAReceber (ex: 15) para que a procedure do Supabase adicione a taxa de R$ 1,00 (15 + 1 = 16) e valide com o saldo de R$ 16,00
       await solicitarSaque({
         data: {
-          valor: totalDebito,
+          valor: valorAReceber,
           chaveTipo,
           chavePix,
           documento,
@@ -411,7 +411,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
 
         <h2 className="text-lg font-bold">Sacar saldo</h2>
 
-        {/* Quadro explicativo com a regra real */}
+        {/* Quadro explicativo */}
         <div className="mt-2 rounded-2xl border border-primary/30 bg-primary/5 p-3 text-xs leading-relaxed text-foreground">
           <p className="font-bold text-primary">💡 Como funciona a taxa de saque:</p>
           <ul className="mt-1 list-disc space-y-1 pl-4 text-muted-foreground">
