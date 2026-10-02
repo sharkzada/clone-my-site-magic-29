@@ -153,9 +153,12 @@ export function AtestadoDocumento({
   };
 
   const nascimento = dados.nascimento ? formatarData(dados.nascimento) : "—";
-  const endereco = [dados.cidade?.trim(), dados.estado?.trim()]
+  const endereco = [
+    dados.endereco?.trim(),
+    [dados.cidade?.trim(), dados.estado?.trim()].filter(Boolean).join(" - "),
+  ]
     .filter(Boolean)
-    .join(" - ");
+    .join(", ");
 
   return (
     <div
