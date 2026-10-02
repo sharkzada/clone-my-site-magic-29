@@ -335,27 +335,27 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
   const [msg, setMsg] = useState("");
   const [enviando, setEnviando] = useState(false);
 
-  // Converte saldo e valor para números garantindo precisão decimal
+  // 1. Converte o saldo e o valor digitado para NÚMERO (evita o erro "15" + 1 = "151")
   const saldoNum = Number(conta.saldo) || 0;
   const valorNum = Number(valor.replace(/\./g, "").replace(",", ".")) || 0;
 
-  // Valor total bruto a debitar da conta (Saque + Taxa de R$ 1)
+  // 2. Calcula o valor total a debitar (Saque + Taxa de R$ 1,00)
   const valorTotalDebito = valorNum > 0 ? Number((valorNum + TAXA_SAQUE).toFixed(2)) : 0;
 
-  // Pode sacar se:
-  // 1. O valor digitado for no mínimo R$ 15,00
-  // 2. O total (Valor + Taxa) for menor ou igual ao saldo disponível
-  const podeSacar = valorNum >= MIN_SAQUE && valorTotalDebito <= saldoNum && !enviando;
+  // 3. Validação matemática correta
+  const podeSacar = valorNum >= MIN_SAQUE && valorTotalDebito <= saldoNum && chavePix.trim().length > 0 && !enviando;
 
-  // Indica se o saldo é realmente insuficiente (Apenas se o total for MAIOR que o saldo)
+  // Só aciona mensagem se o TOTAL ultrapassar o saldo REAL do cliente
   const saldoInsuficiente = valorNum > 0 && valorTotalDebito > saldoNum;
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
+    if (!podeSacar) return;
+
     setMsg("");
     setEnviando(true);
     try {
-      // Envia o valor TOTAL BRUTO para o backend debitar
+      // Envia os R$ 16,00 para debitar o total correto do saldo
       await solicitarSaque({
         data: {
           valor: valorTotalDebito,
@@ -398,7 +398,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         />
 
-        {/* Resumo do Débito Transparente */}
+        {/* Resumo do Débito */}
         {valorNum > 0 && (
           <div className="mt-3 rounded-2xl bg-surface p-3 text-xs space-y-1">
             <div className="flex justify-between">
@@ -496,7 +496,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
           {enviando ? "Enviando…" : "Solicitar saque"}
         </button>
 
-        {/* MENSAGEM CORRIGIDA: Só aparece se o total ultrapassar o saldo real */}
+        {/* Mensagens de validação */}
         {saldoInsuficiente && (
           <p className="mt-2 text-xs text-destructive font-semibold">
             Saldo insuficiente: você precisa de R$ {valorTotalDebito.toFixed(2).replace(".", ",")} (R${" "}
