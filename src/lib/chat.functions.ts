@@ -154,9 +154,16 @@ export const chatPaciente = createServerFn({ method: "POST" })
       await db.from("conversas").update({ ultima_mensagem_em: new Date().toISOString() }).eq("id", conversa!.id);
     }
 
+    // Marca as mensagens da equipe como vistas pelo paciente (✓✓ azul no painel).
+    await db
+      .from("mensagens_chat")
+      .update({ lida_paciente: true })
+      .eq("conversa_id", conversa!.id)
+      .eq("autor", "equipe")
+      .eq("lida_paciente", false);
     const { data: msgs } = await db
       .from("mensagens_chat")
-      .select("id,autor,autor_nome,texto,imagem,created_at")
+      .select("id,autor,autor_nome,texto,imagem,lida,lida_paciente,created_at")
       .eq("conversa_id", conversa!.id)
       .order("created_at", { ascending: true })
       .limit(300);
@@ -360,7 +367,7 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
       .eq("lida", false);
     const { data: msgs } = await db
       .from("mensagens_chat")
-      .select("id,autor,autor_nome,texto,imagem,created_at")
+      .select("id,autor,autor_nome,texto,imagem,lida,lida_paciente,created_at")
       .eq("conversa_id", conversa.id)
       .order("created_at", { ascending: true })
       .limit(500);
