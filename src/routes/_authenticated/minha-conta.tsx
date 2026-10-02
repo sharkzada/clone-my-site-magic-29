@@ -335,9 +335,13 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         </select>
         <label className="mt-3 block text-sm font-semibold">Chave Pix</label>
         <input
-          value={chavePix}
-          onChange={(e) => setChavePix(e.target.value)}
-          placeholder="Sua chave Pix"
+          value={chaveTipo === "CPF" ? formatarCpf(chavePix) : chavePix}
+          onChange={(e) => {
+            const valor = e.target.value;
+            setChavePix(chaveTipo === "CPF" ? valor.replace(/\D/g, "").slice(0, 11) : valor);
+            if (chaveTipo === "CPF") setDocumento(valor.replace(/\D/g, "").slice(0, 11));
+          }}
+          placeholder="Seu CPF"
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         />
         <div className="mt-3 rounded-xl border border-gold/40 bg-gold/10 p-3 text-xs leading-relaxed">
