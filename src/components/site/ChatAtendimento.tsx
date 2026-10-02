@@ -82,6 +82,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const [cepCarregando, setCepCarregando] = useState(false);
   const [cepValido, setCepValido] = useState("");
   const [cepFalhou, setCepFalhou] = useState(false);
+  const [cepRua, setCepRua] = useState("");
   const { cidades: cidadesUf, carregando: carregandoCidades } = useCidades(cidadeUfSel);
   const pergunta = roteiro ? roteiro.perguntas[roteiro.passo] : undefined;
 
@@ -137,6 +138,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       setCepMsg("");
       setCepValido("");
       setCepFalhou(false);
+      setCepRua("");
       return;
     }
     setCepCarregando(true);
@@ -148,14 +150,16 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       setCepFalhou(true);
       setCidadeUfSel("");
       setCidadeSel("");
+      setCepRua("");
       setCepMsg("CEP não encontrado — escolha o estado e a cidade abaixo.");
       return;
     }
-    // CEP preenche cidade e estado sozinho; vão no endereço do atestado.
+    // CEP preenche cidade e estado sozinhos; rua e bairro vão no endereço do atestado.
     setCepMsg("");
     setCepValido(formatado);
     setCidadeUfSel(dados.uf);
     setCidadeSel(dados.cidade);
+    setCepRua([dados.logradouro?.trim(), dados.bairro?.trim()].filter(Boolean).join(", "));
   }
   const fim = useRef<HTMLDivElement>(null);
   const ultimaEquipe = useRef<string | null | undefined>(undefined);
@@ -274,7 +278,10 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     falar(v, true);
     const respostas = { ...roteiro.respostas, [pergunta.chave]: v };
     // O CEP vai no pedido: aparece no endereço do atestado.
-    if (pergunta.chave === "cidade" && cepValido) respostas["cep"] = cepValido;
+    if (pergunta.chave === "cidade" && cepValido) {
+      respostas["cep"] = cepValido;
+      if (cepRua) respostas["rua"] = cepRua;
+    }
     const proximo = roteiro.passo + 1;
     if (proximo < roteiro.perguntas.length) {
       falar(roteiro.perguntas[proximo]!.texto);
@@ -287,6 +294,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       personalizado ? "⭐ PEDIDO DE ATESTADO PERSONALIZADO" : "📋 PEDIDO DE ATESTADO",
       ...roteiro.perguntas.map((p) => `${p.rotulo}: ${respostas[p.chave] ?? "—"}`),
       ...(respostas["cep"] ? [`CEP: ${respostas["cep"]}`] : []),
+      ...(respostas["rua"] ? [`Endereço: ${respostas["rua"]}`] : []),
     ].join("\n");
     setEnviando(true);
     try {
@@ -366,6 +374,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       setCepCarregando(false);
       setCepValido("");
       setCepFalhou(false);
+      setCepRua("");
       setCidadeUfSel("");
       setCidadeSel("");
     }
