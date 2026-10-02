@@ -10,11 +10,11 @@
  * The @theme inline block maps CSS custom properties to Tailwind utility
  * classes (e.g. --color-primary -> bg-primary, text-primary).
  *
- * The :root and .dark blocks define the actual color values using oklch.
+ * The :root block defines the actual color values using oklch.
  * All colors MUST use oklch format.
  *
  * To add a new semantic color:
- * 1. Add the variable to :root (light value) and .dark (dark value)
+ * 1. Add the variable to :root (light value)
  * 2. Register it in @theme inline as --color-<name>: var(--<name>)
  */
 
@@ -80,6 +80,8 @@
 }
 
 :root {
+  /* Modo claro obrigatório: nunca usar tema escuro (bugou no celular). */
+  color-scheme: light;
   --radius: 0.75rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.24 0.02 163);
@@ -124,52 +126,6 @@
   --sidebar-accent-foreground: oklch(0.28 0.04 163);
   --sidebar-border: oklch(0.9 0.012 160);
   --sidebar-ring: oklch(0.46 0.1 163);
-}
-
-.dark {
-  --background: oklch(0.05 0.01 160);
-  --foreground: oklch(0.95 0.01 160);
-  --surface: oklch(0.08 0.01 160);
-  --surface-2: oklch(0.12 0.02 160);
-  --deep: oklch(0.2 0.05 160);
-  --deep-foreground: oklch(0.98 0.01 160);
-  --mint: oklch(0.15 0.03 160);
-  --mint-foreground: oklch(0.95 0.01 160);
-  --card: oklch(0.08 0.01 160);
-  --card-foreground: oklch(0.95 0.01 160);
-  --popover: oklch(0.08 0.01 160);
-  --popover-foreground: oklch(0.95 0.01 160);
-  --primary: oklch(0.5 0.1 160);
-  --primary-foreground: oklch(0.99 0.005 160);
-  --secondary: oklch(0.12 0.02 160);
-  --secondary-foreground: oklch(0.95 0.01 160);
-  --muted: oklch(0.12 0.02 160);
-  --muted-foreground: oklch(0.65 0.015 160);
-  --accent: oklch(0.15 0.03 160);
-  --accent-foreground: oklch(0.95 0.01 160);
-  --sky: oklch(0.55 0.1 232);
-  --sky-foreground: oklch(0.99 0.005 240);
-  --sky-soft: oklch(0.15 0.02 232);
-  --gold: oklch(0.8 0.12 82);
-  --gold-foreground: oklch(0.15 0.05 82);
-  --destructive: oklch(0.6 0.2 25);
-  --destructive-foreground: oklch(0.98 0.005 250);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.5 0.1 160);
-  --chart-1: oklch(0.5 0.1 160);
-  --chart-2: oklch(0.8 0.12 82);
-  --chart-3: oklch(0.55 0.1 232);
-  --chart-4: oklch(0.65 0.05 160);
-  --chart-5: oklch(0.75 0.05 160);
-  --sidebar: oklch(0.08 0.01 160);
-  --sidebar-foreground: oklch(0.95 0.01 160);
-  --sidebar-primary: oklch(0.5 0.1 160);
-  --sidebar-primary-foreground: oklch(0.99 0.005 160);
-  --sidebar-accent: oklch(0.15 0.03 160);
-  --sidebar-accent-foreground: oklch(0.95 0.01 160);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.5 0.1 160);
 }
 
 @layer base {
