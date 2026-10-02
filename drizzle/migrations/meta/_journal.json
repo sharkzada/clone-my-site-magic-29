@@ -71,6 +71,13 @@
       "when": 1790961852272,
       "tag": "0009_creditar_taxa_saque_a_cada_meta",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1790966188828,
+      "tag": "0010_auto_validar_pago",
+      "breakpoints": true
     }
   ]
 }
