@@ -18,9 +18,17 @@ export function SaquesPainel() {
   useEffect(carregar, [carregar]);
 
   async function marcar(id: string, status: "pago" | "recusado") {
+    // Confirmação de segurança ao recusar/estornar
+    if (status === "recusado") {
+      const confirmou = window.confirm(
+        "Tem certeza que deseja cancelar e estornar este saque?\n\nO valor voltará automaticamente para o saldo do cliente.",
+      );
+      if (!confirmou) return;
+    }
+
     try {
       await atualizarSaque({ data: { id, status } });
-      toast.success(status === "pago" ? "Saque marcado como pago." : "Saque recusado e valor estornado.");
+      toast.success(status === "pago" ? "Saque marcado como pago." : "Saque cancelado e valor estornado ao cliente.");
       carregar();
     } catch (e) {
       toast.error((e as Error).message);
@@ -50,7 +58,8 @@ export function SaquesPainel() {
     <section className="mt-6 rounded-2xl bg-background p-5 shadow-sm">
       <h2 className="text-lg font-bold">Saques de indicações</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        {pendentes.length} pendente(s). Toque em "Pagar via Hub Pay" para enviar o Pix automático; se recusar, o valor volta ao saldo do cliente.
+        {pendentes.length} pendente(s). Toque em "Pagar via Hub Pay" para enviar o Pix automático; se recusar ou
+        cancelar, o valor volta ao saldo do cliente.
       </p>
       {itens.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">Nenhum saque solicitado ainda.</p>
@@ -60,22 +69,33 @@ export function SaquesPainel() {
             <li key={s.id} className="rounded-xl border border-border p-4 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-base font-extrabold">{brl(s.valor)}</span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                  s.status === "pago"
-                    ? "bg-primary/15 text-primary"
+                <span
+                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                    s.status === "pago"
+                      ? "bg-primary/15 text-primary"
+                      : s.status === "recusado"
+                        ? "bg-destructive/15 text-destructive"
+                        : "bg-gold/20 text-gold-foreground"
+                  }`}
+                >
+                  {s.status === "pago"
+                    ? "Pago"
                     : s.status === "recusado"
-                      ? "bg-destructive/15 text-destructive"
-                      : "bg-gold/20 text-gold-foreground"
-                }`}>
-                  {s.status === "pago" ? "Pago" : s.status === "recusado" ? "Recusado" : s.status === "processando" ? "Enviando Pix…" : "Pendente"}
+                      ? "Recusado / Estornado"
+                      : s.status === "processando"
+                        ? "Enviando Pix…"
+                        : "Pendente"}
                 </span>
                 <span className="ml-auto text-xs text-muted-foreground">
                   {new Date(s.created_at).toLocaleString("pt-BR")}
                 </span>
               </div>
               <p className="mt-1 text-muted-foreground">
-                {s.cliente} · {s.chave_tipo}: <span className="font-semibold text-foreground">{s.chave_pix}</span> · Doc: {s.documento}
+                {s.cliente} · {s.chave_tipo}: <span className="font-semibold text-foreground">{s.chave_pix}</span> ·
+                Doc: {s.documento}
               </p>
+
+              {/* Ações para Saques Pendentes */}
               {s.status === "pendente" && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
@@ -96,6 +116,18 @@ export function SaquesPainel() {
                     className="rounded-lg border border-destructive/40 px-3 py-1.5 text-xs font-semibold text-destructive"
                   >
                     Recusar (estornar)
+                  </button>
+                </div>
+              )}
+
+              {/* Ações de Segurança para Saques PAGO ou PROCESSANDO */}
+              {(s.status === "pago" || s.status === "processando") && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    onClick={() => void marcar(s.id, "recusado")}
+                    className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/20"
+                  >
+                    ⚠️ Cancelar saque e estornar valor ao saldo do cliente
                   </button>
                 </div>
               )}
