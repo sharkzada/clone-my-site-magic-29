@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { notificar } from "@/lib/notificar";
 import { AvisoNotificacoes } from "@/components/site/AvisoNotificacoes";
+import { formatarCpf } from "@/lib/formato";
 import { supabase } from "@/integrations/supabase/client";
 import { minhaConta, solicitarSaque, type MinhaConta, type Saque } from "@/lib/clientes.functions";
 import { AtestadoAcoes } from "@/components/site/AtestadoContaItem";
