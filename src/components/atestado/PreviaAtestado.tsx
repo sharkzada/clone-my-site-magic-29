@@ -11,6 +11,7 @@ export function PreviaAtestado({
   validado,
   acoes,
   copiarAoAbrir,
+  cliente,
   modelo,
 }: {
   dados: DadosAtestado;
@@ -18,6 +19,8 @@ export function PreviaAtestado({
   validado: boolean;
   acoes?: React.ReactNode;
   copiarAoAbrir?: boolean;
+  /** Área do cliente: sem copiar prévia protegida e o PDF não aparece como "válido". */
+  cliente?: boolean;
   modelo?: ModeloAtestado;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -74,13 +77,15 @@ export function PreviaAtestado({
         Paciente: {dados.pacienteNome || "—"} · Código: {dados.codigo}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => void copiar(ref.current, "Prévia protegida")}
-          className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
-        >
-          <Copy className="size-4" /> Copiar prévia protegida
-        </button>
+        {!cliente && (
+          <button
+            type="button"
+            onClick={() => void copiar(ref.current, "Prévia protegida")}
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+          >
+            <Copy className="size-4" /> Copiar prévia protegida
+          </button>
+        )}
         {!validado && (
           <>
             <button
@@ -121,7 +126,7 @@ export function PreviaAtestado({
           }
           className="inline-flex items-center gap-2 rounded-full bg-gold px-4 py-2 text-sm font-semibold text-deep"
         >
-          <FileDown className="size-4" /> Baixar PDF válido
+          <FileDown className="size-4" /> Baixar PDF
         </button>
         {acoes}
         {msg && (

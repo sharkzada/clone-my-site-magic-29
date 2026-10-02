@@ -207,7 +207,7 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
           </div>
           {carregando && <p className="text-sm text-muted-foreground">Carregando…</p>}
           {erro && <p className="text-sm text-destructive">{erro}</p>}
-          {doc && !carregando && <PreviaAtestado dados={doc.dados} previa={false} validado {...(doc.modelo ? { modelo: doc.modelo } : {})} />}
+          {doc && !carregando && <PreviaAtestado dados={doc.dados} previa={false} validado cliente {...(doc.modelo ? { modelo: doc.modelo } : {})} />}
         </div>
       )}
     </>
