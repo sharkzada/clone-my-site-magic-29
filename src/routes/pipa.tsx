@@ -18,6 +18,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { Janela2fa } from "@/components/admin/Janela2fa";
+import { pedirCodigo2fa } from "@/lib/pedir-2fa";
+import { confirmarCodigoAcao } from "@/lib/admin.functions";
 import InformacoesPainel from "@/components/admin/InformacoesPainel";
 import { ClarityPainel } from "@/components/admin/ClarityPainel";
 import { lovable } from "@/integrations/lovable";
@@ -596,6 +599,19 @@ function Painel({
     void carregar();
   }
 
+  async function trocarAba(chave: AbaChave) {
+    if (chave === "saques" && aba !== "saques") {
+      try {
+        const codigo = await pedirCodigo2fa("Abrir saques de afiliados");
+        await confirmarCodigoAcao({ data: { codigo } });
+      } catch (e) {
+        setAviso((e as Error).message);
+        return;
+      }
+    }
+    setAba(chave);
+  }
+
   return (
     <div className="min-h-screen bg-surface">
       <header className="border-b border-border bg-background">
@@ -626,6 +642,7 @@ function Painel({
         </div>
       </header>
 
+      <Janela2fa />
       <main className="mx-auto max-w-[1200px] px-5 py-8">
         <div className="grid gap-4 sm:grid-cols-4">
           <Cartao titulo="Solicitações" valor={String(resumo.total)} />
@@ -642,7 +659,7 @@ function Painel({
           ).map(({ chave, rotulo }) => (
             <button
               key={chave}
-              onClick={() => setAba(chave)}
+              onClick={() => void trocarAba(chave)}
               className={`rounded-full px-5 py-2 text-sm font-semibold ${
                 aba === chave
                   ? "bg-primary text-primary-foreground"
