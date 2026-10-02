@@ -339,23 +339,25 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
   // Conversão numérica do saldo disponível
   const saldoAtual = Number(conta.saldo) || 0;
 
-  // Converte a string digitada para número puro (ex: "15" -> 15)
-  const valorDesejado = parseFloat(valor.replace(/\./g, "").replace(",", ".")) || 0;
+  // Valor total digitado pelo usuário (ex: 16,00)
+  const totalDebito = parseFloat(valor.replace(/\./g, "").replace(",", ".")) || 0;
 
-  // Total a ser descontado (Saque + R$ 1,00 de taxa)
-  const totalDebito = valorDesejado > 0 ? Number((valorDesejado + TAXA_SAQUE).toFixed(2)) : 0;
+  // Quanto o usuário REALMENTE vai receber no Pix (Valor digitado - R$ 1,00 de taxa)
+  const valorAReceber = totalDebito > TAXA_SAQUE ? Number((totalDebito - TAXA_SAQUE).toFixed(2)) : 0;
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
 
     // Validações com alertas claros ao clicar no botão
-    if (!valorDesejado || valorDesejado < MIN_SAQUE) {
-      toast.error(`O valor mínimo para solicitação de saque é ${brl(MIN_SAQUE)}.`);
+    if (!totalDebito || valorAReceber < MIN_SAQUE) {
+      toast.error(
+        `Para receber o valor mínimo de R$ ${MIN_SAQUE},00 no Pix, digite no mínimo R$ ${MIN_SAQUE + TAXA_SAQUE},00.`,
+      );
       return;
     }
 
     if (totalDebito > saldoAtual) {
-      toast.error(`Saldo insuficiente! Você precisa de ${brl(totalDebito)} no saldo.`);
+      toast.error(`Saldo insuficiente! Seu saldo atual é ${brl(saldoAtual)}.`);
       return;
     }
 
@@ -373,18 +375,18 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
     setEnviando(true);
 
     try {
-      // Envia o valorDesejado (ex: 15) para que o backend/Supabase faça o processamento correto
+      // Envia exatamente o valor digitado (ex: 16), que é o valor total que a API vai debitar da conta
       await solicitarSaque({
         data: {
-          valor: valorDesejado,
+          valor: totalDebito,
           chaveTipo,
           chavePix,
           documento,
         },
       });
 
-      toast.success(`Saque de ${brl(valorDesejado)} solicitado com sucesso!`);
-      setMsg(`Saque de ${brl(valorDesejado)} solicitado com sucesso!`);
+      toast.success(`Saque de ${brl(totalDebito)} solicitado com sucesso! Você receberá ${brl(valorAReceber)} no Pix.`);
+      setMsg(`Saque de ${brl(totalDebito)} solicitado com sucesso!`);
       setValor("");
       setChavePix("");
       setDocumento("");
@@ -409,46 +411,46 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
 
         <h2 className="text-lg font-bold">Sacar saldo</h2>
 
-        {/* Quadro explicativo da taxa */}
+        {/* Quadro explicativo com a regra real */}
         <div className="mt-2 rounded-2xl border border-primary/30 bg-primary/5 p-3 text-xs leading-relaxed text-foreground">
           <p className="font-bold text-primary">💡 Como funciona a taxa de saque:</p>
           <ul className="mt-1 list-disc space-y-1 pl-4 text-muted-foreground">
             <li>
-              O valor mínimo de saque a receber é de <strong>R$ 15,00</strong>.
+              O valor mínimo de recebimento no Pix é de <strong>R$ 15,00</strong>.
             </li>
             <li>
-              Existe uma taxa fixa de <strong>R$ 1,00</strong> cobrada pelo gateway.
+              Existe uma taxa fixa de <strong>R$ 1,00</strong> cobrada pelo gateway no momento do débito.
             </li>
             <li>
-              <strong>Exemplo:</strong> Para receber <strong>R$ 15,00</strong> no Pix, você precisa ter{" "}
-              <strong>R$ 16,00</strong> no seu saldo disponível. Digite <strong>15</strong> no campo abaixo.
+              <strong>Exemplo:</strong> Para receber <strong>R$ 15,00</strong> no Pix, digite <strong>16</strong> no
+              campo abaixo (serão debitados R$ 16,00 da sua conta).
             </li>
           </ul>
         </div>
 
-        <label className="mt-4 block text-sm font-semibold">Valor do saque que deseja receber no Pix</label>
+        <label className="mt-4 block text-sm font-semibold">Valor total a ser debitado da conta (R$)</label>
         <input
           value={valor}
           onChange={(e) => setValor(e.target.value)}
           inputMode="decimal"
-          placeholder="15,00"
+          placeholder="16,00"
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         />
 
-        {/* Resumo do Débito */}
-        {valorDesejado > 0 && (
+        {/* Resumo Transparente do Débito */}
+        {totalDebito > 0 && (
           <div className="mt-3 rounded-2xl bg-surface p-3 text-xs space-y-1">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Valor a receber no Pix:</span>
-              <span className="font-bold text-foreground">{brl(valorDesejado)}</span>
+              <span className="text-muted-foreground">Total descontado do saldo:</span>
+              <span className="font-bold text-foreground">{brl(totalDebito)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Taxa do gateway:</span>
               <span className="font-bold text-foreground">{brl(TAXA_SAQUE)}</span>
             </div>
             <div className="flex justify-between border-t border-border pt-1 text-primary">
-              <span className="font-bold">Total a ser descontado do saldo:</span>
-              <span className="font-extrabold">{brl(totalDebito)}</span>
+              <span className="font-bold">Valor líquido a receber no Pix:</span>
+              <span className="font-extrabold">{brl(valorAReceber)}</span>
             </div>
           </div>
         )}
