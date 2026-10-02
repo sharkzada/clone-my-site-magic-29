@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
-import { Camera, ChevronLeft, ChevronRight, FileText, Headset, Loader2, MessageCircle, Send, Sparkles as Estrela, X } from "lucide-react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Camera, ChevronLeft, ChevronRight, FileText, Headset, Loader2, LogOut, MessageCircle, Send, Sparkles as Estrela, X } from "lucide-react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { notificar } from "@/lib/notificar";
 import { comprimirImagem } from "@/lib/imagem-chat";
