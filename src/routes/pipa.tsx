@@ -37,6 +37,7 @@ import {
 import { formatarCpf, formatarTelefone } from "@/lib/formato";
 import { HOSPITAIS } from "@/lib/hospitais";
 import {
+  confirmarCodigoAcao,
   confirmarTotp,
   encerrarSessaoAdmin,
   iniciarTotp,
@@ -604,7 +605,7 @@ function Painel({
         const codigo = await pedirCodigo2fa("Abrir saques de afiliados");
         await confirmarCodigoAcao({ data: { codigo } });
       } catch (e) {
-        setAviso((e as Error).message);
+        window.alert((e as Error).message);
         return;
       }
     }
