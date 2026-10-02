@@ -104,12 +104,12 @@ export const pagarSaqueHubpay = createServerFn({ method: "POST" })
     const { enviarSaquePix, situacaoLocal } = await import("./pagamentos.server");
 
     // Subtrai R$ 1,00 da taxa cobrada do saldo do cliente (ex: se o saque debitou R$ 16 do saldo, o Pix enviado é de R$ 15)
-    const valorLiquido = Number(s.valor) > 1 ? Number(s.valor) - 1 : Number(s.valor);
+    const valorEnviar = Number(s.valor);
 
     try {
       const r = await enviarSaquePix({
         saqueId: s.id,
-        valor: valorLiquido,
+        valor: valorEnviar, // Envia R$ 16,00 para a HubPay
         chaveTipo: s.chave_tipo,
         chavePix: s.chave_pix,
         documento: s.documento,
