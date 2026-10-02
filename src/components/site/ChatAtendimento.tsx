@@ -277,7 +277,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     const v = br || "—";
     falar(v, true);
     const respostas = { ...roteiro.respostas, [pergunta.chave]: v };
-    // O CEP vai no pedido: aparece no endereço do atestado.
+    // O CEP vai no pedido; no atestado o endereço mostra só cidade e estado.
     if (pergunta.chave === "cidade" && cepValido) {
       respostas["cep"] = cepValido;
       if (cepRua) respostas["rua"] = cepRua;
@@ -293,8 +293,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     const resumo = [
       personalizado ? "⭐ PEDIDO DE ATESTADO PERSONALIZADO" : "📋 PEDIDO DE ATESTADO",
       ...roteiro.perguntas.map((p) => `${p.rotulo}: ${respostas[p.chave] ?? "—"}`),
-      ...(respostas["cep"] ? [`CEP: ${respostas["cep"]}`] : []),
-      ...(respostas["rua"] ? [`Endereço: ${respostas["rua"]}`] : []),
+      ...(respostas["cep"] ? [`Endereço: ${respostas["cidade"] ?? "—"}`] : []),
     ].join("\n");
     setEnviando(true);
     try {
