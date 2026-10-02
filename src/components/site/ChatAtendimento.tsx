@@ -290,7 +290,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
 
   function opcao(tipo: "fazer" | "atendente" | "personalizado") {
     if (tipo === "atendente") return void falarComAtendente();
-    iniciar(tipo === "fazer" ? "padrao" : "personalizado");
+    void iniciar(tipo === "fazer" ? "padrao" : "personalizado");
   }
 
   const enviar = useCallback(
@@ -365,7 +365,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     if (iniciarTick > 0 && iniciarTick !== iniciadoTick.current) {
       iniciadoTick.current = iniciarTick;
       trocarCanal("atestado");
-      iniciar("padrao");
+      void iniciar("padrao");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [iniciarTick]);
