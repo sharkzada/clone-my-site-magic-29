@@ -29,6 +29,21 @@ export const Route = createFileRoute("/api/public/webhooks/hubpay")({
         }
 
         const dados = payload.data ?? {};
+        const extBruto = String(dados["externalId"] ?? "").trim();
+        if (extBruto.startsWith("SAQUE_")) {
+          const saqueId = extBruto.slice(6);
+          const st = situacaoLocal(String(dados["status"] ?? ""));
+          const novo = st === "pago" ? "pago" : st === "cancelado" || st === "expirado" ? "recusado" : null;
+          if (novo) {
+            const { error: e2 } = await supabaseAdmin
+              .from("saques")
+              .update({ status: novo } as never)
+              .eq("id", saqueId)
+              .in("status", ["pendente", "processando"]);
+            if (e2) console.error("[hubpay webhook saque]", e2.message);
+          }
+          return new Response("ok");
+        }
         // externalId vem como "CODIGO-sufixo" (transação única por clique); o pedido é a parte antes do "-".
         const externalId = String(dados["externalId"] ?? "").trim().split("-")[0] ?? "";
         const pagamentoId = String(dados["id"] ?? "").trim();
