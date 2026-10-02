@@ -497,6 +497,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
               </span>
             </div>
           </div>
+          </div>
         ))}
         {(roteiro || !atendido) && bot.map((b) =>
           b.texto.endsWith("\u0000") ? (
@@ -553,6 +554,10 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       </div>
       {pergunta && (
         <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto border-t border-border bg-background px-2 pt-2">
+          <div className="flex w-full items-start gap-1.5 rounded-xl bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
+            <span aria-hidden>❓</span>
+            <span>{pergunta.texto}</span>
+          </div>
           {pergunta.chave === "cidade" && (
             <div className="flex w-full flex-col gap-1.5 pb-0.5">
               <div className="flex items-center gap-1.5">
