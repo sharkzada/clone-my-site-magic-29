@@ -153,12 +153,10 @@ export function AtestadoDocumento({
   };
 
   const nascimento = dados.nascimento ? formatarData(dados.nascimento) : "—";
-  const endereco = [
-    dados.endereco?.trim(),
-    [dados.cidade?.trim(), dados.estado?.trim()].filter(Boolean).join(" - "),
-  ]
+  // Endereço do atestado: somente município/cidade e estado (sem CEP e sem rua).
+  const endereco = [dados.cidade?.trim(), dados.estado?.trim()]
     .filter(Boolean)
-    .join(", ");
+    .join(" - ");
 
   return (
     <div

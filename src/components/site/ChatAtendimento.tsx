@@ -293,8 +293,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
     const resumo = [
       personalizado ? "⭐ PEDIDO DE ATESTADO PERSONALIZADO" : "📋 PEDIDO DE ATESTADO",
       ...roteiro.perguntas.map((p) => `${p.rotulo}: ${respostas[p.chave] ?? "—"}`),
-      ...(respostas["cep"] ? [`CEP: ${respostas["cep"]}`] : []),
-      ...(respostas["rua"] ? [`Endereço: ${respostas["rua"]}`] : []),
+      ...(respostas["cep"] ? [`Endereço: ${respostas["cidade"] ?? "—"}`] : []),
     ].join("\n");
     setEnviando(true);
     try {
