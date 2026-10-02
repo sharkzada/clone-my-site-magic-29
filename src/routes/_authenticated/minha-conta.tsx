@@ -335,29 +335,44 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
   const [msg, setMsg] = useState("");
   const [enviando, setEnviando] = useState(false);
 
-  // Conversão numérica estrita do saldo disponível
+  // Conversão numérica do saldo disponível
   const saldoAtual = Number(conta.saldo) || 0;
 
   // Converte a string digitada para número puro (ex: "15" -> 15)
   const valorDesejado = parseFloat(valor.replace(/\./g, "").replace(",", ".")) || 0;
 
-  // Total debitado da conta (Saque + R$ 1,00 de taxa)
+  // Total a ser descontado (Saque + R$ 1,00 de taxa)
   const totalDebito = valorDesejado > 0 ? Number((valorDesejado + TAXA_SAQUE).toFixed(2)) : 0;
-
-  // Validação: permite se tiver o total necessário e informar a chave Pix
-  const podeSacar = valorDesejado >= MIN_SAQUE && totalDebito <= saldoAtual && chavePix.trim().length > 0 && !enviando;
-
-  // Exibe erro apenas se o total ultrapassar o saldo atual
-  const saldoInsuficiente = valorDesejado > 0 && totalDebito > saldoAtual;
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
-    if (!podeSacar) return;
+
+    // Validações com alertas claros ao clicar no botão
+    if (!valorDesejado || valorDesejado < MIN_SAQUE) {
+      toast.error(`O valor mínimo para solicitação de saque é ${brl(MIN_SAQUE)}.`);
+      return;
+    }
+
+    if (totalDebito > saldoAtual) {
+      toast.error(`Saldo insuficiente! Você precisa de ${brl(totalDebito)} no saldo.`);
+      return;
+    }
+
+    if (!chavePix.trim()) {
+      toast.error("Por favor, preencha a chave Pix.");
+      return;
+    }
+
+    if (!documento.trim()) {
+      toast.error("Por favor, preencha o documento (CPF/CNPJ) do titular da chave Pix.");
+      return;
+    }
 
     setMsg("");
     setEnviando(true);
+
     try {
-      // Envia os R$ 16,00 para o backend debitar do saldo do cliente
+      // Executa a requisição de saque para o backend
       await solicitarSaque({
         data: {
           valor: totalDebito,
@@ -367,13 +382,17 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         },
       });
 
+      toast.success(`Saque de ${brl(valorDesejado)} solicitado com sucesso!`);
+      setMsg(`Saque de ${brl(valorDesejado)} solicitado com sucesso!`);
       setValor("");
       setChavePix("");
       setDocumento("");
-      setMsg(`Saque de ${brl(valorDesejado)} solicitado com sucesso!`);
       onAtualizado();
-    } catch (err) {
-      setMsg((err as Error).message);
+    } catch (err: any) {
+      console.error("Erro no saque:", err);
+      const mensagemErro = err?.message || "Erro ao processar o saque. Tente novamente.";
+      toast.error(mensagemErro);
+      setMsg(mensagemErro);
     } finally {
       setEnviando(false);
     }
@@ -389,7 +408,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
 
         <h2 className="text-lg font-bold">Sacar saldo</h2>
 
-        {/* MENSAGEM COM A INSTRUÇÃO CLARA E EXPLÍCITA */}
+        {/* Quadro explicativo da taxa */}
         <div className="mt-2 rounded-2xl border border-primary/30 bg-primary/5 p-3 text-xs leading-relaxed text-foreground">
           <p className="font-bold text-primary">💡 Como funciona a taxa de saque:</p>
           <ul className="mt-1 list-disc space-y-1 pl-4 text-muted-foreground">
@@ -507,25 +526,12 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         </div>
 
         <button
-          disabled={!podeSacar}
-          className="mt-4 w-full rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-40"
+          type="submit"
+          disabled={enviando}
+          className="mt-4 w-full rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-40 hover:opacity-90 transition-opacity"
         >
           {enviando ? "Enviando…" : "Solicitar saque"}
         </button>
-
-        {/* Mensagens de validação limpas */}
-        {saldoInsuficiente && (
-          <p className="mt-2 text-xs text-destructive font-semibold">
-            Saldo insuficiente: você precisa de {brl(totalDebito)} no seu saldo ({brl(valorDesejado)} do saque +{" "}
-            {brl(TAXA_SAQUE)} da taxa).
-          </p>
-        )}
-
-        {valorDesejado > 0 && valorDesejado < MIN_SAQUE && (
-          <p className="mt-2 text-xs text-destructive font-semibold">
-            O valor mínimo para solicitação de saque é {brl(MIN_SAQUE)}.
-          </p>
-        )}
 
         {msg && <p className="mt-2 text-xs font-semibold text-primary">{msg}</p>}
       </form>
