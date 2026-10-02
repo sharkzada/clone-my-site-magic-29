@@ -96,23 +96,8 @@ export function SaquesPainel() {
                 </span>
               </div>
 
-              {/* Linha com Nome do Cliente + Botão de Adicionar Saldo */}
               <div className="mt-2 flex flex-wrap items-center gap-2 text-muted-foreground">
                 <span>{s.cliente}</span>
-
-                {/* BOTÃO ADICIONAR SALDO */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setModalAfiliado(s);
-                    setValorAdicionar("");
-                    setCodigo2FA("");
-                  }}
-                  className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary hover:bg-primary/20 transition-colors"
-                  title="Creditar saldo manualmente na conta deste afiliado"
-                >
-                  ➕ Adicionar Saldo
-                </button>
 
                 <span>
                   · {s.chave_tipo}: <strong className="text-foreground">{s.chave_pix}</strong> · Doc: {s.documento}
@@ -160,64 +145,4 @@ export function SaquesPainel() {
         </ul>
       )}
 
-      {/* MODAL DE ADICIONAR SALDO COM 2FA */}
-      {modalAfiliado && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl bg-background p-6 shadow-2xl border border-border">
-            <h3 className="text-lg font-bold">Adicionar Saldo</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Afiliado: <strong className="text-foreground">{modalAfiliado.cliente}</strong>
-            </p>
-
-            <form onSubmit={handleConfirmarAdicionarSaldo} className="mt-4 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-muted-foreground">Valor a ser creditado (R$)</label>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="0,00"
-                  value={valorAdicionar}
-                  onChange={(e) => setValorAdicionar(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
-                  autoFocus
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-muted-foreground">
-                  🔐 Autenticador (2FA - 6 Dígitos)
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  placeholder="000 000"
-                  value={codigo2FA}
-                  onChange={(e) => setCodigo2FA(e.target.value.replace(/\D/g, ""))}
-                  className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-center text-lg tracking-widest font-mono outline-none focus:border-primary"
-                />
-              </div>
-
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModalAfiliado(null)}
-                  className="w-1/2 rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-surface"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={enviandoSaldo}
-                  className="w-1/2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50"
-                >
-                  {enviandoSaldo ? "Adicionando..." : "Confirmar e Creditar"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </section>
-  );
 }
