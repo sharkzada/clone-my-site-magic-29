@@ -73,6 +73,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const [naoLidas, setNaoLidas] = useState(0);
   const [pedido, setPedido] = useState<{ codigo: string; pago: boolean } | null>(null);
   const [ocultarPedido, setOcultarPedido] = useState<string | null>(null);
+  const [inicioNovaConversa, setInicioNovaConversa] = useState<string | null>(null);
   const [logado, setLogado] = useState(false);
   const pagoAntes = useRef<boolean | null>(null);
   const [roteiro, setRoteiro] = useState<Roteiro | null>(null);
@@ -257,7 +258,10 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       }, 1200);
       return;
     }
-    if (pedido) setOcultarPedido(pedido.codigo);
+    if (pedido) {
+      setOcultarPedido(pedido.codigo);
+      setInicioNovaConversa(new Date().toISOString());
+    }
     setBot([]);
     const perguntas = tipo === "padrao" ? PERGUNTAS_BASE : [...PERGUNTAS_PERSONALIZADO, ...PERGUNTAS_BASE];
     falar(tipo === "padrao" ? "Fazer meu atestado!" : "Atestado personalizado!", true);
@@ -360,6 +364,9 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
 
   // Assim que o atendente responde, somem as mensagens automáticas e a conversa segue normal.
   const atendido = msgs.some((m) => m.autor === "equipe");
+  const mensagensVisiveis = inicioNovaConversa
+    ? msgs.filter((m) => m.created_at >= inicioNovaConversa)
+    : msgs;
 
   useEffect(() => {
     const h = (e: Event) => {
@@ -459,14 +466,14 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
         <div className="mx-auto w-fit rounded-lg bg-gold/20 px-3 py-1 text-center text-[11px] text-foreground">
           Mensagens do atendimento oficial ValidDoc
         </div>
-        {msgs.length === 0 && (
+        {mensagensVisiveis.length === 0 && !roteiro && bot.length === 0 && (
           <div className="max-w-[80%] rounded-2xl rounded-tl-sm bg-background px-3 py-2 text-sm shadow-sm">
             {canal === "suporte"
               ? "Olá! 👋 Aqui é o suporte ValidDoc. Escreva sua dúvida (pagamento, conta, saque, atestado já feito…) que um atendente responde em instantes."
               : "Olá! 👋 Vamos fazer seu atestado? Escolha uma opção abaixo que eu te faço as perguntas."}
           </div>
         )}
-        {msgs.map((m) => (
+        {mensagensVisiveis.map((m) => (
           <div key={m.id} className="contents">
           {m.id === divisorId && (
             <div className="flex items-center gap-2 py-1" aria-label="Mensagens novas">
@@ -502,8 +509,8 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
           </div>
           </div>
         ))}
-        {(roteiro || !atendido) && bot.length > 0 && msgs.length > 0 && (
-          <div className="my-4 flex items-center gap-2" aria-label="Nova conversa">
+        {(roteiro || !atendido) && bot.length > 0 && (mensagensVisiveis.length > 0 || inicioNovaConversa) && (
+          <div className="my-6 flex items-center gap-2" aria-label="Nova conversa">
             <div className="h-px flex-1 bg-border" />
             <span className="rounded-full bg-muted px-3 py-0.5 text-[11px] font-semibold text-muted-foreground">🆕 Nova solicitação</span>
             <div className="h-px flex-1 bg-border" />
@@ -548,7 +555,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
           ),
         )}
         {canal === "atestado" && pedido && pedido.codigo !== ocultarPedido && (
-          <PedidoChatCard key={pedido.codigo} codigo={pedido.codigo} pago={pedido.pago} logado={logado} onPago={() => void chamar().catch(() => {})} onPersonalizado={() => opcao("personalizado")} onIncorreto={() => void chamar(`⚠️ A prévia do pedido ${pedido.codigo} não está correta. Preciso de ajuda de um atendente.`, true).catch(() => {})} />
+          <PedidoChatCard key={pedido.codigo} codigo={pedido.codigo} pago={pedido.pago} logado={logado} onPago={() => void chamar().catch(() => {})} onNovo={() => opcao("fazer")} onPersonalizado={() => opcao("personalizado")} onIncorreto={() => void chamar(`⚠️ A prévia do pedido ${pedido.codigo} não está correta. Preciso de ajuda de um atendente.`, true).catch(() => {})} />
         )}
         <div ref={fim} />
         </div>
@@ -664,12 +671,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
           </button>
         </div>
       )}
-      {canal === "atestado" && !roteiro && <div className="flex flex-wrap gap-1.5 border-t border-border bg-background px-2 pt-2">
-        {pedido && (
-          <button onClick={() => opcao("fazer")} className="flex w-full items-center justify-center gap-1 rounded-full bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">
-            ➕ Solicitar um novo atestado
-          </button>
-        )}
+      {canal === "atestado" && !roteiro && (!pedido || pedido.codigo === ocultarPedido) && <div className="flex flex-wrap gap-1.5 border-t border-border bg-background px-2 pt-2">
         <button onClick={() => opcao("fazer")} className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary">
           <FileText className="size-3.5" /> Fazer meu atestado!
         </button>
