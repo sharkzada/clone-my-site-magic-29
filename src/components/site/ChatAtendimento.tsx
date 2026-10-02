@@ -567,6 +567,15 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
         {canal === "atestado" && pedido && pedido.codigo !== ocultarPedido && (
           <PedidoChatCard key={pedido.codigo} codigo={pedido.codigo} pago={pedido.pago} logado={logado} onPago={() => void chamar().catch(() => {})} onNovo={() => opcao("fazer")} onPersonalizado={() => opcao("personalizado")} onIncorreto={() => void chamar(`⚠️ A prévia do pedido ${pedido.codigo} não está correta. Preciso de ajuda de um atendente.`, true).catch(() => {})} />
         )}
+        {canal === "atestado" && pedido?.pago && pedido.codigo !== ocultarPedido && (
+          <button
+            type="button"
+            onClick={() => { if (!embutido) setAberto(false); void navigate({ to: "/minha-conta" }); }}
+            className="mx-auto mt-1 flex items-center justify-center gap-2 rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+          >
+            <LogOut className="size-4" /> Sair do chat
+          </button>
+        )}
         <div ref={fim} />
         </div>
         {dicaArraste && (
