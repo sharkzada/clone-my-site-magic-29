@@ -224,7 +224,7 @@ function Conta() {
             <h2 className="text-lg font-bold">Indique e ganhe</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Você ganha {brl(conta.valorIndicacao)} a cada atestado pago por quem se cadastrar pelo seu link.
-              Use o saldo como desconto a partir de {brl(conta.minimo)} ou saque via Pix a partir de {brl(MIN_SAQUE)}.
+              Use o saldo como desconto a partir de {brl(conta.minimo)} ou saque via Pix a partir de {brl(MIN_SAQUE)} (taxa de {brl(TAXA_SAQUE)} por saque).
             </p>
             <div className="mt-4 flex gap-2">
               <input readOnly value={link} className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm" />
@@ -344,9 +344,9 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         >
           {enviando ? "Enviando…" : "Solicitar saque"}
         </button>
-        {conta.saldo < MIN_SAQUE && (
+        {conta.saldo < MIN_SAQUE + TAXA_SAQUE && (
           <p className="mt-2 text-xs text-muted-foreground">
-            Saldo insuficiente — o mínimo para saque é {brl(MIN_SAQUE)}.
+            Saldo insuficiente — para sacar {brl(MIN_SAQUE)} é preciso ter {brl(MIN_SAQUE + TAXA_SAQUE)} (valor + taxa de {brl(TAXA_SAQUE)}).
           </p>
         )}
         {msg && <p className="mt-2 text-xs font-semibold text-primary">{msg}</p>}
