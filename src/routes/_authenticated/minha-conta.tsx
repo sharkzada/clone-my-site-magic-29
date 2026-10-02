@@ -172,11 +172,11 @@ function Conta() {
                     <span className="mr-auto">{brl(a.valor)}</span>
                     {a.pagamento_status === "pago" ? (
                       <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
-                        Pago · {a.status}
+                        Pago
                       </span>
                     ) : (
                       <span className="rounded-full bg-gold px-2 py-0.5 text-xs font-semibold text-gold-foreground">
-                        Aguardando pagamento · {a.status}
+                        Aguardando pagamento
                       </span>
                     )}
                     <AtestadoAcoes codigo={a.codigo} pago={a.pagamento_status === "pago"} onPago={carregar} />
