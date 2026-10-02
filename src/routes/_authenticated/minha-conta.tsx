@@ -335,22 +335,27 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
   const [msg, setMsg] = useState("");
   const [enviando, setEnviando] = useState(false);
 
-  // Valor líquido digitado pelo usuário (ex: 15)
+  // Converte saldo e valor para números garantindo precisão decimal
+  const saldoNum = Number(conta.saldo) || 0;
   const valorNum = Number(valor.replace(/\./g, "").replace(",", ".")) || 0;
 
-  // Valor total bruto a ser debitado da conta (ex: 15 + 1 de taxa = 16)
-  const valorTotalDebito = valorNum > 0 ? valorNum + TAXA_SAQUE : 0;
+  // Valor total bruto a debitar da conta (Saque + Taxa de R$ 1)
+  const valorTotalDebito = valorNum > 0 ? Number((valorNum + TAXA_SAQUE).toFixed(2)) : 0;
 
-  // Validação: precisa querer sacar no mínimo R$ 15 e ter saldo suficiente para cobrir (Valor + Taxa de R$ 1)
-  const podeSacar =
-    conta.saldo >= MIN_SAQUE + TAXA_SAQUE && valorNum >= MIN_SAQUE && valorTotalDebito <= conta.saldo && !enviando;
+  // Pode sacar se:
+  // 1. O valor digitado for no mínimo R$ 15,00
+  // 2. O total (Valor + Taxa) for menor ou igual ao saldo disponível
+  const podeSacar = valorNum >= MIN_SAQUE && valorTotalDebito <= saldoNum && !enviando;
+
+  // Indica se o saldo é realmente insuficiente (Apenas se o total for MAIOR que o saldo)
+  const saldoInsuficiente = valorNum > 0 && valorTotalDebito > saldoNum;
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     setMsg("");
     setEnviando(true);
     try {
-      // Envia no payload o valor TOTAL BRUTO (16), assim o backend debita os 16 inteiros da conta do usuário
+      // Envia o valor TOTAL BRUTO para o backend debitar
       await solicitarSaque({
         data: {
           valor: valorTotalDebito,
@@ -363,9 +368,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
       setValor("");
       setChavePix("");
       setDocumento("");
-      setMsg(
-        `Saque de R$ ${valorNum.toFixed(2).replace(".", ",")} solicitado! (R$ ${valorTotalDebito.toFixed(2).replace(".", ",")} debitados do saldo).`,
-      );
+      setMsg(`Saque de R$ ${valorNum.toFixed(2).replace(".", ",")} solicitado com sucesso!`);
       onAtualizado();
     } catch (err) {
       setMsg((err as Error).message);
@@ -379,7 +382,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
       <form onSubmit={enviar} className="rounded-3xl bg-background p-6 shadow-sm">
         <div className="mb-3 flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
           <span className="text-sm font-semibold text-muted-foreground">Saldo disponível</span>
-          <span className="text-lg font-extrabold text-primary">{brl(conta.saldo)}</span>
+          <span className="text-lg font-extrabold text-primary">{brl(saldoNum)}</span>
         </div>
         <h2 className="text-lg font-bold">Sacar saldo</h2>
         <p className="mt-1 text-xs text-muted-foreground">
@@ -395,7 +398,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
           className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
         />
 
-        {/* Resumo do Débito Transparente para o Usuário */}
+        {/* Resumo do Débito Transparente */}
         {valorNum > 0 && (
           <div className="mt-3 rounded-2xl bg-surface p-3 text-xs space-y-1">
             <div className="flex justify-between">
@@ -493,11 +496,20 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
           {enviando ? "Enviando…" : "Solicitar saque"}
         </button>
 
-        {conta.saldo < MIN_SAQUE + TAXA_SAQUE && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            Saldo insuficiente. É necessário ter no mínimo {brl(MIN_SAQUE + TAXA_SAQUE)} (R$ 15,00 + R$ 1,00 de taxa).
+        {/* MENSAGEM CORRIGIDA: Só aparece se o total ultrapassar o saldo real */}
+        {saldoInsuficiente && (
+          <p className="mt-2 text-xs text-destructive font-semibold">
+            Saldo insuficiente: você precisa de R$ {valorTotalDebito.toFixed(2).replace(".", ",")} (R${" "}
+            {valorNum.toFixed(2).replace(".", ",")} do saque + R$ 1,00 de taxa).
           </p>
         )}
+
+        {valorNum > 0 && valorNum < MIN_SAQUE && (
+          <p className="mt-2 text-xs text-destructive font-semibold">
+            O valor mínimo para saque é de R$ {MIN_SAQUE},00.
+          </p>
+        )}
+
         {msg && <p className="mt-2 text-xs font-semibold text-primary">{msg}</p>}
       </form>
 
