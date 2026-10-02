@@ -72,6 +72,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
   const [bot, setBot] = useState<Bot[]>([]);
   const [naoLidas, setNaoLidas] = useState(0);
   const [pedido, setPedido] = useState<{ codigo: string; pago: boolean } | null>(null);
+  const [ocultarPedido, setOcultarPedido] = useState<string | null>(null);
   const [logado, setLogado] = useState(false);
   const pagoAntes = useRef<boolean | null>(null);
   const [roteiro, setRoteiro] = useState<Roteiro | null>(null);
@@ -256,6 +257,8 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
       }, 1200);
       return;
     }
+    if (pedido) setOcultarPedido(pedido.codigo);
+    setBot([]);
     const perguntas = tipo === "padrao" ? PERGUNTAS_BASE : [...PERGUNTAS_PERSONALIZADO, ...PERGUNTAS_BASE];
     falar(tipo === "padrao" ? "Fazer meu atestado!" : "Atestado personalizado!", true);
     falar(
@@ -499,6 +502,13 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
           </div>
           </div>
         ))}
+        {(roteiro || !atendido) && bot.length > 0 && msgs.length > 0 && (
+          <div className="my-4 flex items-center gap-2" aria-label="Nova conversa">
+            <div className="h-px flex-1 bg-border" />
+            <span className="rounded-full bg-muted px-3 py-0.5 text-[11px] font-semibold text-muted-foreground">🆕 Nova solicitação</span>
+            <div className="h-px flex-1 bg-border" />
+          </div>
+        )}
         {(roteiro || !atendido) && bot.map((b) =>
           b.texto.endsWith("\u0000") ? (
             <div key={b.id} className="flex justify-end">
@@ -537,7 +547,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
             </div>
           ),
         )}
-        {canal === "atestado" && pedido && (
+        {canal === "atestado" && pedido && pedido.codigo !== ocultarPedido && (
           <PedidoChatCard key={pedido.codigo} codigo={pedido.codigo} pago={pedido.pago} logado={logado} onPago={() => void chamar().catch(() => {})} onPersonalizado={() => opcao("personalizado")} onIncorreto={() => void chamar(`⚠️ A prévia do pedido ${pedido.codigo} não está correta. Preciso de ajuda de um atendente.`, true).catch(() => {})} />
         )}
         <div ref={fim} />
@@ -655,6 +665,11 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0 }: { embutid
         </div>
       )}
       {canal === "atestado" && !roteiro && <div className="flex flex-wrap gap-1.5 border-t border-border bg-background px-2 pt-2">
+        {pedido && (
+          <button onClick={() => opcao("fazer")} className="flex w-full items-center justify-center gap-1 rounded-full bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground">
+            ➕ Solicitar um novo atestado
+          </button>
+        )}
         <button onClick={() => opcao("fazer")} className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary">
           <FileText className="size-3.5" /> Fazer meu atestado!
         </button>
