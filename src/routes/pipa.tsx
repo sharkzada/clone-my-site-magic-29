@@ -364,6 +364,7 @@ const STATUS_CORES: Record<AtestadoStatus, string> = {
 const ABAS = [
   { chave: "atestados", rotulo: "Atestados" },
   { chave: "solicitados", rotulo: "Pendentes" },
+  { chave: "saques", rotulo: "💸 Saques de afiliados" },
   { chave: "clarity", rotulo: "Clarity" },
   { chave: "integracoes", rotulo: "Integrações" },
   { chave: "logs", rotulo: "Logs" },
@@ -374,7 +375,6 @@ const ABAS = [
   { chave: "personalizado", rotulo: "Atestado personalizado" },
   { chave: "operadores", rotulo: "Operadores" },
   { chave: "chat", rotulo: "Chat" },
-  { chave: "saques", rotulo: "Saques" },
   { chave: "acessos", rotulo: "Acessos" },
 ] as const;
 
