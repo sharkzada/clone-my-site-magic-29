@@ -102,21 +102,31 @@ export const pagarSaqueHubpay = createServerFn({ method: "POST" })
     if (!linha) throw new Error("Esse saque já foi processado.");
     const s = linha as { id: string; valor: number; chave_tipo: string; chave_pix: string; documento: string };
     const { enviarSaquePix, situacaoLocal } = await import("./pagamentos.server");
+
+    // Subtrai R$ 1,00 da taxa cobrada do saldo do cliente (ex: se o saque debitou R$ 16 do saldo, o Pix enviado é de R$ 15)
+    const valorLiquido = Number(s.valor) > 1 ? Number(s.valor) - 1 : Number(s.valor);
+
     try {
       const r = await enviarSaquePix({
         saqueId: s.id,
-        valor: Number(s.valor),
+        valor: valorLiquido,
         chaveTipo: s.chave_tipo,
         chavePix: s.chave_pix,
         documento: s.documento,
       });
       if (situacaoLocal(r.status) === "pago") {
-        await supabase.from("saques").update({ status: "pago" } as never).eq("id", s.id);
+        await supabase
+          .from("saques")
+          .update({ status: "pago" } as never)
+          .eq("id", s.id);
       }
       return { ok: true };
     } catch (e) {
       // Gateway recusou na hora: volta para pendente (nada foi transferido).
-      await supabase.from("saques").update({ status: "pendente" } as never).eq("id", s.id);
+      await supabase
+        .from("saques")
+        .update({ status: "pendente" } as never)
+        .eq("id", s.id);
       throw e;
     }
   });
@@ -132,7 +142,10 @@ function novoCodigo() {
 export const garantirCliente = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { ref?: string | null }) => ({
-    ref: String(input?.ref ?? "").trim().toUpperCase().slice(0, 12),
+    ref: String(input?.ref ?? "")
+      .trim()
+      .toUpperCase()
+      .slice(0, 12),
   }))
   .handler(async ({ data, context }) => {
     const supabase = await clienteAdmin();
@@ -163,10 +176,7 @@ export const garantirCliente = createServerFn({ method: "POST" })
     }
 
     // Membros da equipe não viram clientes.
-    const { data: papeis } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", context.userId);
+    const { data: papeis } = await supabase.from("user_roles").select("role").eq("user_id", context.userId);
     if ((papeis ?? []).length) return { ok: false };
 
     const { data: u } = await supabase.auth.admin.getUserById(context.userId);
@@ -200,7 +210,10 @@ export const garantirCliente = createServerFn({ method: "POST" })
 export const vincularAtestado = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { codigo: string }) => ({
-    codigo: String(input.codigo ?? "").trim().slice(0, 16).toUpperCase(),
+    codigo: String(input.codigo ?? "")
+      .trim()
+      .slice(0, 16)
+      .toUpperCase(),
   }))
   .handler(async ({ data, context }) => {
     const supabase = await clienteAdmin();
@@ -217,9 +230,13 @@ export const vincularAtestado = createServerFn({ method: "POST" })
       .eq("codigo", data.codigo)
       .eq("cliente_id", context.userId)
       .maybeSingle();
-    const nome = String((at as { paciente_nome?: string } | null)?.paciente_nome ?? "").trim().slice(0, 120);
+    const nome = String((at as { paciente_nome?: string } | null)?.paciente_nome ?? "")
+      .trim()
+      .slice(0, 120);
     if (nome) {
-      const email = String((at as { email?: string } | null)?.email ?? "").trim().slice(0, 120);
+      const email = String((at as { email?: string } | null)?.email ?? "")
+        .trim()
+        .slice(0, 120);
       await supabase
         .from("clientes")
         .update({ nome, ...(email ? { email } : {}) } as never)
@@ -236,7 +253,10 @@ export const vincularAtestado = createServerFn({ method: "POST" })
 export const aplicarCredito = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { codigo: string }) => ({
-    codigo: String(input.codigo ?? "").trim().slice(0, 16).toUpperCase(),
+    codigo: String(input.codigo ?? "")
+      .trim()
+      .slice(0, 16)
+      .toUpperCase(),
   }))
   .handler(async ({ data, context }) => {
     const supabase = await clienteAdmin();
@@ -346,7 +366,7 @@ export const minhaConta = createServerFn({ method: "POST" })
       ? await supabase.from("atestados").select("cliente_id").in("cliente_id", idsIndicados).limit(10000)
       : { data: [] as { cliente_id: string | null }[] };
     const porIndicado = new Map<string, number>();
-    for (const a of ((atsIndicados ?? []) as { cliente_id: string | null }[])) {
+    for (const a of (atsIndicados ?? []) as { cliente_id: string | null }[]) {
       if (a.cliente_id) porIndicado.set(a.cliente_id, (porIndicado.get(a.cliente_id) ?? 0) + 1);
     }
     return {
@@ -357,12 +377,23 @@ export const minhaConta = createServerFn({ method: "POST" })
       minimo: Number(conf?.indicacao_minimo ?? 15),
       valorIndicacao: Number(conf?.indicacao_valor ?? 5),
       indicados: count ?? 0,
-      indicadosLista: ((inds ?? []) as { user_id: string; nome: string | null; email: string | null; created_at: string }[]).map((i) => {
-        const g = ((ganhos ?? []) as { valor: number; indicado_id: string }[]).filter((x) => x.indicado_id === i.user_id);
+      indicadosLista: (
+        (inds ?? []) as { user_id: string; nome: string | null; email: string | null; created_at: string }[]
+      ).map((i) => {
+        const g = ((ganhos ?? []) as { valor: number; indicado_id: string }[]).filter(
+          (x) => x.indicado_id === i.user_id,
+        );
         const base: string = i.nome?.trim() || (i.email ? (i.email.split("@")[0] ?? "") : "") || "Indicado";
         const partes = base.split(/\s+/);
-        const nome = partes.length > 1 ? `${partes[0]} ${(partes[partes.length - 1] ?? "").charAt(0)}.` : base.slice(0, 3) + "***";
-        return { nome, desde: i.created_at, pedidos: g.length, ganho: g.reduce((a, x) => a + Number(x.valor), 0), atestados: porIndicado.get(i.user_id) ?? 0 };
+        const nome =
+          partes.length > 1 ? `${partes[0]} ${(partes[partes.length - 1] ?? "").charAt(0)}.` : base.slice(0, 3) + "***";
+        return {
+          nome,
+          desde: i.created_at,
+          pedidos: g.length,
+          ganho: g.reduce((a, x) => a + Number(x.valor), 0),
+          atestados: porIndicado.get(i.user_id) ?? 0,
+        };
       }),
       ganhos: ((ganhos ?? []) as { valor: number; created_at: string }[]).map((g) => ({
         valor: Number(g.valor),
@@ -377,7 +408,10 @@ export const minhaConta = createServerFn({ method: "POST" })
 export const meuAtestado = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { codigo: string }) => ({
-    codigo: String(input?.codigo ?? "").trim().slice(0, 16).toUpperCase(),
+    codigo: String(input?.codigo ?? "")
+      .trim()
+      .slice(0, 16)
+      .toUpperCase(),
   }))
   .handler(async ({ data, context }) => {
     const supabase = await clienteAdmin();
