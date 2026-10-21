@@ -29,11 +29,26 @@ export const Route = createFileRoute("/api/public/webhooks/hubpay")({
         }
 
         const dados = payload.data ?? {};
+        const evento = String(payload.event ?? "").toLowerCase();
         const extBruto = String(dados["externalId"] ?? "").trim();
-        if (extBruto.startsWith("SAQUE_")) {
-          const saqueId = extBruto.slice(6);
+        if (extBruto.startsWith("SAQUE_") || evento.startsWith("withdrawal.")) {
+          const saqueId = extBruto.startsWith("SAQUE_")
+            ? extBruto.slice(6)
+            : String(dados["externalId"] ?? "")
+                .trim()
+                .replace(/^SAQUE_/i, "");
+          if (!saqueId) return new Response("ok");
           const st = situacaoLocal(String(dados["status"] ?? ""));
-          const novo = st === "pago" ? "pago" : st === "cancelado" || st === "expirado" ? "recusado" : null;
+          // Evento do webhook manda; status no body é fallback (evita ficar preso em "processando").
+          let novo: "pago" | "recusado" | null = null;
+          if (evento === "withdrawal.paid" || st === "pago") novo = "pago";
+          else if (
+            evento === "withdrawal.rejected" ||
+            st === "cancelado" ||
+            st === "expirado"
+          ) {
+            novo = "recusado";
+          }
           if (novo) {
             const { error: e2 } = await supabaseAdmin
               .from("saques")

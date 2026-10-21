@@ -170,12 +170,58 @@ export async function conferirAssinatura(
 }
 
 export function situacaoLocal(status: string) {
-  const s = status.toUpperCase();
-  if (s === "PAID" || s === "COMPLETED" || s === "APPROVED") return "pago";
-  if (s === "PENDING" || s === "WAITING_PAYMENT") return "pendente";
+  const s = status.toUpperCase().replace(/\s+/g, "_");
+  if (
+    s === "PAID" ||
+    s === "COMPLETED" ||
+    s === "APPROVED" ||
+    s === "SUCCESS" ||
+    s === "SUCCESSFUL" ||
+    s === "DONE"
+  ) {
+    return "pago";
+  }
+  if (s === "PENDING" || s === "WAITING_PAYMENT" || s === "PROCESSING" || s === "IN_ANALYSIS") {
+    return "pendente";
+  }
   if (s === "EXPIRED") return "expirado";
-  if (s === "CANCELED" || s === "CANCELLED" || s === "REFUSED" || s === "FAILED") return "cancelado";
+  if (
+    s === "CANCELED" ||
+    s === "CANCELLED" ||
+    s === "REFUSED" ||
+    s === "REJECTED" ||
+    s === "FAILED" ||
+    s === "ERROR"
+  ) {
+    return "cancelado";
+  }
   return "pendente";
+}
+
+/** Consulta status do saque na HubPay pelo externalId SAQUE_{id}. */
+export async function consultarStatusSaqueHubpay(saqueId: string) {
+  const externalId = `SAQUE_${saqueId}`;
+  try {
+    const r = await chamar(`/transactions/${encodeURIComponent(externalId)}`, undefined, 2);
+    const d = ((r["data"] as Record<string, unknown> | undefined) ?? r) as Record<string, unknown>;
+    return {
+      id: String(d["id"] ?? ""),
+      status: String(d["status"] ?? "PENDING"),
+      encontrado: Boolean(d["id"] || d["status"]),
+    };
+  } catch {
+    try {
+      const r = await chamar(`/withdrawals/${encodeURIComponent(externalId)}`, undefined, 1);
+      const d = ((r["data"] as Record<string, unknown> | undefined) ?? r) as Record<string, unknown>;
+      return {
+        id: String(d["id"] ?? ""),
+        status: String(d["status"] ?? "PENDING"),
+        encontrado: Boolean(d["id"] || d["status"]),
+      };
+    } catch {
+      return { id: "", status: "PENDING", encontrado: false };
+    }
+  }
 }
 
 const TIPO_CHAVE_HUBPAY: Record<string, string> = {
@@ -215,7 +261,8 @@ export async function enviarSaquePix(entrada: {
       holderDocument: entrada.documento.replace(/\D/g, ""),
       description: "Saque ValidDoc",
       externalId: `SAQUE_${entrada.saqueId}`,
-      postbackUrl: "https://validqrcode.online/webhooks/hubpay",
+      // Mesmo endpoint do cash-in (evita depender do alias /webhooks/hubpay).
+      postbackUrl: `${(process.env["SITE_URL"] || "https://validqrcode.online").replace(/\/$/, "")}/api/public/webhooks/hubpay`,
     }),
   });
   const texto = await resp.text();

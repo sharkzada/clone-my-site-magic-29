@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { atualizarSaque, listarSaques, pagarSaqueHubpay, type Saque } from "@/lib/clientes.functions";
+import {
+  atualizarSaque,
+  listarSaques,
+  pagarSaqueHubpay,
+  sincronizarSaqueHubpay,
+  type Saque,
+} from "@/lib/clientes.functions";
 import { TAXA_SAQUE_PIX, valorLiquidoSaque } from "@/lib/saque";
 
 type SaqueAdmin = Saque & { cliente: string; user_id?: string; cliente_id?: string };
@@ -41,6 +47,19 @@ export function SaquesPainel() {
     try {
       await pagarSaqueHubpay({ data: { id } });
       toast.success("Saque enviado pela Hub Pay. Assim que o Pix cair, fica como pago sozinho.");
+      carregar();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setEnviando(null);
+    }
+  }
+
+  async function sincronizar(id: string) {
+    setEnviando(id);
+    try {
+      const r = await sincronizarSaqueHubpay({ data: { id } });
+      toast.success(r.mensagem || "Status atualizado.");
       carregar();
     } catch (e) {
       toast.error((e as Error).message);
@@ -126,7 +145,31 @@ export function SaquesPainel() {
                 </div>
               )}
 
-              {(s.status === "pago" || s.status === "processando") && (
+              {s.status === "processando" && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    disabled={enviando === s.id}
+                    onClick={() => void sincronizar(s.id)}
+                    className="rounded-lg bg-gold px-3 py-1.5 text-xs font-bold text-gold-foreground disabled:opacity-60"
+                  >
+                    {enviando === s.id ? "Consultando…" : "🔄 Verificar na Hub Pay"}
+                  </button>
+                  <button
+                    onClick={() => void marcar(s.id, "pago")}
+                    className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
+                  >
+                    Pix já caiu — marcar pago
+                  </button>
+                  <button
+                    onClick={() => void marcar(s.id, "recusado")}
+                    className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/20 transition-colors"
+                  >
+                    ⚠️ Cancelar saque e estornar valor ao saldo
+                  </button>
+                </div>
+              )}
+
+              {s.status === "pago" && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     onClick={() => void marcar(s.id, "recusado")}

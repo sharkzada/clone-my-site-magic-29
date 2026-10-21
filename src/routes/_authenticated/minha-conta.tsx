@@ -49,7 +49,7 @@ function BotaoNovoAtestado({
 const TIPOS_CHAVE = ["CPF", "CNPJ", "E-mail", "Telefone", "Chave aleatória"];
 
 const STATUS_SAQUE: Record<string, string> = {
-  pendente: "Em processamento",
+  pendente: "Aguardando aprovação",
   processando: "Enviando Pix",
   pago: "Pago",
   recusado: "Recusado (valor estornado)",

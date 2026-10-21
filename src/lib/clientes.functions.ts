@@ -122,8 +122,14 @@ export const pagarSaqueHubpay = createServerFn({ method: "POST" })
           .from("saques")
           .update({ status: "pago" } as never)
           .eq("id", s.id);
+      } else if (situacaoLocal(r.status) === "cancelado" || situacaoLocal(r.status) === "expirado") {
+        await supabase
+          .from("saques")
+          .update({ status: "recusado" } as never)
+          .eq("id", s.id);
       }
-      return { ok: true };
+      // PENDING: fica "processando" até o webhook (ou até alguém sincronizar).
+      return { ok: true, statusHubpay: r.status };
     } catch (e) {
       // Gateway recusou na hora: volta para pendente (nada foi transferido).
       await supabase
@@ -132,6 +138,53 @@ export const pagarSaqueHubpay = createServerFn({ method: "POST" })
         .eq("id", s.id);
       throw e;
     }
+  });
+
+/** Confere na HubPay um saque preso em "processando" e atualiza pago/recusado. */
+export const sincronizarSaqueHubpay = createServerFn({ method: "POST" })
+  .middleware([exigir2fa])
+  .inputValidator((input: { id: string }) => ({ id: String(input?.id ?? "") }))
+  .handler(async ({ data, context }) => {
+    await exigirAdmin(context.supabase, context.userId);
+    const supabase = await clienteAdmin();
+    const { data: linha, error } = await supabase
+      .from("saques")
+      .select("id,status")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!linha) throw new Error("Saque não encontrado.");
+    const atual = String((linha as { status: string }).status);
+    if (atual !== "processando" && atual !== "pendente") {
+      return { ok: true, status: atual, mensagem: "Saque já finalizado." };
+    }
+    const { consultarStatusSaqueHubpay, situacaoLocal } = await import("./pagamentos.server");
+    const remoto = await consultarStatusSaqueHubpay(data.id);
+    if (!remoto.encontrado) {
+      throw new Error("Hub Pay ainda não tem esse saque (ou a consulta falhou). Tente de novo em instantes.");
+    }
+    const st = situacaoLocal(remoto.status);
+    if (st === "pago") {
+      await supabase
+        .from("saques")
+        .update({ status: "pago" } as never)
+        .eq("id", data.id)
+        .in("status", ["pendente", "processando"]);
+      return { ok: true, status: "pago", mensagem: "Pix confirmado na Hub Pay — marcado como pago." };
+    }
+    if (st === "cancelado" || st === "expirado") {
+      await supabase
+        .from("saques")
+        .update({ status: "recusado" } as never)
+        .eq("id", data.id)
+        .in("status", ["pendente", "processando"]);
+      return { ok: true, status: "recusado", mensagem: "Hub Pay recusou — saque marcado como recusado." };
+    }
+    return {
+      ok: true,
+      status: atual,
+      mensagem: `Hub Pay ainda em ${remoto.status}. Continua processando.`,
+    };
   });
 
 function novoCodigo() {
