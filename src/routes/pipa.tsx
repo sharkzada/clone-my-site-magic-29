@@ -81,6 +81,7 @@ import { AtestadoPersonalizadoPainel } from "@/components/admin/AtestadoPersonal
 import { OperadoresPainel } from "@/components/admin/OperadoresPainel";
 import { ChatEquipe } from "@/components/admin/ChatEquipe";
 import { SaquesPainel } from "@/components/admin/SaquesPainel";
+import { EncaminhamentosPainel } from "@/components/admin/EncaminhamentosPainel";
 import { useModeloPorId, MODELO_PADRAO, PLACEHOLDERS } from "@/lib/modelos";
 import { useNomesOperadores } from "@/lib/operadores";
 
@@ -376,6 +377,7 @@ const ABAS = [
   { chave: "personalizavel", rotulo: "Personalizável" },
   { chave: "atestado-rj", rotulo: "Atestado RJ" },
   { chave: "personalizado", rotulo: "Atestado personalizado" },
+  { chave: "encaminhamentos", rotulo: "Encaminhamentos" },
   { chave: "operadores", rotulo: "Operadores" },
   { chave: "chat", rotulo: "Chat" },
   { chave: "acessos", rotulo: "Acessos" },
@@ -702,6 +704,7 @@ function Painel({
         {aba === "personalizavel" && podeVerOperadores && <ModelosPainel ehAdmin={ehAdmin} />}
         {aba === "atestado-rj" && <AtestadoRjPainel />}
         {aba === "personalizado" && <AtestadoPersonalizadoPainel />}
+        {aba === "encaminhamentos" && <EncaminhamentosPainel />}
         {aba === "operadores" && (podeVerOperadores || ehOperador) && (
           <OperadoresPainel restrito={!podeVerOperadores} />
         )}

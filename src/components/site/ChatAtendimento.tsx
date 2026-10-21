@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Camera, ChevronLeft, ChevronRight, FileText, Headset, Loader2, LogOut, MessageCircle, Send, Sparkles as Estrela, X } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, ClipboardList, FileText, Headset, Loader2, LogOut, MessageCircle, Send, Sparkles as Estrela, X } from "lucide-react";
+import { criarEncaminhamento } from "@/lib/encaminhamentos.functions";
+import { TEXTO_DECLARACAO_PADRAO } from "@/lib/encaminhamento-tipos";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { notificar } from "@/lib/notificar";
 import { comprimirImagem } from "@/lib/imagem-chat";
@@ -17,7 +19,7 @@ const CHAVE_TOKEN = "validdoc_chat_token";
 const CHAVE_OP = "validdoc_op";
 const CHAVE_ATIVO = "validdoc_chat_ativo";
 
-type Canal = "atestado" | "suporte";
+type Canal = "atestado" | "suporte" | "encaminhamento";
 type Bot = { id: string; texto: string; acao?: "formulario" | "atendente" };
 
 type Pergunta = { chave: string; rotulo: string; texto: string; opcoes?: string[]; multi?: boolean; pular?: boolean };
@@ -39,7 +41,18 @@ const PERGUNTAS_PERSONALIZADO: Pergunta[] = [
   { chave: "finalidade", rotulo: "Para onde é", texto: "Para onde é o atestado personalizado?", opcoes: ["Escola / faculdade", "Trabalho", "Outro"] },
   { chave: "descricao", rotulo: "O que precisa", texto: "Descreva como você precisa do atestado (hospital, logo, textos, datas…). Se tiver um modelo, pode mandar foto pela câmera 📷.", pular: true },
 ];
-type Roteiro = { tipo: "padrao" | "personalizado"; perguntas: Pergunta[]; passo: number; respostas: Record<string, string>; selecionados: string[] };
+const PERGUNTAS_ENCAMINHAMENTO: Pergunta[] = [
+  { chave: "nome", rotulo: "Nome completo", texto: "Qual o nome completo do paciente para o encaminhamento / relatório médico?" },
+  { chave: "sexo", rotulo: "Sexo", texto: "Qual o sexo?", opcoes: ["F", "M", "N"] },
+  { chave: "cpf", rotulo: "CPF", texto: "Qual o CPF do paciente?" },
+];
+type Roteiro = {
+  tipo: "padrao" | "personalizado" | "encaminhamento";
+  perguntas: Pergunta[];
+  passo: number;
+  respostas: Record<string, string>;
+  selecionados: string[];
+};
 
 /** Abre o chat de qualquer lugar do site, opcionalmente com uma mensagem pronta. */
 export function abrirChat(opts: { mensagem?: string; operador?: string; canal?: Canal } = {}) {
@@ -108,8 +121,9 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0, onSair }: {
       setDicaArraste(false);
     }
   }
+  const abaAtiva: "atestado" | "suporte" = canal === "suporte" ? "suporte" : "atestado";
   const dxArrasto = (dx: number) =>
-    canal === "atestado" ? (dx < 0 ? dx : dx * 0.2) : dx > 0 ? dx : dx * 0.2;
+    abaAtiva === "atestado" ? (dx < 0 ? dx : dx * 0.2) : dx > 0 ? dx : dx * 0.2;
   function arrastoInicio(e: ReactPointerEvent) {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     // Evita seleção de texto/arrasto nativo atrapalharem o gesto lateral.
@@ -138,7 +152,7 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0, onSair }: {
     const info = arrastoInfo.current;
     arrastoInfo.current = null;
     if (info?.travado === "x" && Math.abs(dxArrasto(arrasto)) > 55) {
-      trocarCanal(canal === "atestado" ? "suporte" : "atestado");
+      trocarCanal(abaAtiva === "atestado" ? "suporte" : "atestado");
     }
     setArrasto(0);
   }
@@ -256,10 +270,10 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0, onSair }: {
   const falar = (texto: string, meu = false) =>
     setBot((b) => [...b, { id: crypto.randomUUID(), texto: meu ? texto + "\u0000" : texto }]);
 
-  async function iniciar(tipo: "padrao" | "personalizado") {
+  async function iniciar(tipo: "padrao" | "personalizado" | "encaminhamento") {
     const { data: s } = await supabase.auth.getSession();
     if (!s.session) {
-      falar("Para solicitar seu atestado você precisa entrar na sua conta (é rapidinho, só com o Google). Vou te levar para lá… 🔐");
+      falar("Para solicitar você precisa entrar na sua conta (é rapidinho, só com o Google). Vou te levar para lá… 🔐");
       setTimeout(() => {
         window.location.href = "/auth?voltar=" + encodeURIComponent("/minha-conta?novo=1");
       }, 1200);
@@ -270,6 +284,33 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0, onSair }: {
       setInicioNovaConversa(new Date().toISOString());
     }
     setBot([]);
+    if (tipo === "encaminhamento") {
+      canalRef.current = "encaminhamento";
+      setCanal("encaminhamento");
+      setMsgs([]);
+      ultimaEquipe.current = undefined;
+      divisorPronto.current = false;
+      vistoEm.current = localStorage.getItem("validdoc_visto_encaminhamento") ?? "";
+      setDivisorId(null);
+      falar("Solicitar encaminhamento", true);
+      falar(
+        "Perfeito! O encaminhamento / relatório médico é feito com o médico pelo chat. Vou pegar só os dados do paciente; o texto da declaração o suporte edita no painel.",
+      );
+      falar(PERGUNTAS_ENCAMINHAMENTO[0]!.texto);
+      setRoteiro({ tipo, perguntas: PERGUNTAS_ENCAMINHAMENTO, passo: 0, respostas: {}, selecionados: [] });
+      void chamar().catch(() => {});
+      return;
+    }
+    if (canalRef.current === "encaminhamento") {
+      canalRef.current = "atestado";
+      setCanal("atestado");
+      setMsgs([]);
+      ultimaEquipe.current = undefined;
+      divisorPronto.current = false;
+      vistoEm.current = localStorage.getItem("validdoc_visto_atestado") ?? "";
+      setDivisorId(null);
+      void chamar().catch(() => {});
+    }
     const perguntas = tipo === "padrao" ? PERGUNTAS_BASE : [...PERGUNTAS_PERSONALIZADO, ...PERGUNTAS_BASE];
     falar(tipo === "padrao" ? "Fazer meu atestado!" : "Atestado personalizado!", true);
     falar(
@@ -318,6 +359,36 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0, onSair }: {
       return;
     }
     setRoteiro(null);
+    if (roteiro.tipo === "encaminhamento") {
+      setEnviando(true);
+      try {
+        canalRef.current = "encaminhamento";
+        setCanal("encaminhamento");
+        const enc = await criarEncaminhamento({
+          data: {
+            pacienteNome: respostas["nome"] ?? "",
+            pacienteSexo: respostas["sexo"] ?? "",
+            pacienteCpf: (respostas["cpf"] ?? "").replace(/\D/g, ""),
+            textoDeclaracao: TEXTO_DECLARACAO_PADRAO,
+          },
+        });
+        const resumo = [
+          "🩺 PEDIDO DE ENCAMINHAMENTO / RELATÓRIO MÉDICO",
+          `Código: ${enc.codigo}`,
+          ...roteiro.perguntas.map((p) => `${p.rotulo}: ${respostas[p.chave] ?? "—"}`),
+          "Aguardando o médico/suporte editar a declaração e emitir no painel.",
+        ].join("\n");
+        await chamar(resumo, true);
+        falar(
+          `Prontinho! ✅ Encaminhamento registrado com o código ${enc.codigo}. O médico/suporte vai revisar o texto e emitir. Depois você consulta em /consulta-documento com esse código.`,
+        );
+      } catch {
+        falar("Não consegui registrar o encaminhamento agora. Tente de novo em instantes.");
+      } finally {
+        setEnviando(false);
+      }
+      return;
+    }
     const personalizado = roteiro.tipo === "personalizado";
     const resumo = [
       personalizado ? "⭐ PEDIDO DE ATESTADO PERSONALIZADO" : "📋 PEDIDO DE ATESTADO",
@@ -335,8 +406,9 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0, onSair }: {
     }
   }
 
-  function opcao(tipo: "fazer" | "atendente" | "personalizado") {
+  function opcao(tipo: "fazer" | "atendente" | "personalizado" | "encaminhamento") {
     if (tipo === "atendente") return void falarComAtendente();
+    if (tipo === "encaminhamento") return void iniciar("encaminhamento");
     void iniciar(tipo === "fazer" ? "padrao" : "personalizado");
   }
 
@@ -485,18 +557,18 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0, onSair }: {
           <button
             key={c}
             onClick={() => { marcarArraste(); trocarCanal(c); }}
-            className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${canal === c ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+            className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${abaAtiva === c ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
           >
             <Ic className="size-3.5" /> {rot}
           </button>
         ))}
         <ChevronLeft
           aria-hidden
-          className={`anim-setinha-esq pointer-events-none absolute left-1 top-1/2 size-4 text-muted-foreground transition-opacity ${canal === "suporte" ? "opacity-70" : "opacity-0"}`}
+          className={`anim-setinha-esq pointer-events-none absolute left-1 top-1/2 size-4 text-muted-foreground transition-opacity ${abaAtiva === "suporte" ? "opacity-70" : "opacity-0"}`}
         />
         <ChevronRight
           aria-hidden
-          className={`anim-setinha-dir pointer-events-none absolute right-1 top-1/2 size-4 text-muted-foreground transition-opacity ${canal === "atestado" ? "opacity-70" : "opacity-0"}`}
+          className={`anim-setinha-dir pointer-events-none absolute right-1 top-1/2 size-4 text-muted-foreground transition-opacity ${abaAtiva === "atestado" ? "opacity-70" : "opacity-0"}`}
         />
       </div>
       <div className="relative flex-1 overflow-hidden bg-surface">
@@ -517,7 +589,9 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0, onSair }: {
           <div className="max-w-[80%] rounded-2xl rounded-tl-sm bg-background px-3 py-2 text-sm shadow-sm">
             {canal === "suporte"
               ? "Olá! 👋 Aqui é o suporte ValidDoc. Escreva sua dúvida (pagamento, conta, saque, atestado já feito…) que um atendente responde em instantes."
-              : "Olá! 👋 Vamos fazer seu atestado? Escolha uma opção abaixo que eu te faço as perguntas."}
+              : canal === "encaminhamento"
+                ? "Olá! 👋 Aqui você solicita o encaminhamento / relatório médico com o médico. Escolha a opção abaixo ou continue a conversa."
+                : "Olá! 👋 Vamos fazer seu atestado? Escolha uma opção abaixo que eu te faço as perguntas."}
           </div>
         )}
         {mensagensVisiveis.map((m) => (
@@ -734,12 +808,15 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0, onSair }: {
           </button>
         </div>
       )}
-      {canal === "atestado" && !roteiro && (!pedido || pedido.codigo === ocultarPedido) && <div className="flex flex-wrap gap-1.5 border-t border-border bg-background px-2 pt-2">
+      {(canal === "atestado" || canal === "encaminhamento") && !roteiro && (!pedido || pedido.codigo === ocultarPedido) && <div className="flex flex-wrap gap-1.5 border-t border-border bg-background px-2 pt-2">
         <button onClick={() => opcao("fazer")} className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary">
           <FileText className="size-3.5" /> Fazer meu atestado!
         </button>
         <button onClick={() => opcao("personalizado")} className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary">
           <Estrela className="size-3.5" /> Atestado personalizado!
+        </button>
+        <button onClick={() => opcao("encaminhamento")} className="flex shrink-0 items-center gap-1 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary">
+          <ClipboardList className="size-3.5" /> Solicitar encaminhamento
         </button>
       </div>}
       <form

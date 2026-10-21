@@ -32,14 +32,20 @@ export type ConversaResumo = {
   aguardando: boolean;
   atendente_pedido_em: string | null;
   personalizado: boolean;
-  canal: "atestado" | "suporte";
+  canal: "atestado" | "suporte" | "encaminhamento";
 };
+
+function normalizarCanal(v: unknown): "atestado" | "suporte" | "encaminhamento" {
+  if (v === "suporte") return "suporte";
+  if (v === "encaminhamento") return "encaminhamento";
+  return "atestado";
+}
 
 /** Chat do paciente/afiliado (com conta Google) ou convidado (token guardado no navegador). */
 export const chatPaciente = createServerFn({ method: "POST" })
   .inputValidator(
     (input: { token: string; jwt?: string; operador?: string; nome?: string; texto?: string; atendente?: boolean; imagem?: string; personalizado?: boolean; pedido?: Record<string, string>; canal?: string }) => ({
-      canal: input.canal === "suporte" ? "suporte" : "atestado",
+      canal: normalizarCanal(input.canal),
       pedido:
         input.pedido && typeof input.pedido === "object"
           ? Object.fromEntries(Object.entries(input.pedido).slice(0, 30).map(([k, val]) => [String(k).slice(0, 30), String(val ?? "").slice(0, 1000)]))
@@ -156,6 +162,28 @@ export const chatPaciente = createServerFn({ method: "POST" })
     if (data.pedido && data.canal === "atestado") {
       const id = await criarPedidoDoChat(db, data.pedido, conversa!, clienteId);
       if (id) conversa!.atestado_id = id;
+    }
+
+    // Liga o último encaminhamento sem conversa a este chat (pedido via bot).
+    if (data.canal === "encaminhamento" && clienteId && conversa) {
+      const { data: enc } = await db
+        .from("encaminhamentos")
+        .select("id")
+        .eq("cliente_id", clienteId)
+        .is("conversa_id", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (enc) {
+        await db
+          .from("encaminhamentos")
+          .update({ conversa_id: conversa.id } as never)
+          .eq("id", (enc as { id: string }).id);
+        await db
+          .from("conversas")
+          .update({ encaminhamento_id: (enc as { id: string }).id } as never)
+          .eq("id", conversa.id);
+      }
     }
 
     if (data.texto || data.imagem) {
@@ -302,7 +330,7 @@ export const listarConversas = createServerFn({ method: "POST" })
         aguardando: Boolean(c.aguardando_atendente),
         atendente_pedido_em: c.atendente_pedido_em ?? null,
         personalizado: Boolean(c.personalizado),
-        canal: (c as { canal?: string }).canal === "suporte" ? "suporte" : "atestado",
+        canal: normalizarCanal((c as { canal?: string }).canal),
       } satisfies ConversaResumo;
     });
     return lista.sort((a, b) => Number(b.aguardando) - Number(a.aguardando));
