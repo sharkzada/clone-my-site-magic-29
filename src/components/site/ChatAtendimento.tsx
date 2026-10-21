@@ -8,6 +8,7 @@ import { notificar } from "@/lib/notificar";
 import { comprimirImagem } from "@/lib/imagem-chat";
 import { AvisoNotificacoes } from "./AvisoNotificacoes";
 import { PedidoChatCard } from "./PedidoChatCard";
+import { EncaminhamentoPedidoCard } from "./EncaminhamentoPedidoCard";
 import { supabase } from "@/integrations/supabase/client";
 import { chatPaciente, type MensagemChat } from "@/lib/chat.functions";
 import { HOSPITAIS } from "@/lib/hospitais";
@@ -96,11 +97,18 @@ export function ChatAtendimento({
   const [bot, setBot] = useState<Bot[]>([]);
   const [naoLidas, setNaoLidas] = useState(0);
   const [pedido, setPedido] = useState<{ codigo: string; pago: boolean } | null>(null);
+  const [encaminhamento, setEncaminhamento] = useState<{
+    codigo: string;
+    pago: boolean;
+    validado: boolean;
+  } | null>(null);
   const navigate = useNavigate();
   const [ocultarPedido, setOcultarPedido] = useState<string | null>(null);
+  const [ocultarEncaminhamento, setOcultarEncaminhamento] = useState<string | null>(null);
   const [inicioNovaConversa, setInicioNovaConversa] = useState<string | null>(null);
   const [logado, setLogado] = useState(false);
   const pagoAntes = useRef<boolean | null>(null);
+  const encPagoAntes = useRef<boolean | null>(null);
   const [roteiro, setRoteiro] = useState<Roteiro | null>(null);
   const [cidadeUfSel, setCidadeUfSel] = useState("");
   const [cidadeSel, setCidadeSel] = useState("");
@@ -245,6 +253,14 @@ export function ChatAtendimento({
       if (pagoAntes.current === false && r.pedido.pago) notificar("Pagamento confirmado!", "Seu atestado original já está no chat e fica salvo no Histórico de atestados da sua conta.");
       pagoAntes.current = r.pedido.pago;
     }
+    setEncaminhamento(r.encaminhamento ?? null);
+    if (r.encaminhamento) {
+      const liberado = r.encaminhamento.pago || r.encaminhamento.validado;
+      if (encPagoAntes.current === false && liberado) {
+        notificar("Relatório validado!", "QR e código CFMP já valem na consulta pública.");
+      }
+      encPagoAntes.current = liberado;
+    }
     setOperador(r.operador);
     setAguardando(r.aguardando);
   }, []);
@@ -328,6 +344,10 @@ export function ChatAtendimento({
       setOcultarPedido(pedido.codigo);
       setInicioNovaConversa(new Date().toISOString());
     }
+    if (encaminhamento) {
+      setOcultarEncaminhamento(encaminhamento.codigo);
+      setInicioNovaConversa(new Date().toISOString());
+    }
     setBot([]);
     if (tipo === "encaminhamento") {
       canalRef.current = "encaminhamento";
@@ -339,7 +359,7 @@ export function ChatAtendimento({
       setDivisorId(null);
       falar("Solicitar encaminhamento", true);
       falar(
-        "Perfeito! Vou registrar o pedido de encaminhamento / relatório médico. O suporte médico recebe primeiro, edita a declaração no painel e encaminha para o médico emitir. Preciso só dos dados do paciente.",
+        "Perfeito! Vou registrar o pedido de encaminhamento / relatório médico. Você já recebe a prévia na hora; o QR e o código só liberam depois do pagamento ou da validação do médico no painel. Preciso só dos dados do paciente.",
       );
       falar(PERGUNTAS_ENCAMINHAMENTO[0]!.texto);
       setRoteiro({ tipo, perguntas: PERGUNTAS_ENCAMINHAMENTO, passo: 0, respostas: {}, selecionados: [] });
@@ -421,11 +441,11 @@ export function ChatAtendimento({
           "🩺 PEDIDO DE ENCAMINHAMENTO / RELATÓRIO MÉDICO",
           `Código: ${enc.codigo}`,
           ...roteiro.perguntas.map((p) => `${p.rotulo}: ${respostas[p.chave] ?? "—"}`),
-          "Aguardando o médico/suporte editar a declaração e emitir no painel.",
+          "Prévia liberada no chat. QR/código só após pagamento ou validação do médico.",
         ].join("\n");
         await chamar(resumo, true);
         falar(
-          `Prontinho! ✅ Encaminhamento registrado com o código ${enc.codigo}. O médico/suporte vai revisar o texto e emitir. Depois você consulta em /consulta-documento com esse código.`,
+          `Prontinho! ✅ Encaminhamento ${enc.codigo} registrado. Veja a prévia abaixo (com marca d'água). Pode pagar agora — assim que o Pix confirmar, o documento valida sozinho. Se não pagar, o médico valida manualmente no painel depois da conversa.`,
         );
       } catch {
         falar("Não consegui registrar o encaminhamento agora. Tente de novo em instantes.");
@@ -745,6 +765,18 @@ export function ChatAtendimento({
             onIncorreto={() => void chamar(`⚠️ A prévia do pedido ${pedido.codigo} não está correta. Preciso de ajuda de um atendente.`, true).catch(() => {})}
           />
         )}
+        {canal === "encaminhamento" &&
+          encaminhamento &&
+          encaminhamento.codigo !== ocultarEncaminhamento && (
+            <EncaminhamentoPedidoCard
+              key={encaminhamento.codigo}
+              codigo={encaminhamento.codigo}
+              pago={encaminhamento.pago}
+              validado={encaminhamento.validado}
+              logado={logado}
+              onAtualizado={() => void chamar().catch(() => {})}
+            />
+          )}
         {embutido && (
           <button
             type="button"

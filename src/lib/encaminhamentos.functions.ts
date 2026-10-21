@@ -1,13 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { exigir2fa } from "./exigir-2fa";
-import { clienteAdmin, exigirAdmin, exigirEquipe } from "./atestados.server";
+import { clienteAdmin, exigirEquipe } from "./atestados.server";
 import {
   CODIGO_ENCAMINHAMENTO_DEMO,
   encaminhamentoDemo,
   gerarCodigoEncaminhamento,
   MEDICO_PADRAO,
   TEXTO_DECLARACAO_PADRAO,
+  VALOR_ENCAMINHAMENTO_PADRAO,
   type Encaminhamento,
 } from "./encaminhamento-tipos";
 
@@ -63,6 +64,8 @@ export const criarEncaminhamento = createServerFn({ method: "POST" })
       ...MEDICO_PADRAO,
       cliente_id: context.userId,
       conversa_id: data.conversaId,
+      valor: VALOR_ENCAMINHAMENTO_PADRAO,
+      pagamento_status: "nao_iniciado",
     };
 
     const { data: criado, error } = await supabase
@@ -191,17 +194,72 @@ export const consultarEncaminhamento = createServerFn({ method: "POST" })
     return { encontrado: true as const, emitido: true as const, ...(linha as Encaminhamento) };
   });
 
-/** Emite rapidamente (admin). */
+/**
+ * Valida (libera QR/código na consulta) ou revoga — equipe, igual aos atestados.
+ * status "emitido" = validado publicamente.
+ */
+export const definirStatusEncaminhamento = createServerFn({ method: "POST" })
+  .middleware([exigir2fa])
+  .inputValidator((input: { id: string; status: string }) => ({
+    id: limpar(input?.id, 40),
+    status: limpar(input?.status, 20),
+  }))
+  .handler(async ({ data, context }) => {
+    await exigirEquipe(context.supabase, context.userId);
+    if (!["pendente", "emitido", "cancelado"].includes(data.status)) {
+      throw new Error("Status inválido.");
+    }
+    const supabase = await clienteAdmin();
+    const campos: Record<string, unknown> = { status: data.status };
+    if (data.status === "emitido") {
+      campos.emitido_em = new Date().toISOString();
+      if (!campos.data_emissao) campos.data_emissao = hojeIso();
+    } else {
+      campos.emitido_em = null;
+    }
+    const { error } = await supabase
+      .from("encaminhamentos")
+      .update(campos as never)
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Atalho: validar documento (libera QR/código). */
 export const emitirEncaminhamento = createServerFn({ method: "POST" })
   .middleware([exigir2fa])
   .inputValidator((input: { id: string }) => ({ id: limpar(input?.id, 40) }))
   .handler(async ({ data, context }) => {
-    await exigirAdmin(context.supabase, context.userId);
+    await exigirEquipe(context.supabase, context.userId);
     const supabase = await clienteAdmin();
     const { error } = await supabase
       .from("encaminhamentos")
-      .update({ status: "emitido", emitido_em: new Date().toISOString() } as never)
+      .update({ status: "emitido", emitido_em: new Date().toISOString(), data_emissao: hojeIso() } as never)
       .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+/** Busca encaminhamento do cliente (chat / conta) — prévia sempre; original se pago ou validado. */
+export const meuEncaminhamento = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { codigo: string }) => ({
+    codigo: limpar(input?.codigo, 40).toUpperCase().replace(/\s+/g, ""),
+  }))
+  .handler(async ({ data, context }) => {
+    if (!data.codigo) return null;
+    const supabase = await clienteAdmin();
+    const { data: linha } = await supabase
+      .from("encaminhamentos")
+      .select("*")
+      .eq("codigo", data.codigo)
+      .eq("cliente_id", context.userId)
+      .maybeSingle();
+    if (!linha) return null;
+    const enc = linha as Encaminhamento;
+    return {
+      campos: enc,
+      pago: enc.pagamento_status === "pago",
+      validado: enc.status === "emitido",
+    };
   });

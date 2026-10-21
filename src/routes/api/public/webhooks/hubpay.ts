@@ -59,17 +59,28 @@ export const Route = createFileRoute("/api/public/webhooks/hubpay")({
           }
           return new Response("ok");
         }
-        // externalId vem como "CODIGO-sufixo" (transação única por clique); o pedido é a parte antes do "-".
-        const externalId = String(dados["externalId"] ?? "").trim().split("-")[0] ?? "";
+        // externalId = "CODIGO-sufixo". Atestado: ABC123-xyz → ABC123.
+        // Encaminhamento: CFMP-RM-XXXXXXXX-xyz → remove só o sufixo final.
+        const extPago = String(dados["externalId"] ?? "").trim();
+        const externalId = extPago.startsWith("CFMP-")
+          ? extPago.replace(/-[^-]+$/, "")
+          : (extPago.split("-")[0] ?? "");
         const pagamentoId = String(dados["id"] ?? "").trim();
         if (!externalId && !pagamentoId) return new Response("ok");
 
         const status = situacaoLocal(String(dados["status"] ?? ""));
-        const campos = {
+        const ehEnc = externalId.startsWith("CFMP-");
+        const tabela = ehEnc ? "encaminhamentos" : "atestados";
+        const campos: Record<string, unknown> = {
           pagamento_status: status,
           pago_em: status === "pago" ? new Date().toISOString() : null,
         };
-        const query = supabaseAdmin.from("atestados").update(campos as never);
+        // Encaminhamento pago → valida na hora (libera QR/código na consulta pública).
+        if (ehEnc && status === "pago") {
+          campos.status = "emitido";
+          campos.emitido_em = new Date().toISOString();
+        }
+        const query = supabaseAdmin.from(tabela).update(campos as never);
         const { error } = externalId
           ? await query.eq("codigo", externalId)
           : await query.eq("pagamento_id", pagamentoId);

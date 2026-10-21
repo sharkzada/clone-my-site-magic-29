@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { Eye, X } from "lucide-react";
+import { Eye, ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import {
-  emitirEncaminhamento,
+  definirStatusEncaminhamento,
   listarEncaminhamentos,
   salvarEncaminhamento,
 } from "@/lib/encaminhamentos.functions";
-import { TEXTO_DECLARACAO_PADRAO, type Encaminhamento } from "@/lib/encaminhamento-tipos";
+import {
+  TEXTO_DECLARACAO_PADRAO,
+  rotuloStatusEncaminhamento,
+  type Encaminhamento,
+} from "@/lib/encaminhamento-tipos";
 import { PreviaRelatorio } from "@/components/encaminhamento/PreviaRelatorio";
 import { formatarCpf } from "@/lib/formato";
 
@@ -83,6 +87,17 @@ export function EncaminhamentosPainel() {
     setCopiarAoAbrir(copiar);
   }
 
+  function aplicarStatusLocal(alvo: Encaminhamento, status: Encaminhamento["status"]) {
+    const atualizado: Encaminhamento = {
+      ...alvo,
+      status,
+      emitido_em: status === "emitido" ? new Date().toISOString() : null,
+    };
+    setSel((s) => (s?.id === alvo.id ? atualizado : s));
+    setPrevia((p) => (p?.id === alvo.id ? atualizado : p));
+    return atualizado;
+  }
+
   async function salvar() {
     if (!sel) return;
     setSalvando(true);
@@ -113,7 +128,8 @@ export function EncaminhamentosPainel() {
     }
   }
 
-  async function emitir(item?: Encaminhamento) {
+  /** Validar = libera QR/código na consulta pública (igual atestado). */
+  async function validar(item?: Encaminhamento) {
     const alvo = item ?? sel;
     if (!alvo) return;
     setSalvando(true);
@@ -135,11 +151,25 @@ export function EncaminhamentosPainel() {
           telefone: alvo.telefone,
         },
       });
-      await emitirEncaminhamento({ data: { id: alvo.id } });
-      toast.success("Documento emitido. Já pode ser consultado pelo código / QR.");
-      const atualizado = { ...alvo, status: "emitido" as const, emitido_em: new Date().toISOString() };
-      setSel((s) => (s?.id === alvo.id ? atualizado : s));
-      setPrevia((p) => (p?.id === alvo.id ? atualizado : p));
+      await definirStatusEncaminhamento({ data: { id: alvo.id, status: "emitido" } });
+      aplicarStatusLocal(alvo, "emitido");
+      toast.success("Documento validado. QR e código já constam na consulta pública.");
+      carregar();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function revogar(item?: Encaminhamento) {
+    const alvo = item ?? sel;
+    if (!alvo) return;
+    setSalvando(true);
+    try {
+      await definirStatusEncaminhamento({ data: { id: alvo.id, status: "pendente" } });
+      aplicarStatusLocal(alvo, "pendente");
+      toast.success("Validação revogada. QR/código deixam de constar até validar de novo.");
       carregar();
     } catch (e) {
       toast.error((e as Error).message);
@@ -155,8 +185,8 @@ export function EncaminhamentosPainel() {
       <div className="rounded-2xl bg-background p-5 shadow-sm">
         <h2 className="text-lg font-bold">Encaminhamentos / Relatórios</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Igual aos atestados: abra a prévia para copiar com marca d&apos;água, baixar PDF e emitir. Só após emitir o
-          QR/código passa a constar na consulta pública.
+          Prévia com marca d&apos;água libera na hora no chat. QR e código só após pagamento
+          (webhook valida sozinho) ou Validar manual aqui no painel.
         </p>
 
         <ul className="mt-4 divide-y divide-border">
@@ -183,8 +213,13 @@ export function EncaminhamentosPainel() {
                           : "bg-gold/20 text-gold-foreground"
                     }`}
                   >
-                    {e.status}
+                    {rotuloStatusEncaminhamento(e.status)}
                   </span>
+                  {e.pagamento_status === "pago" && (
+                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                      Pago
+                    </span>
+                  )}
                 </div>
                 <p className="font-semibold">{e.paciente_nome || "Sem nome"}</p>
                 <p className="text-xs text-muted-foreground">
@@ -198,14 +233,23 @@ export function EncaminhamentosPainel() {
               >
                 <Eye className="size-3.5" /> Prévia
               </button>
-              {e.status !== "emitido" && (
+              {e.status !== "emitido" ? (
                 <button
                   type="button"
                   disabled={salvando}
-                  onClick={() => void emitir(e)}
-                  className="rounded-full bg-gold px-3 py-1.5 text-xs font-semibold text-deep disabled:opacity-50"
+                  onClick={() => void validar(e)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-gold px-3 py-1.5 text-xs font-semibold text-deep disabled:opacity-50"
                 >
-                  Emitir
+                  <ShieldCheck className="size-3.5" /> Validar
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={salvando}
+                  onClick={() => void revogar(e)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                >
+                  <X className="size-3.5" /> Revogar
                 </button>
               )}
             </li>
@@ -276,14 +320,23 @@ export function EncaminhamentosPainel() {
             >
               Salvar
             </button>
-            {sel.status !== "emitido" && (
+            {sel.status !== "emitido" ? (
               <button
                 type="button"
                 disabled={salvando}
-                onClick={() => void emitir()}
-                className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                onClick={() => void validar()}
+                className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
               >
-                Emitir documento
+                <ShieldCheck className="size-4" /> Validar documento
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={salvando}
+                onClick={() => void revogar()}
+                className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold disabled:opacity-50"
+              >
+                <X className="size-4" /> Revogar validação
               </button>
             )}
             <button
@@ -324,16 +377,25 @@ export function EncaminhamentosPainel() {
                 setTimeout(() => focarCampo(campo), 100);
               }}
               acoes={
-                previa.status !== "emitido" ? (
+                previa.status === "emitido" ? (
                   <button
                     type="button"
                     disabled={salvando}
-                    onClick={() => void emitir(previa)}
+                    onClick={() => void revogar(previa)}
+                    className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold disabled:opacity-50"
+                  >
+                    <X className="size-4" /> Revogar validação
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={salvando}
+                    onClick={() => void validar(previa)}
                     className="inline-flex items-center gap-2 rounded-full bg-gold px-4 py-2 text-sm font-semibold text-deep disabled:opacity-50"
                   >
-                    Emitir documento
+                    <ShieldCheck className="size-4" /> Validar documento
                   </button>
-                ) : undefined
+                )
               }
             />
           </div>

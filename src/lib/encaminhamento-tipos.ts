@@ -1,5 +1,6 @@
 export type EncaminhamentoStatus = "pendente" | "emitido" | "cancelado";
 
+/** emitido = validado (QR/código liberados na consulta pública). */
 export type Encaminhamento = {
   id: string;
   codigo: string;
@@ -20,9 +21,20 @@ export type Encaminhamento = {
   conversa_id: string | null;
   emitido_em: string | null;
   created_at: string;
+  valor: number;
+  pagamento_status: string;
+  pagamento_id: string | null;
+  pix_qrcode: string | null;
+  pix_copia_cola: string | null;
+  pix_expira_em: string | null;
+  pago_em: string | null;
+  telefone_contato: string;
+  email: string;
+  operador_codigo: string | null;
 };
 
-/** Texto padrão alinhado ao PDF de referência (editável no painel por paciente). */
+export const VALOR_ENCAMINHAMENTO_PADRAO = 49.9;
+
 export const TEXTO_DECLARACAO_PADRAO =
   "Declaro que a paciente supracitada esta em acompanhamento psiquiatrico. Tem apresentado risos imotivados, hipobulia e isolamento social, além de crises de ansiedade e inquietacao, necessitando de vigilancia constante. Portanto, indico a necessidade de permanecer em casa, cumprindo seus compromissos de forma remota pelos proximos 30 dias.\nHD: F29 pela CID-10.";
 
@@ -36,7 +48,6 @@ export const MEDICO_PADRAO = {
   telefone: "(21) 98826-0806",
 };
 
-/** Código fixo para prévia da tela de consulta (sem precisar gravar no banco). */
 export const CODIGO_ENCAMINHAMENTO_DEMO = "CFMP-RM-DEMOTEST";
 
 export function encaminhamentoDemo(): Encaminhamento {
@@ -54,10 +65,19 @@ export function encaminhamentoDemo(): Encaminhamento {
     conversa_id: null,
     emitido_em: "2025-10-28T20:11:00.000Z",
     created_at: "2025-10-28T20:11:00.000Z",
+    valor: VALOR_ENCAMINHAMENTO_PADRAO,
+    pagamento_status: "pago",
+    pagamento_id: null,
+    pix_qrcode: null,
+    pix_copia_cola: null,
+    pix_expira_em: null,
+    pago_em: "2025-10-28T20:11:00.000Z",
+    telefone_contato: "",
+    email: "",
+    operador_codigo: null,
   };
 }
 
-/** Gera código no formato CFMP-RM-XXXXXXXX */
 export function gerarCodigoEncaminhamento() {
   const alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let s = "";
@@ -70,4 +90,10 @@ export function formatarDataBr(iso: string | null | undefined) {
   const [y, m, d] = iso.slice(0, 10).split("-");
   if (!y || !m || !d) return "—";
   return `${d}/${m}/${y}`;
+}
+
+export function rotuloStatusEncaminhamento(status: string) {
+  if (status === "emitido") return "Validado";
+  if (status === "cancelado") return "Cancelado";
+  return "Pendente";
 }

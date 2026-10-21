@@ -175,14 +175,16 @@ export const chatPaciente = createServerFn({ method: "POST" })
         .limit(1)
         .maybeSingle();
       if (enc) {
+        const encId = (enc as { id: string }).id;
         await db
           .from("encaminhamentos")
           .update({ conversa_id: conversa.id } as never)
-          .eq("id", (enc as { id: string }).id);
+          .eq("id", encId);
         await db
           .from("conversas")
-          .update({ encaminhamento_id: (enc as { id: string }).id } as never)
+          .update({ encaminhamento_id: encId } as never)
           .eq("id", conversa.id);
+        (conversa as { encaminhamento_id?: string | null }).encaminhamento_id = encId;
       }
     }
 
@@ -216,6 +218,10 @@ export const chatPaciente = createServerFn({ method: "POST" })
       mensagens: (msgs ?? []) as unknown as MensagemChat[],
       aguardando: Boolean(conversa!.aguardando_atendente),
       pedido: await pedidoDaConversa(db, conversa!.atestado_id as string | null),
+      encaminhamento: await encaminhamentoDaConversa(
+        db,
+        (conversa as { encaminhamento_id?: string | null }).encaminhamento_id ?? null,
+      ),
     };
   });
 
@@ -224,6 +230,25 @@ async function pedidoDaConversa(db: Awaited<ReturnType<typeof clienteAdmin>>, id
   const { data } = await db.from("atestados").select("codigo,pagamento_status").eq("id", id).maybeSingle();
   if (!data) return null;
   return { codigo: data.codigo as string, pago: data.pagamento_status === "pago" };
+}
+
+async function encaminhamentoDaConversa(
+  db: Awaited<ReturnType<typeof clienteAdmin>>,
+  id: string | null,
+) {
+  if (!id) return null;
+  const { data } = await db
+    .from("encaminhamentos")
+    .select("codigo,pagamento_status,status,paciente_nome")
+    .eq("id", id)
+    .maybeSingle();
+  if (!data) return null;
+  return {
+    codigo: data.codigo as string,
+    pago: data.pagamento_status === "pago",
+    validado: data.status === "emitido",
+    paciente_nome: (data.paciente_nome as string) || "",
+  };
 }
 
 async function criarPedidoDoChat(
