@@ -21,6 +21,10 @@ export type DadosRelatorio = Pick<
   | "emitido_em"
 >;
 
+/**
+ * Relatório Médico — layout fiel ao PDF/foto CFM.
+ * Único por documento: QR, código CFMP e link de consulta.
+ */
 export function RelatorioMedicoDocumento({
   dados,
   marcaDagua = false,
@@ -39,7 +43,8 @@ export function RelatorioMedicoDocumento({
       .then(({ default: QRCode }) =>
         QRCode.toDataURL(urlConsulta, {
           margin: 0,
-          width: 240,
+          width: 320,
+          errorCorrectionLevel: "M",
           color: { dark: "#000000", light: "#ffffff" },
         }),
       )
@@ -67,7 +72,7 @@ export function RelatorioMedicoDocumento({
           onEditarCampo(campo);
         }}
         onKeyDown={(e) => e.key === "Enter" && onEditarCampo(campo)}
-        className={`cursor-pointer rounded-sm outline-dashed outline-1 outline-transparent transition hover:bg-emerald-50 hover:outline-emerald-600/50 ${className}`}
+        className={`cursor-pointer rounded-sm outline-dashed outline-1 outline-transparent hover:bg-emerald-50/80 hover:outline-emerald-600/40 ${className}`}
       >
         {children}
       </span>
@@ -76,138 +81,294 @@ export function RelatorioMedicoDocumento({
 
   const dataEmissao = formatarDataBr(dados.data_emissao);
   const emitido = dados.emitido_em ? new Date(dados.emitido_em) : new Date();
-  const dataAssinatura = emitido.toLocaleDateString("pt-BR", {
+  const dataHoraAssinatura = `${emitido.toLocaleDateString("pt-BR", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
-  });
-  const horaAssinatura = emitido.toLocaleTimeString("pt-BR", {
+  })} ${emitido.toLocaleTimeString("pt-BR", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-  });
+  })}`;
+
+  const linha = {
+    margin: 0,
+    padding: 0,
+  } as const;
 
   return (
     <div
-      className="relative flex aspect-[1/1.414] w-full flex-col overflow-hidden bg-white p-[5.5%] text-black shadow-sm ring-1 ring-border"
-      style={{ containerType: "inline-size", fontFamily: "Arial, Helvetica, sans-serif" }}
+      className="relatorio-medico-doc relative w-full overflow-hidden bg-white text-black"
+      style={{
+        containerType: "inline-size",
+        aspectRatio: "210 / 297",
+        fontFamily: "Arial, Helvetica, sans-serif",
+        boxSizing: "border-box",
+        padding: "6% 6.5% 4.5%",
+        color: "#000",
+      }}
     >
       {marcaDagua && (
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center">
-          <span className="-rotate-45 text-[8cqw] font-bold uppercase text-red-500/30">Prévia</span>
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+          <span
+            style={{
+              transform: "rotate(-45deg)",
+              fontSize: "10cqw",
+              fontWeight: 700,
+              color: "rgba(220,38,38,0.2)",
+              letterSpacing: "0.1em",
+            }}
+          >
+            PRÉVIA
+          </span>
         </div>
       )}
 
-      <div className="relative z-10 flex flex-1 flex-col text-[2.55cqw] leading-snug">
-        <div className="mb-[2.2cqw] flex justify-center">
-          <div className="border border-black px-[3.2cqw] py-[0.7cqw] text-[3.1cqw] font-bold tracking-wide">
-            RELATÓRIO MÉDICO
-          </div>
-        </div>
-
-        <div className="flex justify-between gap-[2cqw]">
-          <div className="min-w-0 flex-1 space-y-[0.35cqw]">
-            <p>
-              <span className="font-bold">Consultorio</span>{" "}
-              <Zona campo="consultorio">{dados.consultorio || "\u00a0"}</Zona>
-            </p>
-            <p>
-              <span className="font-bold">Endereço:</span>{" "}
-              <Zona campo="endereco">{dados.endereco || "—"}</Zona>
-            </p>
-            <p>
-              <span className="font-bold">Telefone:</span>{" "}
-              <Zona campo="telefone">{dados.telefone || "—"}</Zona>
-            </p>
-            <p className="pt-[1.4cqw] font-bold text-[#1f7a3a]">
-              <Zona campo="medico_nome">Dr(a). {dados.medico_nome}</Zona>
-            </p>
-            <p className="text-[2.35cqw]">
-              <Zona campo="especialidade">{dados.especialidade}</Zona>
-            </p>
-          </div>
-          <div className="shrink-0 space-y-[0.35cqw] text-right">
-            <p>
-              <span className="font-bold">Data de emissão:</span>{" "}
-              <Zona campo="data_emissao">{dataEmissao}</Zona>
-            </p>
-            <p>
-              <span className="font-bold">CRM:</span>{" "}
-              <Zona campo="medico_crm">{dados.medico_crm}</Zona> -{" "}
-              <Zona campo="medico_uf">{dados.medico_uf}</Zona>
-            </p>
-          </div>
-        </div>
-
-        <hr className="my-[1.8cqw] border-t border-black" />
-
-        <div className="space-y-[0.5cqw]">
-          <p>
-            <span className="font-bold">Paciente:</span>{" "}
-            <Zona campo="paciente_nome" className="font-semibold">
-              {dados.paciente_nome || "—"}
-            </Zona>
-          </p>
-          <p>
-            <span className="font-bold">Sexo:</span>{" "}
-            <Zona campo="paciente_sexo">{dados.paciente_sexo || "—"}</Zona>
-            <span className="inline-block w-[3cqw]" />
-            <span className="font-bold">CPF:</span>{" "}
-            <Zona campo="paciente_cpf">
-              {dados.paciente_cpf ? formatarCpf(dados.paciente_cpf) : "—"}
-            </Zona>
-          </p>
-        </div>
-
-        <hr className="my-[1.8cqw] border-t border-black" />
-
-        <Zona
-          campo="texto_declaracao"
-          className="block flex-1 whitespace-pre-wrap text-justify text-[2.65cqw] leading-[1.45]"
+      {/* Quadrado do título — igual ao original */}
+      <div style={{ display: "flex", justifyContent: "center", marginBottom: "3.5cqw" }}>
+        <div
+          style={{
+            border: "2px solid #000",
+            padding: "1cqw 4.5cqw",
+            fontSize: "3.5cqw",
+            fontWeight: 700,
+            letterSpacing: "0.06em",
+            lineHeight: 1.15,
+            textAlign: "center",
+            boxSizing: "border-box",
+          }}
         >
-          {dados.texto_declaracao || "—"}
-        </Zona>
+          RELATÓRIO MÉDICO
+        </div>
+      </div>
 
-        <div className="mt-auto flex items-end justify-between gap-[1.5cqw] pt-[2.5cqw]">
-          <div className="w-[28%] shrink-0">
-            <div className="bg-[#1a3a6b] px-[1cqw] py-[0.9cqw] text-center text-white">
-              <img
-                src={icpBrasil.url}
-                alt="ICP Brasil"
-                className="mx-auto mb-[0.4cqw] h-[5cqw] w-auto brightness-0 invert"
-              />
-              <p className="text-[1.45cqw] font-bold uppercase leading-tight tracking-wide">
-                Assinatura eletrônica qualificada
-              </p>
-              <p className="mt-[0.3cqw] text-[1.2cqw] leading-tight opacity-95">
-                Conforme MP 2.200-2/01 e Lei 14.063/20.
-              </p>
-            </div>
-          </div>
+      {/* Linha 1: Consultorio ………… Data de emissão */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "baseline",
+          gap: "2cqw",
+          fontSize: "2.4cqw",
+          lineHeight: 1.35,
+        }}
+      >
+        <p style={linha}>
+          <b>Consultorio</b> <Zona campo="consultorio">{dados.consultorio || "\u00a0"}</Zona>
+        </p>
+        <p style={{ ...linha, flexShrink: 0, whiteSpace: "nowrap" }}>
+          <b>Data de emissão:</b> <Zona campo="data_emissao">{dataEmissao}</Zona>
+        </p>
+      </div>
 
-          <div className="min-w-0 flex-1 px-[0.5cqw] text-[1.55cqw] leading-snug text-neutral-800">
-            <p>
-              Relatório Médico assinado digitalmente por {dados.medico_nome} em {dataAssinatura}{" "}
-              {horaAssinatura}, conforme MP nº 2.200-2/2001, Resolução Nº CFM 2.299/2021 e Resolução
-              CFM Nº 2.381/2024.
-            </p>
-            <p className="mt-[0.6cqw]">
-              O documento médico poderá ser validado em https://validar.iti.gov.br.
-            </p>
-            <p className="mt-[0.4cqw]">Acesse o documento em:</p>
-            <p className="break-all text-[1.4cqw] text-blue-800 underline">{urlConsulta}</p>
-          </div>
+      <p style={{ ...linha, marginTop: "0.4cqw", fontSize: "2.4cqw", lineHeight: 1.35 }}>
+        <b>Endereço:</b> <Zona campo="endereco">{dados.endereco || "—"}</Zona>
+      </p>
+      <p style={{ ...linha, marginTop: "0.4cqw", fontSize: "2.4cqw", lineHeight: 1.35 }}>
+        <b>Telefone:</b> <Zona campo="telefone">{dados.telefone || "—"}</Zona>
+      </p>
 
-          <div className="flex w-[22%] shrink-0 flex-col items-center">
-            {qr ? (
-              <img src={qr} alt="QR Code" className="size-[14cqw]" />
-            ) : (
-              <div className="size-[14cqw] bg-neutral-100" />
-            )}
-            <p className="mt-[0.5cqw] text-center text-[1.85cqw] font-bold tracking-wide">
-              {dados.codigo}
-            </p>
+      {/* Médico (verde) ………… CRM */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "baseline",
+          gap: "2cqw",
+          marginTop: "2.2cqw",
+        }}
+      >
+        <p
+          style={{
+            ...linha,
+            fontWeight: 700,
+            color: "#1f8a3a",
+            fontSize: "2.55cqw",
+            lineHeight: 1.3,
+          }}
+        >
+          <Zona campo="medico_nome">Dr(a). {dados.medico_nome}</Zona>
+        </p>
+        <p style={{ ...linha, flexShrink: 0, fontSize: "2.4cqw", whiteSpace: "nowrap" }}>
+          <b>CRM:</b> <Zona campo="medico_crm">{dados.medico_crm}</Zona>
+          {" - "}
+          <Zona campo="medico_uf">{dados.medico_uf}</Zona>
+        </p>
+      </div>
+      <p style={{ ...linha, marginTop: "0.3cqw", fontSize: "2.35cqw", lineHeight: 1.3 }}>
+        <Zona campo="especialidade">{dados.especialidade}</Zona>
+      </p>
+
+      {/* Barra paciente: linha — Paciente/Sexo — CPF — linha */}
+      <hr style={{ border: "none", borderTop: "1.5px solid #000", margin: "2.6cqw 0 1.6cqw" }} />
+
+      <div style={{ fontSize: "2.5cqw", lineHeight: 1.4 }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "baseline",
+            gap: "2cqw",
+          }}
+        >
+          <p style={{ ...linha, minWidth: 0 }}>
+            <b>Paciente:</b>{" "}
+            <Zona campo="paciente_nome">{dados.paciente_nome || "—"}</Zona>
+          </p>
+          <p style={{ ...linha, flexShrink: 0, whiteSpace: "nowrap" }}>
+            <b>Sexo:</b> <Zona campo="paciente_sexo">{dados.paciente_sexo || "—"}</Zona>
+          </p>
+        </div>
+        <p style={{ ...linha, marginTop: "0.55cqw" }}>
+          <b>CPF:</b>{" "}
+          <Zona campo="paciente_cpf">
+            {dados.paciente_cpf ? formatarCpf(dados.paciente_cpf) : "—"}
+          </Zona>
+        </p>
+      </div>
+
+      <hr style={{ border: "none", borderTop: "1.5px solid #000", margin: "1.6cqw 0 2.4cqw" }} />
+
+      {/* Declaração */}
+      <div
+        role={onEditarCampo ? "button" : undefined}
+        tabIndex={onEditarCampo ? 0 : undefined}
+        onClick={onEditarCampo ? () => onEditarCampo("texto_declaracao") : undefined}
+        onKeyDown={
+          onEditarCampo
+            ? (e) => e.key === "Enter" && onEditarCampo("texto_declaracao")
+            : undefined
+        }
+        style={{
+          fontSize: "2.65cqw",
+          lineHeight: 1.48,
+          textAlign: "justify",
+          whiteSpace: "pre-wrap",
+          minHeight: "32cqw",
+          cursor: onEditarCampo ? "pointer" : undefined,
+        }}
+      >
+        {dados.texto_declaracao || "—"}
+      </div>
+
+      {/* Rodapé fixo no rodapé da página */}
+      <div
+        style={{
+          position: "absolute",
+          left: "6.5%",
+          right: "6.5%",
+          bottom: "4%",
+          display: "flex",
+          alignItems: "flex-end",
+          gap: "1.8cqw",
+        }}
+      >
+        {/* ICP — caixa azul como no original */}
+        <div
+          style={{
+            width: "24%",
+            flexShrink: 0,
+            background: "#163a6b",
+            color: "#fff",
+            padding: "1.1cqw 0.9cqw 1.2cqw",
+            textAlign: "center",
+            boxSizing: "border-box",
+          }}
+        >
+          <img
+            src={icpBrasil.url}
+            alt="ICP Brasil"
+            style={{
+              height: "5.2cqw",
+              width: "auto",
+              margin: "0 auto 0.55cqw",
+              display: "block",
+              filter: "brightness(0) invert(1)",
+            }}
+          />
+          <div
+            style={{
+              fontSize: "1.45cqw",
+              fontWeight: 700,
+              lineHeight: 1.12,
+              textTransform: "uppercase",
+              letterSpacing: "0.01em",
+            }}
+          >
+            Assinatura eletrônica
+            <br />
+            qualificada
           </div>
+          <div style={{ marginTop: "0.5cqw", fontSize: "1.2cqw", lineHeight: 1.2 }}>
+            Conforme MP 2.200-2/01
+            <br />e Lei 14.063/20.
+          </div>
+        </div>
+
+        {/* Texto legal */}
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            fontSize: "1.5cqw",
+            lineHeight: 1.32,
+            color: "#000",
+            paddingBottom: "0.2cqw",
+          }}
+        >
+          <p style={linha}>
+            Relatório Médico assinado digitalmente por {dados.medico_nome} em {dataHoraAssinatura},
+            conforme MP nº 2.200-2/2001, Resolução Nº CFM 2.299/2021 e Resolução CFM Nº 2.381/2024.
+          </p>
+          <p style={{ ...linha, marginTop: "0.65cqw" }}>
+            O documento médico poderá ser validado em https://validar.iti.gov.br.
+          </p>
+          <p style={{ ...linha, marginTop: "0.5cqw" }}>Acesse o documento em:</p>
+          <p
+            style={{
+              ...linha,
+              marginTop: "0.15cqw",
+              color: "#0645ad",
+              wordBreak: "break-all",
+              fontSize: "1.35cqw",
+            }}
+          >
+            {urlConsulta}
+          </p>
+        </div>
+
+        {/* QR + código únicos deste documento */}
+        <div
+          style={{
+            width: "21%",
+            flexShrink: 0,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+          }}
+        >
+          {qr ? (
+            <img
+              src={qr}
+              alt={`QR ${dados.codigo}`}
+              style={{ width: "100%", aspectRatio: "1", display: "block", objectFit: "contain" }}
+            />
+          ) : (
+            <div style={{ width: "100%", aspectRatio: "1", background: "#f0f0f0" }} />
+          )}
+          <p
+            style={{
+              ...linha,
+              marginTop: "0.65cqw",
+              fontSize: "1.85cqw",
+              fontWeight: 700,
+              letterSpacing: "0.03em",
+              textAlign: "center",
+              lineHeight: 1.1,
+            }}
+          >
+            {dados.codigo}
+          </p>
         </div>
       </div>
     </div>

@@ -18,7 +18,6 @@ export const Route = createFileRoute("/consulta-documento/$codigo")({
 
 type Resultado =
   | { encontrado: false }
-  | { encontrado: true; emitido: false; codigo: string }
   | ({ encontrado: true; emitido: true } & Encaminhamento);
 
 function ConsultaDocumentoCodigo() {
@@ -59,11 +58,7 @@ function ConsultaDocumentoCodigo() {
       <Shell>
         <div className="rounded-2xl bg-white p-6 text-center shadow-sm">
           <p className="text-lg font-bold text-[#1b4d3e]">Documento não encontrado</p>
-          <p className="mt-2 text-sm text-[#1b4d3e]/70">
-            {!dados.encontrado
-              ? "Confira o código informado."
-              : "Este documento ainda não foi emitido ou foi cancelado."}
-          </p>
+          <p className="mt-2 text-sm text-[#1b4d3e]/70">Confira o código informado.</p>
           <Link
             to="/consulta-documento"
             className="mt-5 inline-block rounded-lg bg-[#2d5a42] px-5 py-2.5 text-sm font-bold text-white"
@@ -90,7 +85,7 @@ function ConsultaDocumentoCodigo() {
         <div className="mb-3 rounded-lg bg-[#dce8e0] px-3 py-2 text-sm font-bold text-[#1b4d3e]">
           Relatório Médico
         </div>
-        <div id="relatorio-pdf-area" className="mx-auto max-w-md overflow-hidden rounded-xl bg-white shadow">
+        <div id="relatorio-pdf-area" className="mx-auto w-full max-w-lg overflow-hidden bg-white shadow-md ring-1 ring-black/10">
           <RelatorioMedicoDocumento dados={enc} />
         </div>
         <div className="mt-4 flex gap-2">

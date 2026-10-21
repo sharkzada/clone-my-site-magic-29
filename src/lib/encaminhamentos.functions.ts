@@ -174,23 +174,21 @@ export const consultarEncaminhamento = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     if (!data.codigo) throw new Error("Informe o código.");
-    // Prévia de teste da tela verde + documento (não depende da migration).
+    // Demo interno (já “emitido”). Pendente/cancelado nunca aparece na consulta pública.
     if (data.codigo === CODIGO_ENCAMINHAMENTO_DEMO) {
       return { encontrado: true as const, emitido: true as const, ...encaminhamentoDemo() };
     }
     const supabase = await clienteAdmin();
+    // Só documentos emitidos: QR/código antes da emissão = “não consta”.
     const { data: linha, error } = await supabase
       .from("encaminhamentos")
       .select("*")
       .eq("codigo", data.codigo)
+      .eq("status", "emitido")
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!linha) return null;
-    const enc = linha as Encaminhamento;
-    if (enc.status !== "emitido") {
-      return { encontrado: true, emitido: false as const, codigo: enc.codigo };
-    }
-    return { encontrado: true, emitido: true as const, ...enc };
+    return { encontrado: true as const, emitido: true as const, ...(linha as Encaminhamento) };
   });
 
 /** Emite rapidamente (admin). */

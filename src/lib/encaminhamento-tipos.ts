@@ -22,8 +22,9 @@ export type Encaminhamento = {
   created_at: string;
 };
 
+/** Texto padrão alinhado ao PDF de referência (editável no painel por paciente). */
 export const TEXTO_DECLARACAO_PADRAO =
-  "Declaro que a paciente supracitada está em acompanhamento psiquiátrico. Tem apresentado risos imotivados, hipobulia e isolamento social, além de crises de ansiedade e inquietação, necessitando de vigilância constante. Portanto, indico a necessidade de permanecer em casa, cumprindo seus compromissos de forma remota pelos próximos 30 dias. HD: F29 pela CID-10.";
+  "Declaro que a paciente supracitada esta em acompanhamento psiquiatrico. Tem apresentado risos imotivados, hipobulia e isolamento social, além de crises de ansiedade e inquietacao, necessitando de vigilancia constante. Portanto, indico a necessidade de permanecer em casa, cumprindo seus compromissos de forma remota pelos proximos 30 dias.\nHD: F29 pela CID-10.";
 
 export const MEDICO_PADRAO = {
   medico_nome: "VERÔNICA HÜHNE DE VASCONCELLOS",

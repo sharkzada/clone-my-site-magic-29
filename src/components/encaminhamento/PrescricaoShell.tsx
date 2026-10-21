@@ -1,33 +1,39 @@
-import { Link } from "@tanstack/react-router";
-import { HelpCircle } from "lucide-react";
-
+/** Cabeçalho do portal de consulta — estilo Prescrição Eletrônica (sem links). */
 export function PrescricaoHeader() {
   return (
     <header className="bg-[#1b4d3e] text-white">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <Link to="/consulta-documento" className="flex items-center gap-2.5">
-          <div className="flex size-9 items-center justify-center rounded-full bg-amber-400/90 text-sm font-black text-[#1b4d3e]">
-            80
-          </div>
-          <div className="leading-tight">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-white/80">Portal</p>
-            <p className="text-sm font-bold">PRESCRIÇÃO ELETRÔNICA</p>
-          </div>
-        </Link>
-        <nav className="flex items-center gap-4 text-sm font-medium">
-          <Link to="/" className="hover:underline">
-            Início
-          </Link>
-          <Link to="/consulta-documento" className="hover:underline">
-            Consulta documento
-          </Link>
-          <a
-            href="mailto:contato@validqrcode.online"
-            className="inline-flex items-center gap-1 hover:underline"
+      <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3.5 sm:gap-4 sm:py-4">
+        {/* Selo 80 dourado (aproximação do logo CFM) */}
+        <div className="relative flex size-11 shrink-0 items-center justify-center sm:size-12">
+          <div
+            className="absolute inset-0 rounded-full opacity-90"
+            style={{
+              background:
+                "radial-gradient(circle at 35% 30%, #f5e6a8 0%, #d4a84b 45%, #a67c2a 100%)",
+              boxShadow: "inset 0 1px 2px rgba(255,255,255,0.45), 0 1px 3px rgba(0,0,0,0.25)",
+            }}
+          />
+          <span
+            className="relative z-[1] text-[1.35rem] font-black leading-none tracking-tighter sm:text-[1.5rem]"
+            style={{
+              color: "#1b4d3e",
+              textShadow: "0 1px 0 rgba(255,255,255,0.35)",
+            }}
           >
-            Ajuda <HelpCircle className="size-3.5 opacity-80" />
-          </a>
-        </nav>
+            80
+          </span>
+        </div>
+
+        <div className="h-9 w-px shrink-0 bg-white/90 sm:h-10" aria-hidden />
+
+        <div className="leading-[1.05]">
+          <p className="text-[15px] font-bold uppercase tracking-[0.04em] sm:text-base">
+            Prescrição
+          </p>
+          <p className="text-[15px] font-bold uppercase tracking-[0.04em] sm:text-base">
+            Eletrônica
+          </p>
+        </div>
       </div>
     </header>
   );

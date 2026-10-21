@@ -568,7 +568,13 @@ export function ChatAtendimento({
     };
   }, [embutido]);
 
-  if (!embutido && (caminho.startsWith("/pipa") || caminho.startsWith("/minha-conta"))) return null;
+  if (
+    !embutido &&
+    (caminho.startsWith("/pipa") ||
+      caminho.startsWith("/minha-conta") ||
+      caminho.startsWith("/consulta-documento"))
+  )
+    return null;
 
   function fecharChat() {
     if (onSair) {

@@ -1,8 +1,7 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { HelpCircle } from "lucide-react";
 import { PrescricaoHeader } from "@/components/encaminhamento/PrescricaoShell";
-import { CODIGO_ENCAMINHAMENTO_DEMO } from "@/lib/encaminhamento-tipos";
 
 export const Route = createFileRoute("/consulta-documento/")({
   head: () => ({
@@ -76,17 +75,6 @@ function ConsultaDocumentoInicio() {
               </p>
             </div>
           </div>
-
-          <p className="mt-5 text-center text-xs text-[#1b4d3e]/55">
-            Teste a tela com o exemplo:{" "}
-            <Link
-              to="/consulta-documento/$codigo"
-              params={{ codigo: CODIGO_ENCAMINHAMENTO_DEMO }}
-              className="font-bold text-[#1b4d3e] underline"
-            >
-              {CODIGO_ENCAMINHAMENTO_DEMO}
-            </Link>
-          </p>
         </div>
       </main>
     </div>
