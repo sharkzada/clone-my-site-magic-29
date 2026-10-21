@@ -10,11 +10,14 @@ export function PreviaRelatorio({
   emitido,
   acoes,
   onEditarCampo,
+  copiarAoAbrir,
 }: {
   dados: DadosRelatorio;
   emitido: boolean;
   acoes?: React.ReactNode;
   onEditarCampo?: (campo: string) => void;
+  /** Copia a prévia com marca d'água ao abrir (como nos atestados). */
+  copiarAoAbrir?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const refMarca = useRef<HTMLDivElement>(null);
@@ -32,9 +35,16 @@ export function PreviaRelatorio({
     setMsg("");
   }, [dados.codigo]);
 
+  useEffect(() => {
+    if (!copiarAoAbrir || emitido) return;
+    const t = setTimeout(() => void copiar(refMarca.current, "Prévia com marca d'água"), 600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [copiarAoAbrir, dados.codigo]);
+
   async function gerarImagem(alvo: HTMLDivElement | null) {
     if (!alvo) return null;
-    return toBlob(alvo, { pixelRatio: 4, cacheBust: true, backgroundColor: "#ffffff" });
+    return toBlob(alvo, { pixelRatio: 3, cacheBust: true, backgroundColor: "#ffffff" });
   }
 
   async function copiar(alvo: HTMLDivElement | null, rotulo: string) {
@@ -49,13 +59,13 @@ export function PreviaRelatorio({
     setTimeout(() => setMsg(""), 4000);
   }
 
-  async function baixarPng() {
-    const blob = await gerarImagem(ref.current);
+  async function baixarPng(alvo: HTMLDivElement | null, sufixo: string) {
+    const blob = await gerarImagem(alvo);
     if (!blob) return;
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `relatorio-${nomeArquivo}-${dados.codigo}.png`;
+    a.download = `relatorio-${sufixo}-${nomeArquivo}-${dados.codigo}.png`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -64,17 +74,23 @@ export function PreviaRelatorio({
     <div className="space-y-4">
       <p className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold">
         Paciente: {dados.paciente_nome || "—"} · Código: {dados.codigo}
+        {!emitido && (
+          <span className="ml-2 rounded-full bg-gold/25 px-2 py-0.5 text-[10px] font-bold text-gold-foreground">
+            Prévia · não emitido
+          </span>
+        )}
       </p>
+
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => void copiar(ref.current, emitido ? "Documento" : "Prévia protegida")}
-          className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
-        >
-          <Copy className="size-4" /> Copiar {emitido ? "documento" : "prévia protegida"}
-        </button>
         {!emitido && (
           <>
+            <button
+              type="button"
+              onClick={() => void copiar(refMarca.current, "Prévia protegida")}
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+            >
+              <Copy className="size-4" /> Copiar prévia protegida
+            </button>
             <button
               type="button"
               onClick={() => void copiar(refMarca.current, "Imagem com marca d'água")}
@@ -94,11 +110,27 @@ export function PreviaRelatorio({
             >
               <FileDown className="size-4" /> Baixar PDF com marca d&apos;água
             </button>
+            <button
+              type="button"
+              onClick={() => void baixarPng(refMarca.current, "previa")}
+              className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
+            >
+              <Download className="size-4" /> Baixar imagem (prévia)
+            </button>
           </>
+        )}
+        {emitido && (
+          <button
+            type="button"
+            onClick={() => void copiar(refFinal.current, "Documento")}
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+          >
+            <Copy className="size-4" /> Copiar documento
+          </button>
         )}
         <button
           type="button"
-          onClick={() => void baixarPng()}
+          onClick={() => void baixarPng(refFinal.current, "final")}
           className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
         >
           <Download className="size-4" /> Baixar imagem
@@ -106,10 +138,7 @@ export function PreviaRelatorio({
         <button
           type="button"
           onClick={() =>
-            void baixarComoPdf(
-              refFinal.current,
-              `relatorio-${nomeArquivo}-${dados.codigo}.pdf`,
-            )
+            void baixarComoPdf(refFinal.current, `relatorio-${nomeArquivo}-${dados.codigo}.pdf`)
           }
           className="inline-flex items-center gap-2 rounded-full bg-gold px-4 py-2 text-sm font-semibold text-deep"
         >
@@ -123,11 +152,16 @@ export function PreviaRelatorio({
         )}
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        Clique em um campo do documento para editar (mesmo sistema dos atestados).
-      </p>
+      {onEditarCampo && (
+        <p className="text-xs text-muted-foreground">
+          Clique em um campo do documento para editar (mesmo sistema dos atestados).
+        </p>
+      )}
 
-      <div ref={ref} className="mx-auto w-full max-w-md overflow-hidden bg-white shadow-md ring-1 ring-black/10">
+      <div
+        ref={ref}
+        className="mx-auto w-full max-w-md overflow-hidden bg-white shadow-md ring-1 ring-black/10"
+      >
         <RelatorioMedicoDocumento
           dados={dados}
           marcaDagua={!emitido}
@@ -135,11 +169,16 @@ export function PreviaRelatorio({
         />
       </div>
 
-      <div className="pointer-events-none absolute -left-[9999px] top-0 w-[820px]" aria-hidden>
-        <div ref={refMarca}>
-          <RelatorioMedicoDocumento dados={dados} marcaDagua={!emitido} />
+      {/* Clones fora da tela para copiar/PDF (largura fixa = html-to-image estável) */}
+      <div
+        className="pointer-events-none absolute left-0 top-0 -z-10 opacity-0"
+        style={{ width: 820 }}
+        aria-hidden
+      >
+        <div ref={refMarca} className="w-[820px] bg-white">
+          <RelatorioMedicoDocumento dados={dados} marcaDagua />
         </div>
-        <div ref={refFinal}>
+        <div ref={refFinal} className="w-[820px] bg-white">
           <RelatorioMedicoDocumento dados={dados} marcaDagua={false} />
         </div>
       </div>

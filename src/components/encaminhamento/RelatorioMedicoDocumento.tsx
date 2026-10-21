@@ -109,17 +109,23 @@ export function RelatorioMedicoDocumento({
       }}
     >
       {marcaDagua && (
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center overflow-hidden"
+        >
           <span
             style={{
-              transform: "rotate(-45deg)",
-              fontSize: "10cqw",
-              fontWeight: 700,
-              color: "rgba(220,38,38,0.2)",
-              letterSpacing: "0.1em",
+              transform: "rotate(-38deg)",
+              fontSize: "12cqw",
+              fontWeight: 800,
+              color: "rgba(220,38,38,0.28)",
+              letterSpacing: "0.12em",
+              textTransform: "uppercase",
+              border: "0.35cqw solid rgba(220,38,38,0.35)",
+              padding: "1.2cqw 3cqw",
             }}
           >
-            PRÉVIA
+            Prévia
           </span>
         </div>
       )}
