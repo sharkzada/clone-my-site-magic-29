@@ -2,6 +2,7 @@ import { exigir2fa } from "./exigir-2fa";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clienteAdmin, exigirAdmin } from "./atestados.server";
+import { TAXA_SAQUE_PIX } from "./saque";
 
 export type Saque = {
   id: string;
@@ -13,7 +14,7 @@ export type Saque = {
   created_at: string;
 };
 
-/** Solicita saque do saldo de indicações via Pix (mínimo R$ 15, taxa de R$ 1 por saque). */
+/** Solicita saque do saldo de indicações via Pix (mínimo R$ 15 líquidos; taxa R$ 1 no débito). */
 export const solicitarSaque = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { valor: number; chaveTipo: string; chavePix: string; documento: string }) => ({
@@ -103,13 +104,15 @@ export const pagarSaqueHubpay = createServerFn({ method: "POST" })
     const s = linha as { id: string; valor: number; chave_tipo: string; chave_pix: string; documento: string };
     const { enviarSaquePix, situacaoLocal } = await import("./pagamentos.server");
 
-    // Subtrai R$ 1,00 da taxa cobrada do saldo do cliente (ex: se o saque debitou R$ 16 do saldo, o Pix enviado é de R$ 15)
+    // saques.valor = bruto debitado (ex.: 16). Enviar o bruto: a HubPay desconta a taxa do Pix
+    // (ex.: cai R$ 15). Se subtrairmos a taxa aqui E a HubPay descontar de novo, vira R$ 2.
     const valorEnviar = Number(s.valor);
+    if (!(valorEnviar > TAXA_SAQUE_PIX)) throw new Error("Valor de saque inválido.");
 
     try {
       const r = await enviarSaquePix({
         saqueId: s.id,
-        valor: valorEnviar, // Envia R$ 16,00 para a HubPay
+        valor: valorEnviar,
         chaveTipo: s.chave_tipo,
         chavePix: s.chave_pix,
         documento: s.documento,

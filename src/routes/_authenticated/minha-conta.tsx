@@ -9,6 +9,7 @@ import { minhaConta, solicitarSaque, type MinhaConta, type Saque } from "@/lib/c
 import { AtestadoAcoes } from "@/components/site/AtestadoContaItem";
 import { ChatAtendimento } from "@/components/site/ChatAtendimento";
 import { linkIndicacao, prepararContaCliente } from "@/lib/conta-cliente";
+import { MIN_DEBITO_SAQUE, MIN_SAQUE_PIX, TAXA_SAQUE_PIX, valorLiquidoSaque } from "@/lib/saque";
 
 export const Route = createFileRoute("/_authenticated/minha-conta")({
   head: () => ({
@@ -25,8 +26,8 @@ export const Route = createFileRoute("/_authenticated/minha-conta")({
 });
 
 const brl = (v: number) => `R$ ${v.toFixed(2).replace(".", ",")}`;
-const MIN_SAQUE = 15;
-const TAXA_SAQUE = 1;
+const MIN_SAQUE = MIN_SAQUE_PIX;
+const TAXA_SAQUE = TAXA_SAQUE_PIX;
 
 /** Botão que abre o chat e o robô já inicia as perguntas do novo atestado. */
 function BotaoNovoAtestado({
@@ -342,15 +343,15 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
   // Valor total digitado pelo usuário (ex: 16,00)
   const totalDebito = parseFloat(valor.replace(/\./g, "").replace(",", ".")) || 0;
 
-  // Quanto o usuário vai receber no Pix (Valor digitado - R$ 1,00 descontado pelo gateway no Pix)
-  const valorAReceber = totalDebito > TAXA_SAQUE ? Number((totalDebito - TAXA_SAQUE).toFixed(2)) : 0;
+  // Líquido no Pix = bruto digitado − taxa (a HubPay desconta a taxa do valor enviado)
+  const valorAReceber = valorLiquidoSaque(totalDebito);
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
 
     if (!totalDebito || valorAReceber < MIN_SAQUE) {
       toast.error(
-        `Para receber o valor mínimo de R$ ${MIN_SAQUE},00 no Pix, digite no mínimo R$ ${MIN_SAQUE + TAXA_SAQUE},00.`,
+        `Para receber o valor mínimo de R$ ${MIN_SAQUE},00 no Pix, digite no mínimo R$ ${MIN_DEBITO_SAQUE},00.`,
       );
       return;
     }

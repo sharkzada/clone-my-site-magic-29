@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { atualizarSaque, listarSaques, pagarSaqueHubpay, type Saque } from "@/lib/clientes.functions";
+import { TAXA_SAQUE_PIX, valorLiquidoSaque } from "@/lib/saque";
 
 type SaqueAdmin = Saque & { cliente: string; user_id?: string; cliente_id?: string };
 
@@ -69,6 +70,9 @@ export function SaquesPainel() {
             <li key={s.id} className="rounded-xl border border-border p-4 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-base font-extrabold">{brl(s.valor)}</span>
+                <span className="text-xs text-muted-foreground">
+                  (Pix ~{brl(valorLiquidoSaque(s.valor))} após taxa {brl(TAXA_SAQUE_PIX)})
+                </span>
                 <span
                   className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                     s.status === "pago"
