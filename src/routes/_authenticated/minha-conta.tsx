@@ -49,7 +49,7 @@ function BotaoNovoAtestado({
 const TIPOS_CHAVE = ["CPF", "CNPJ", "E-mail", "Telefone", "Chave aleatória"];
 
 const STATUS_SAQUE: Record<string, string> = {
-  pendente: "Aguardando aprovação",
+  pendente: "Aguardando aprovação (até ~5 min)",
   processando: "Enviando Pix",
   pago: "Pago",
   recusado: "Recusado (valor estornado)",
@@ -385,19 +385,18 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         },
       });
 
-      const enviado = Boolean((r as { enviadoHubpay?: boolean })?.enviadoHubpay);
       const aviso = String((r as { aviso?: string })?.aviso ?? "");
-      if (enviado) {
-        toast.success(
-          `Saque de ${brl(totalDebito)} enviado! Você deve receber ${brl(valorAReceber)} no Pix em breve.`,
-        );
-        setMsg(`Saque enviado à Hub Pay. Líquido esperado: ${brl(valorAReceber)}.`);
-      } else if (aviso) {
+      // Falha real do gateway (ex.: Hub Pay sem saldo) — mostra o erro, mas o pedido já foi registrado.
+      if (aviso && /hub\s*pay|saldo insuficiente|recusou|inacessível/i.test(aviso)) {
         toast.error(aviso);
         setMsg(aviso);
       } else {
-        toast.success(`Saque de ${brl(totalDebito)} solicitado! Você receberá ${brl(valorAReceber)} no Pix.`);
-        setMsg(`Saque de ${brl(totalDebito)} solicitado com sucesso!`);
+        const confirmacao =
+          `Solicitação de saque de ${brl(totalDebito)} realizada com sucesso! ` +
+          `Aguarde a aprovação de um administrador ou o processamento automático do sistema (cerca de 5 minutos). ` +
+          `Valor líquido esperado no Pix: ${brl(valorAReceber)}.`;
+        toast.success(confirmacao, { duration: 8000 });
+        setMsg(confirmacao);
       }
       setValor("");
       setChavePix("");
@@ -534,9 +533,10 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         />
 
         <div className="mt-4 rounded-xl border border-primary/40 bg-primary/10 p-3 text-xs leading-relaxed">
-          <p className="font-semibold">⏱️ Prazo de recebimento</p>
+          <p className="font-semibold">⏱️ Depois de solicitar</p>
           <p className="mt-1 text-muted-foreground">
-            Após solicitar, nossa equipe autoriza o saque e o valor costuma cair na sua conta em cerca de 20 minutos.
+            Sua solicitação fica registrada na hora. Aguarde a aprovação de um administrador ou o processamento
+            automático do sistema (cerca de 5 minutos). O Pix costuma cair em seguida.
           </p>
         </div>
 
