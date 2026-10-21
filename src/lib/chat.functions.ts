@@ -32,14 +32,14 @@ export type ConversaResumo = {
   aguardando: boolean;
   atendente_pedido_em: string | null;
   personalizado: boolean;
-  canal: "atestado" | "suporte";
+  canal: "atestado" | "suporte" | "encaminhamento";
 };
 
-function normalizarCanal(v: unknown): "atestado" | "suporte" {
+function normalizarCanal(v: unknown): "atestado" | "suporte" | "encaminhamento" {
   if (v === "suporte") return "suporte";
+  if (v === "encaminhamento") return "encaminhamento";
   return "atestado";
 }
-
 
 /** Chat do paciente/afiliado (com conta Google) ou convidado (token guardado no navegador). */
 export const chatPaciente = createServerFn({ method: "POST" })
@@ -164,6 +164,27 @@ export const chatPaciente = createServerFn({ method: "POST" })
       if (id) conversa!.atestado_id = id;
     }
 
+    // Liga o último encaminhamento sem conversa a este chat (pedido via bot).
+    if (data.canal === "encaminhamento" && clienteId && conversa) {
+      const { data: enc } = await db
+        .from("encaminhamentos")
+        .select("id")
+        .eq("cliente_id", clienteId)
+        .is("conversa_id", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (enc) {
+        await db
+          .from("encaminhamentos")
+          .update({ conversa_id: conversa.id } as never)
+          .eq("id", (enc as { id: string }).id);
+        await db
+          .from("conversas")
+          .update({ encaminhamento_id: (enc as { id: string }).id } as never)
+          .eq("id", conversa.id);
+      }
+    }
 
     if (data.texto || data.imagem) {
       const { error } = await db.from("mensagens_chat").insert({

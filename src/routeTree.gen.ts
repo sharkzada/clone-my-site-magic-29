@@ -21,6 +21,8 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SolicitarAtestadoRouteImport } from './routes/solicitar-atestado'
 import { Route as TermosRouteImport } from './routes/termos'
 import { Route as AuthenticatedMinhaContaRouteImport } from './routes/_authenticated/minha-conta'
+import { Route as ConsultaDocumentoIndexRouteImport } from './routes/consulta-documento.index'
+import { Route as ConsultaDocumentoCodigoRouteImport } from './routes/consulta-documento.$codigo'
 import { Route as ConsultarCodigoRouteImport } from './routes/consultar.$codigo'
 import { Route as ValidarIndexRouteImport } from './routes/validar.index'
 import { Route as ValidarCodigoRouteImport } from './routes/validar.$codigo'
@@ -86,6 +88,16 @@ const AuthenticatedMinhaContaRoute = AuthenticatedMinhaContaRouteImport.update({
   path: '/minha-conta',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ConsultaDocumentoIndexRoute = ConsultaDocumentoIndexRouteImport.update({
+  id: '/consulta-documento/',
+  path: '/consulta-documento/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConsultaDocumentoCodigoRoute = ConsultaDocumentoCodigoRouteImport.update({
+  id: '/consulta-documento/$codigo',
+  path: '/consulta-documento/$codigo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConsultarCodigoRoute = ConsultarCodigoRouteImport.update({
   id: '/consultar/$codigo',
   path: '/consultar/$codigo',
@@ -124,9 +136,11 @@ export interface FileRoutesByFullPath {
   '/solicitar-atestado': typeof SolicitarAtestadoRoute
   '/termos': typeof TermosRoute
   '/minha-conta': typeof AuthenticatedMinhaContaRoute
+  '/consulta-documento/$codigo': typeof ConsultaDocumentoCodigoRoute
   '/consultar/$codigo': typeof ConsultarCodigoRoute
   '/validar/$codigo': typeof ValidarCodigoRoute
   '/webhooks/hubpay': typeof WebhooksHubpayRoute
+  '/consulta-documento/': typeof ConsultaDocumentoIndexRoute
   '/validar/': typeof ValidarIndexRoute
   '/api/public/webhooks/hubpay': typeof ApiPublicWebhooksHubpayRoute
 }
@@ -142,9 +156,11 @@ export interface FileRoutesByTo {
   '/solicitar-atestado': typeof SolicitarAtestadoRoute
   '/termos': typeof TermosRoute
   '/minha-conta': typeof AuthenticatedMinhaContaRoute
+  '/consulta-documento/$codigo': typeof ConsultaDocumentoCodigoRoute
   '/consultar/$codigo': typeof ConsultarCodigoRoute
   '/validar/$codigo': typeof ValidarCodigoRoute
   '/webhooks/hubpay': typeof WebhooksHubpayRoute
+  '/consulta-documento': typeof ConsultaDocumentoIndexRoute
   '/validar': typeof ValidarIndexRoute
   '/api/public/webhooks/hubpay': typeof ApiPublicWebhooksHubpayRoute
 }
@@ -162,9 +178,11 @@ export interface FileRoutesById {
   '/solicitar-atestado': typeof SolicitarAtestadoRoute
   '/termos': typeof TermosRoute
   '/_authenticated/minha-conta': typeof AuthenticatedMinhaContaRoute
+  '/consulta-documento/$codigo': typeof ConsultaDocumentoCodigoRoute
   '/consultar/$codigo': typeof ConsultarCodigoRoute
   '/validar/$codigo': typeof ValidarCodigoRoute
   '/webhooks/hubpay': typeof WebhooksHubpayRoute
+  '/consulta-documento/': typeof ConsultaDocumentoIndexRoute
   '/validar/': typeof ValidarIndexRoute
   '/api/public/webhooks/hubpay': typeof ApiPublicWebhooksHubpayRoute
 }
@@ -182,9 +200,11 @@ export interface FileRouteTypes {
     | '/solicitar-atestado'
     | '/termos'
     | '/minha-conta'
+    | '/consulta-documento/$codigo'
     | '/consultar/$codigo'
     | '/validar/$codigo'
     | '/webhooks/hubpay'
+    | '/consulta-documento/'
     | '/validar/'
     | '/api/public/webhooks/hubpay'
   fileRoutesByTo: FileRoutesByTo
@@ -200,9 +220,11 @@ export interface FileRouteTypes {
     | '/solicitar-atestado'
     | '/termos'
     | '/minha-conta'
+    | '/consulta-documento/$codigo'
     | '/consultar/$codigo'
     | '/validar/$codigo'
     | '/webhooks/hubpay'
+    | '/consulta-documento'
     | '/validar'
     | '/api/public/webhooks/hubpay'
   id:
@@ -219,9 +241,11 @@ export interface FileRouteTypes {
     | '/solicitar-atestado'
     | '/termos'
     | '/_authenticated/minha-conta'
+    | '/consulta-documento/$codigo'
     | '/consultar/$codigo'
     | '/validar/$codigo'
     | '/webhooks/hubpay'
+    | '/consulta-documento/'
     | '/validar/'
     | '/api/public/webhooks/hubpay'
   fileRoutesById: FileRoutesById
@@ -238,9 +262,11 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SolicitarAtestadoRoute: typeof SolicitarAtestadoRoute
   TermosRoute: typeof TermosRoute
+  ConsultaDocumentoCodigoRoute: typeof ConsultaDocumentoCodigoRoute
   ConsultarCodigoRoute: typeof ConsultarCodigoRoute
   ValidarCodigoRoute: typeof ValidarCodigoRoute
   WebhooksHubpayRoute: typeof WebhooksHubpayRoute
+  ConsultaDocumentoIndexRoute: typeof ConsultaDocumentoIndexRoute
   ValidarIndexRoute: typeof ValidarIndexRoute
   ApiPublicWebhooksHubpayRoute: typeof ApiPublicWebhooksHubpayRoute
 }
@@ -331,6 +357,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMinhaContaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/consulta-documento/': {
+      id: '/consulta-documento/'
+      path: '/consulta-documento'
+      fullPath: '/consulta-documento/'
+      preLoaderRoute: typeof ConsultaDocumentoIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/consulta-documento/$codigo': {
+      id: '/consulta-documento/$codigo'
+      path: '/consulta-documento/$codigo'
+      fullPath: '/consulta-documento/$codigo'
+      preLoaderRoute: typeof ConsultaDocumentoCodigoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/consultar/$codigo': {
       id: '/consultar/$codigo'
       path: '/consultar/$codigo'
@@ -392,9 +432,11 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SolicitarAtestadoRoute: SolicitarAtestadoRoute,
   TermosRoute: TermosRoute,
+  ConsultaDocumentoCodigoRoute: ConsultaDocumentoCodigoRoute,
   ConsultarCodigoRoute: ConsultarCodigoRoute,
   ValidarCodigoRoute: ValidarCodigoRoute,
   WebhooksHubpayRoute: WebhooksHubpayRoute,
+  ConsultaDocumentoIndexRoute: ConsultaDocumentoIndexRoute,
   ValidarIndexRoute: ValidarIndexRoute,
   ApiPublicWebhooksHubpayRoute: ApiPublicWebhooksHubpayRoute,
 }

@@ -371,6 +371,7 @@ export type Database = {
           canal: string
           cliente_id: string | null
           created_at: string
+          encaminhamento_id: string | null
           id: string
           nome: string
           operador_codigo: string | null
@@ -385,6 +386,7 @@ export type Database = {
           canal?: string
           cliente_id?: string | null
           created_at?: string
+          encaminhamento_id?: string | null
           id?: string
           nome?: string
           operador_codigo?: string | null
@@ -399,6 +401,7 @@ export type Database = {
           canal?: string
           cliente_id?: string | null
           created_at?: string
+          encaminhamento_id?: string | null
           id?: string
           nome?: string
           operador_codigo?: string | null
@@ -413,6 +416,90 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "atestados"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversas_encaminhamento_id_fkey"
+            columns: ["encaminhamento_id"]
+            isOneToOne: false
+            referencedRelation: "encaminhamentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      encaminhamentos: {
+        Row: {
+          cliente_id: string | null
+          codigo: string
+          consultorio: string
+          conversa_id: string | null
+          created_at: string
+          data_emissao: string | null
+          emitido_em: string | null
+          endereco: string
+          especialidade: string
+          id: string
+          medico_crm: string
+          medico_nome: string
+          medico_uf: string
+          paciente_cpf: string
+          paciente_nome: string
+          paciente_sexo: string
+          status: string
+          telefone: string
+          texto_declaracao: string
+          updated_at: string
+        }
+        Insert: {
+          cliente_id?: string | null
+          codigo: string
+          consultorio?: string
+          conversa_id?: string | null
+          created_at?: string
+          data_emissao?: string | null
+          emitido_em?: string | null
+          endereco?: string
+          especialidade?: string
+          id?: string
+          medico_crm?: string
+          medico_nome?: string
+          medico_uf?: string
+          paciente_cpf?: string
+          paciente_nome?: string
+          paciente_sexo?: string
+          status?: string
+          telefone?: string
+          texto_declaracao?: string
+          updated_at?: string
+        }
+        Update: {
+          cliente_id?: string | null
+          codigo?: string
+          consultorio?: string
+          conversa_id?: string | null
+          created_at?: string
+          data_emissao?: string | null
+          emitido_em?: string | null
+          endereco?: string
+          especialidade?: string
+          id?: string
+          medico_crm?: string
+          medico_nome?: string
+          medico_uf?: string
+          paciente_cpf?: string
+          paciente_nome?: string
+          paciente_sexo?: string
+          status?: string
+          telefone?: string
+          texto_declaracao?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "encaminhamentos_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["user_id"]
           },
         ]
       }

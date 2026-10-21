@@ -104,12 +104,19 @@ export function ChatEquipe() {
                 <span className="mr-auto truncate font-semibold">{c.nome}</span>
                 <span
                   className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                    c.canal === "suporte" ? "bg-deep text-deep-foreground" : "bg-primary/15 text-primary"
+                    c.canal === "suporte"
+                      ? "bg-deep text-deep-foreground"
+                      : c.canal === "encaminhamento"
+                        ? "bg-emerald-100 text-emerald-900"
+                        : "bg-primary/15 text-primary"
                   }`}
                 >
-                  {c.canal === "suporte" ? "🛟 Suporte" : "📋 Atestado"}
+                  {c.canal === "suporte"
+                    ? "🛟 Suporte"
+                    : c.canal === "encaminhamento"
+                      ? "🩺 Encaminhamento"
+                      : "📋 Atestado"}
                 </span>
-
                 {c.personalizado && (
                   <span className="rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold text-foreground">⭐ Personalizado</span>
                 )}
