@@ -70,10 +70,24 @@ function Conta() {
   const [conta, setConta] = useState<MinhaConta | null | undefined>(undefined);
   const [copiado, setCopiado] = useState(false);
   const [aba, setAba] = useState<Aba>("atestados");
-  // Cada clique em "Novo atestado" abre o chat e o robô já começa as perguntas.
+  // Cada clique abre o chat e o robô já começa as perguntas.
   const [iniciarChatTick, setIniciarChatTick] = useState(0);
+  const [iniciarChatTipo, setIniciarChatTipo] = useState<"padrao" | "encaminhamento" | "suporte_medico">("padrao");
 
   function novoAtestado() {
+    setIniciarChatTipo("padrao");
+    setAba("chat");
+    setIniciarChatTick((t) => t + 1);
+  }
+
+  function novoEncaminhamento() {
+    setIniciarChatTipo("encaminhamento");
+    setAba("chat");
+    setIniciarChatTick((t) => t + 1);
+  }
+
+  function abrirSuporteMedico() {
+    setIniciarChatTipo("suporte_medico");
     setAba("chat");
     setIniciarChatTick((t) => t + 1);
   }
@@ -217,36 +231,43 @@ function Conta() {
 
         {aba === "solicitar" && (
           <section className="rounded-3xl bg-background p-6 shadow-sm">
-            <h2 className="text-lg font-bold">Solicitar atestado</h2>
+            <h2 className="text-lg font-bold">O que você precisa?</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Tudo acontece pelo chat: o nosso robô faz as perguntas rapidinho e o atendente já recebe tudo pronto para
-              emitir o seu atestado com QR Code válido.
+              Tudo acontece pelo chat. Escolha uma opção — o suporte médico atende e, se for o caso, encaminha para o
+              médico.
             </p>
-            <ol className="mt-4 space-y-2 text-sm">
-              {[
-                'Toque em "Novo atestado" para abrir o chat.',
-                "O robô do chat pergunta: onde vai apresentar, sintomas, dias de afastamento e seus dados.",
-                "O atendente recebe tudo pronto e gera o Pix.",
-                "Pronto! Logo após o pagamento você recebe o atestado assinado automaticamente na sua conta.",
-              ].map((passo, i) => (
-                <li key={i} className="flex items-start gap-3 rounded-2xl bg-surface p-3">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-                    {i + 1}
-                  </span>
-                  <span>{passo}</span>
-                </li>
-              ))}
-            </ol>
-            <p className="mt-3 text-xs text-muted-foreground">
-              Quer um atestado personalizado (escola, empresa ou modelo diferente)? É só pedir no chat — o atendente é
-              avisado na hora.
-            </p>
-            <BotaoNovoAtestado
-              onIniciar={novoAtestado}
-              className="mt-5 block w-full rounded-xl bg-primary px-4 py-3 text-center text-sm font-semibold text-primary-foreground"
-            >
-              Novo atestado
-            </BotaoNovoAtestado>
+            <div className="mt-5 space-y-3">
+              <button
+                type="button"
+                onClick={novoAtestado}
+                className="block w-full rounded-2xl bg-primary px-4 py-4 text-left shadow-sm"
+              >
+                <p className="text-sm font-bold text-primary-foreground">Solicitar atestado</p>
+                <p className="mt-0.5 text-xs text-primary-foreground/80">
+                  Robô faz as perguntas, gera Pix e libera o atestado com QR Code.
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={novoEncaminhamento}
+                className="block w-full rounded-2xl border-2 border-primary bg-primary/5 px-4 py-4 text-left"
+              >
+                <p className="text-sm font-bold text-primary">Solicitar encaminhamento</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Relatório médico (CFMP). Você informa nome, sexo e CPF; o suporte edita e o médico emite.
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={abrirSuporteMedico}
+                className="block w-full rounded-2xl border border-border bg-surface px-4 py-4 text-left"
+              >
+                <p className="text-sm font-bold text-foreground">Falar com suporte médico</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Conversa com o atendente. Depois do atendimento, ele pode encaminhar você para o médico.
+                </p>
+              </button>
+            </div>
           </section>
         )}
 
@@ -254,6 +275,7 @@ function Conta() {
           <ChatAtendimento
             embutido
             iniciarTick={iniciarChatTick}
+            iniciarTipo={iniciarChatTipo}
             onSair={() => {
               setAba("atestados");
               carregar();

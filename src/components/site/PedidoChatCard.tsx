@@ -5,7 +5,25 @@ import { AtestadoAcoes } from "./AtestadoContaItem";
 import type { ModeloAtestado } from "@/lib/modelos";
 
 /** Cartão no chat: prévia protegida (sem assinatura) + Pix; após o webhook confirmar, o original. */
-export function PedidoChatCard({ codigo, pago, logado, onPago, onNovo, onPersonalizado, onIncorreto }: { codigo: string; pago: boolean; logado: boolean; onPago: () => void; onNovo?: () => void; onPersonalizado?: () => void; onIncorreto?: () => void }) {
+export function PedidoChatCard({
+  codigo,
+  pago,
+  logado,
+  onPago,
+  onNovo,
+  onPersonalizado,
+  onEncaminhamento,
+  onIncorreto,
+}: {
+  codigo: string;
+  pago: boolean;
+  logado: boolean;
+  onPago: () => void;
+  onNovo?: () => void;
+  onPersonalizado?: () => void;
+  onEncaminhamento?: () => void;
+  onIncorreto?: () => void;
+}) {
   const [conferido, setConferido] = useState(false);
   const chavePrevia = `previa-conferida-${codigo}`;
   const [previaOk, setPreviaOk] = useState<"ok" | "erro" | null>(null);
@@ -160,15 +178,30 @@ export function PedidoChatCard({ codigo, pago, logado, onPago, onNovo, onPersona
           )}
         </div>
       )}
-      {logado && pagoAtual && onNovo && (
+      {logado && pagoAtual && (onNovo || onEncaminhamento) && (
         <div className="mt-5 space-y-3 border-t border-border pt-5">
           <div>
-            <p className="text-sm font-semibold">Precisa de outro atestado?</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">Ao continuar, esta solicitação será recolhida e uma conversa nova começará limpa.</p>
+            <p className="text-sm font-semibold">Precisa de outro documento?</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Ao continuar, esta solicitação será recolhida e uma conversa nova começará limpa.
+            </p>
           </div>
-          <button onClick={onNovo} className="flex w-full items-center justify-center rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">
-            ➕ Solicitar um novo atestado
-          </button>
+          {onNovo && (
+            <button
+              onClick={onNovo}
+              className="flex w-full items-center justify-center rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+            >
+              ➕ Solicitar um novo atestado
+            </button>
+          )}
+          {onEncaminhamento && (
+            <button
+              onClick={onEncaminhamento}
+              className="flex w-full items-center justify-center rounded-full border border-primary/40 px-4 py-2.5 text-sm font-semibold text-primary"
+            >
+              🩺 Solicitar encaminhamento
+            </button>
+          )}
         </div>
       )}
     </div>

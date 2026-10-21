@@ -3,6 +3,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { exigir2fa } from "./exigir-2fa";
 import { clienteAdmin, exigirAdmin, exigirEquipe } from "./atestados.server";
 import {
+  CODIGO_ENCAMINHAMENTO_DEMO,
+  encaminhamentoDemo,
   gerarCodigoEncaminhamento,
   MEDICO_PADRAO,
   TEXTO_DECLARACAO_PADRAO,
@@ -172,6 +174,10 @@ export const consultarEncaminhamento = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     if (!data.codigo) throw new Error("Informe o código.");
+    // Prévia de teste da tela verde + documento (não depende da migration).
+    if (data.codigo === CODIGO_ENCAMINHAMENTO_DEMO) {
+      return { encontrado: true as const, emitido: true as const, ...encaminhamentoDemo() };
+    }
     const supabase = await clienteAdmin();
     const { data: linha, error } = await supabase
       .from("encaminhamentos")
