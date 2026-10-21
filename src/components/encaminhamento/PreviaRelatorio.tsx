@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Download, FileDown } from "lucide-react";
+import { Check, Copy, Download, FileDown, Loader2 } from "lucide-react";
 import { toBlob } from "html-to-image";
 import { baixarComoPdf } from "@/lib/pdf";
 import { RelatorioMedicoDocumento, type DadosRelatorio } from "./RelatorioMedicoDocumento";
@@ -23,6 +23,7 @@ export function PreviaRelatorio({
   const refMarca = useRef<HTMLDivElement>(null);
   const refFinal = useRef<HTMLDivElement>(null);
   const [msg, setMsg] = useState("");
+  const [copiando, setCopiando] = useState(false);
 
   const nomeArquivo = (dados.paciente_nome || "paciente")
     .normalize("NFD")
@@ -37,26 +38,30 @@ export function PreviaRelatorio({
 
   useEffect(() => {
     if (!copiarAoAbrir || emitido) return;
-    const t = setTimeout(() => void copiar(refMarca.current, "Prévia com marca d'água"), 600);
+    const t = setTimeout(() => void copiar(refMarca.current, "Prévia com marca d'água"), 700);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [copiarAoAbrir, dados.codigo]);
 
   async function gerarImagem(alvo: HTMLDivElement | null) {
     if (!alvo) return null;
+    // Igual ao atestado: clone fora da tela, sem opacity-0 (senão o html-to-image falha).
     return toBlob(alvo, { pixelRatio: 3, cacheBust: true, backgroundColor: "#ffffff" });
   }
 
   async function copiar(alvo: HTMLDivElement | null, rotulo: string) {
+    setCopiando(true);
+    setMsg("");
     try {
       const blob = await gerarImagem(alvo);
-      if (!blob) throw new Error();
+      if (!blob) throw new Error("imagem vazia");
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      setMsg(`${rotulo} copiada como imagem!`);
+      setMsg(`${rotulo} copiada! Já pode colar no WhatsApp.`);
     } catch {
-      setMsg("Não foi possível copiar. Use o botão de baixar.");
+      setMsg("Não foi possível copiar. Use o botão de baixar imagem.");
+    } finally {
+      setCopiando(false);
     }
-    setTimeout(() => setMsg(""), 4000);
   }
 
   async function baixarPng(alvo: HTMLDivElement | null, sufixo: string) {
@@ -71,32 +76,49 @@ export function PreviaRelatorio({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="relative space-y-4">
       <p className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold">
         Paciente: {dados.paciente_nome || "—"} · Código: {dados.codigo}
         {!emitido && (
           <span className="ml-2 rounded-full bg-gold/25 px-2 py-0.5 text-[10px] font-bold text-gold-foreground">
-            Prévia · não emitido
+            Prévia · não validado
           </span>
         )}
       </p>
+
+      {msg && (
+        <div
+          className={`flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold ${
+            msg.includes("Não foi")
+              ? "border border-destructive/30 bg-destructive/10 text-destructive"
+              : "border border-primary/30 bg-primary/10 text-primary"
+          }`}
+        >
+          <Check className="size-4 shrink-0" />
+          {msg}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         {!emitido && (
           <>
             <button
               type="button"
-              onClick={() => void copiar(refMarca.current, "Prévia protegida")}
-              className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+              disabled={copiando}
+              onClick={() => void copiar(ref.current, "Prévia protegida")}
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
             >
-              <Copy className="size-4" /> Copiar prévia protegida
+              {copiando ? <Loader2 className="size-4 animate-spin" /> : <Copy className="size-4" />}
+              Copiar prévia protegida
             </button>
             <button
               type="button"
+              disabled={copiando}
               onClick={() => void copiar(refMarca.current, "Imagem com marca d'água")}
-              className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
+              className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold disabled:opacity-60"
             >
-              <Copy className="size-4" /> Copiar com marca d&apos;água
+              {copiando ? <Loader2 className="size-4 animate-spin" /> : <Copy className="size-4" />}
+              Copiar com marca d&apos;água
             </button>
             <button
               type="button"
@@ -122,10 +144,12 @@ export function PreviaRelatorio({
         {emitido && (
           <button
             type="button"
+            disabled={copiando}
             onClick={() => void copiar(refFinal.current, "Documento")}
-            className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
           >
-            <Copy className="size-4" /> Copiar documento
+            {copiando ? <Loader2 className="size-4 animate-spin" /> : <Copy className="size-4" />}
+            Copiar documento
           </button>
         )}
         <button
@@ -145,11 +169,6 @@ export function PreviaRelatorio({
           <FileDown className="size-4" /> Baixar PDF
         </button>
         {acoes}
-        {msg && (
-          <span className="inline-flex items-center gap-1 text-sm text-primary">
-            <Check className="size-4" /> {msg}
-          </span>
-        )}
       </div>
 
       {onEditarCampo && (
@@ -169,12 +188,8 @@ export function PreviaRelatorio({
         />
       </div>
 
-      {/* Clones fora da tela para copiar/PDF (largura fixa = html-to-image estável) */}
-      <div
-        className="pointer-events-none absolute left-0 top-0 -z-10 opacity-0"
-        style={{ width: 820 }}
-        aria-hidden
-      >
+      {/* Fora da tela (como no atestado): opaco e -left-[9999px] — opacity-0 quebra o html-to-image */}
+      <div className="pointer-events-none absolute -left-[9999px] top-0 w-[820px]" aria-hidden>
         <div ref={refMarca} className="w-[820px] bg-white">
           <RelatorioMedicoDocumento dados={dados} marcaDagua />
         </div>

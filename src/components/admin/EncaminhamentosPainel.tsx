@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Eye, ShieldCheck, X } from "lucide-react";
+import { Copy, Eye, ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   definirStatusEncaminhamento,
@@ -228,11 +228,20 @@ export function EncaminhamentosPainel() {
               </button>
               <button
                 type="button"
-                onClick={() => abrirPrevia(e, true)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
+                onClick={() => abrirPrevia(e, false)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold"
               >
                 <Eye className="size-3.5" /> Prévia
               </button>
+              {e.status !== "emitido" && (
+                <button
+                  type="button"
+                  onClick={() => abrirPrevia(e, true)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
+                >
+                  <Copy className="size-3.5" /> Copiar prévia
+                </button>
+              )}
               {e.status !== "emitido" ? (
                 <button
                   type="button"

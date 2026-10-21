@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Download, FileDown } from "lucide-react";
+import { Check, Copy, Download, FileDown, Loader2 } from "lucide-react";
 import { toBlob } from "html-to-image";
 import { baixarComoPdf } from "@/lib/pdf";
 import { AtestadoDocumento, type DadosAtestado } from "./AtestadoDocumento";
@@ -27,6 +27,7 @@ export function PreviaAtestado({
   const refMarca = useRef<HTMLDivElement>(null);
   const refFinal = useRef<HTMLDivElement>(null);
   const [msg, setMsg] = useState("");
+  const [copiando, setCopiando] = useState(false);
 
   const nomeArquivo = dados.pacienteNome
     .normalize("NFD")
@@ -49,15 +50,18 @@ export function PreviaAtestado({
   }
 
   async function copiar(alvo: HTMLDivElement | null, rotulo: string) {
+    setCopiando(true);
+    setMsg("");
     try {
       const blob = await gerarImagem(alvo);
       if (!blob) throw new Error();
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      setMsg(`${rotulo} copiada como imagem!`);
+      setMsg(`${rotulo} copiada! Já pode colar no WhatsApp.`);
     } catch {
       setMsg("Não foi possível copiar. Use o botão de baixar imagem.");
+    } finally {
+      setCopiando(false);
     }
-    setTimeout(() => setMsg(""), 4000);
   }
 
   async function baixar() {
@@ -76,24 +80,41 @@ export function PreviaAtestado({
       <p className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold">
         Paciente: {dados.pacienteNome || "—"} · Código: {dados.codigo}
       </p>
+      {msg && (
+        <div
+          className={`flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold ${
+            msg.includes("Não foi")
+              ? "border border-destructive/30 bg-destructive/10 text-destructive"
+              : "border border-primary/30 bg-primary/10 text-primary"
+          }`}
+        >
+          <Check className="size-4 shrink-0" />
+          {msg}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         {!cliente && (
           <button
             type="button"
+            disabled={copiando}
             onClick={() => void copiar(ref.current, "Prévia protegida")}
-            className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
           >
-            <Copy className="size-4" /> Copiar prévia protegida
+            {copiando ? <Loader2 className="size-4 animate-spin" /> : <Copy className="size-4" />}
+            Copiar prévia protegida
           </button>
         )}
         {!validado && (
           <>
             <button
               type="button"
+              disabled={copiando}
               onClick={() => void copiar(refMarca.current, "Imagem com marca d'água")}
-              className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
+              className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold disabled:opacity-60"
             >
-              <Copy className="size-4" /> Copiar com marca d&apos;água
+              {copiando ? <Loader2 className="size-4 animate-spin" /> : <Copy className="size-4" />}
+              Copiar com marca d&apos;água
             </button>
             <button
               type="button"
@@ -129,11 +150,6 @@ export function PreviaAtestado({
           <FileDown className="size-4" /> Baixar PDF
         </button>
         {acoes}
-        {msg && (
-          <span className="inline-flex items-center gap-1 text-sm text-primary">
-            <Check className="size-4" /> {msg}
-          </span>
-        )}
       </div>
 
       <div ref={ref}>
