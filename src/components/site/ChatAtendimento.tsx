@@ -429,11 +429,40 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0, onSair }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [iniciarTick]);
 
+  // Modal no celular: trava o scroll da página atrás.
+  useEffect(() => {
+    if (!embutido) return;
+    const mq = window.matchMedia("(max-width: 639px)");
+    const aplicar = () => {
+      if (mq.matches) document.body.style.overflow = "hidden";
+      else document.body.style.overflow = "";
+    };
+    aplicar();
+    mq.addEventListener("change", aplicar);
+    return () => {
+      mq.removeEventListener("change", aplicar);
+      document.body.style.overflow = "";
+    };
+  }, [embutido]);
+
   if (!embutido && (caminho.startsWith("/pipa") || caminho.startsWith("/minha-conta"))) return null;
 
+  function fecharChat() {
+    if (onSair) {
+      onSair();
+      return;
+    }
+    setAberto(false);
+  }
+
+  // No celular (embutido na conta): modal tela cheia. No desktop embutido: card alto.
+  const painelClasse = embutido
+    ? "h-[100dvh] w-full rounded-none sm:h-[min(720px,85dvh)] sm:max-h-[820px] sm:rounded-3xl sm:shadow-sm"
+    : "h-[min(680px,calc(100dvh-2rem))] w-[min(420px,calc(100vw-1rem))] rounded-3xl shadow-2xl";
+
   const painel = (
-    <div className={`flex flex-col overflow-hidden bg-background ${embutido ? "h-[calc(100dvh-1rem)] min-h-[520px] max-h-[820px] rounded-3xl shadow-sm sm:h-[680px]" : "h-[min(680px,calc(100dvh-2rem))] w-[min(420px,calc(100vw-1rem))] rounded-3xl shadow-2xl"}`}>
-      <div className="flex items-center gap-3 bg-deep px-4 py-3 text-deep-foreground">
+    <div className={`flex flex-col overflow-hidden bg-background ${painelClasse}`}>
+      <div className="flex items-center gap-3 bg-deep px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-deep-foreground">
         <div className="flex size-10 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
           {(operador ?? "A").slice(0, 1).toUpperCase()}
         </div>
@@ -441,11 +470,15 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0, onSair }: {
           <p className="font-semibold">{operador ?? "Atendimento ValidDoc"}</p>
           <p className="text-xs opacity-80">{aguardando ? "você está na fila · aguarde o atendente" : "online · responde em minutos"}</p>
         </div>
-        {!embutido && (
-          <button onClick={() => setAberto(false)} aria-label="Fechar chat">
-            <X className="size-5" />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={fecharChat}
+          aria-label="Sair do chat"
+          className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
+        >
+          <LogOut className="size-3.5" />
+          Sair
+        </button>
       </div>
       <div className="relative grid grid-cols-2 gap-1 border-b border-border bg-background p-1.5">
         {([["atestado", "Solicitar atestado", FileText], ["suporte", "Suporte", Headset]] as const).map(([c, rot, Ic]) => (
@@ -571,11 +604,19 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0, onSair }: {
         {canal === "atestado" && pedido && pedido.codigo !== ocultarPedido && (
           <PedidoChatCard key={pedido.codigo} codigo={pedido.codigo} pago={pedido.pago} logado={logado} onPago={() => void chamar().catch(() => {})} onNovo={() => opcao("fazer")} onPersonalizado={() => opcao("personalizado")} onIncorreto={() => void chamar(`⚠️ A prévia do pedido ${pedido.codigo} não está correta. Preciso de ajuda de um atendente.`, true).catch(() => {})} />
         )}
-        {canal === "atestado" && pedido?.pago && pedido.codigo !== ocultarPedido && (
+        {embutido && (
+          <button
+            type="button"
+            onClick={fecharChat}
+            className="mx-auto mt-2 mb-1 flex items-center justify-center gap-2 rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+          >
+            <LogOut className="size-4" /> Sair da conversa
+          </button>
+        )}
+        {!embutido && canal === "atestado" && pedido?.pago && pedido.codigo !== ocultarPedido && (
           <button
             type="button"
             onClick={() => {
-              if (onSair) { onSair(); return; }
               setAberto(false);
               void navigate({ to: "/minha-conta" });
             }}
@@ -764,8 +805,15 @@ export function ChatAtendimento({ embutido = false, iniciarTick = 0, onSair }: {
 
   if (embutido)
     return (
-      <div className="space-y-3">
-        <AvisoNotificacoes />
+      <div
+        className="fixed inset-0 z-[90] flex flex-col bg-background sm:relative sm:inset-auto sm:z-auto sm:space-y-3 sm:bg-transparent"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Chat de atendimento"
+      >
+        <div className="hidden sm:block">
+          <AvisoNotificacoes />
+        </div>
         {painel}
       </div>
     );
