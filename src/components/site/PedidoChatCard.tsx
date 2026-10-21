@@ -12,8 +12,8 @@ export function PedidoChatCard({
   onPago,
   onNovo,
   onPersonalizado,
-  onEncaminhamento,
   onIncorreto,
+
 }: {
   codigo: string;
   pago: boolean;
