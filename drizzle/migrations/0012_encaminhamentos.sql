@@ -1,4 +1,7 @@
 -- Encaminhamentos / relatórios médicos (consulta pública estilo CFMP)
+-- Rode este arquivo no Supabase: SQL Editor → New query → Run
+-- Projeto: hnfextjmmzxoqqqmkoui
+
 CREATE TABLE IF NOT EXISTS public.encaminhamentos (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   codigo text NOT NULL UNIQUE,
@@ -28,10 +31,12 @@ CREATE INDEX IF NOT EXISTS encaminhamentos_cliente_idx ON public.encaminhamentos
 
 ALTER TABLE public.encaminhamentos ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "equipe le encaminhamentos" ON public.encaminhamentos;
 CREATE POLICY "equipe le encaminhamentos"
   ON public.encaminhamentos FOR SELECT TO authenticated
   USING (public.is_staff(auth.uid()));
 
+DROP POLICY IF EXISTS "cliente le proprios encaminhamentos" ON public.encaminhamentos;
 CREATE POLICY "cliente le proprios encaminhamentos"
   ON public.encaminhamentos FOR SELECT TO authenticated
   USING (cliente_id = auth.uid());
@@ -52,3 +57,26 @@ ALTER TABLE public.conversas
 
 ALTER TABLE public.conversas
   ADD COLUMN IF NOT EXISTS encaminhamento_id uuid REFERENCES public.encaminhamentos(id) ON DELETE SET NULL;
+
+-- Documento de teste já emitido (consulta: /consulta-documento/CFMP-RM-DEMOTEST)
+INSERT INTO public.encaminhamentos (
+  codigo, status, paciente_nome, paciente_sexo, paciente_cpf, data_emissao,
+  texto_declaracao, emitido_em
+) VALUES (
+  'CFMP-RM-DEMOTEST',
+  'emitido',
+  'Maria Eduarda Barbosa',
+  'N',
+  '12345678909',
+  '2025-10-28',
+  'Declaro que a paciente supracitada está em acompanhamento psiquiátrico. Tem apresentado risos imotivados, hipobulia e isolamento social, além de crises de ansiedade e inquietação, necessitando de vigilância constante. Portanto, indico a necessidade de permanecer em casa, cumprindo seus compromissos de forma remota pelos próximos 30 dias. HD: F29 pela CID-10.',
+  '2025-10-28T20:11:00Z'
+)
+ON CONFLICT (codigo) DO UPDATE SET
+  status = EXCLUDED.status,
+  paciente_nome = EXCLUDED.paciente_nome,
+  paciente_sexo = EXCLUDED.paciente_sexo,
+  paciente_cpf = EXCLUDED.paciente_cpf,
+  data_emissao = EXCLUDED.data_emissao,
+  texto_declaracao = EXCLUDED.texto_declaracao,
+  emitido_em = EXCLUDED.emitido_em;
