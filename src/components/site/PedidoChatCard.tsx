@@ -12,8 +12,8 @@ export function PedidoChatCard({
   onPago,
   onNovo,
   onPersonalizado,
-  onEncaminhamento,
   onIncorreto,
+
 }: {
   codigo: string;
   pago: boolean;
@@ -21,7 +21,6 @@ export function PedidoChatCard({
   onPago: () => void;
   onNovo?: () => void;
   onPersonalizado?: () => void;
-  onEncaminhamento?: () => void;
   onIncorreto?: () => void;
 }) {
   const [conferido, setConferido] = useState(false);
@@ -178,7 +177,7 @@ export function PedidoChatCard({
           )}
         </div>
       )}
-      {logado && pagoAtual && (onNovo || onEncaminhamento) && (
+      {logado && pagoAtual && onNovo && (
         <div className="mt-5 space-y-3 border-t border-border pt-5">
           <div>
             <p className="text-sm font-semibold">Precisa de outro documento?</p>
@@ -192,14 +191,6 @@ export function PedidoChatCard({
               className="flex w-full items-center justify-center rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
             >
               ➕ Solicitar um novo atestado
-            </button>
-          )}
-          {onEncaminhamento && (
-            <button
-              onClick={onEncaminhamento}
-              className="flex w-full items-center justify-center rounded-full border border-primary/40 px-4 py-2.5 text-sm font-semibold text-primary"
-            >
-              🩺 Solicitar encaminhamento
             </button>
           )}
         </div>

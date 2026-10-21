@@ -72,7 +72,7 @@ function Conta() {
   const [aba, setAba] = useState<Aba>("atestados");
   // Cada clique abre o chat e o robô já começa as perguntas.
   const [iniciarChatTick, setIniciarChatTick] = useState(0);
-  const [iniciarChatTipo, setIniciarChatTipo] = useState<"padrao" | "encaminhamento" | "suporte_medico">("padrao");
+  const [iniciarChatTipo, setIniciarChatTipo] = useState<"padrao" | "suporte_medico">("padrao");
 
   function novoAtestado() {
     setIniciarChatTipo("padrao");
@@ -80,11 +80,6 @@ function Conta() {
     setIniciarChatTick((t) => t + 1);
   }
 
-  function novoEncaminhamento() {
-    setIniciarChatTipo("encaminhamento");
-    setAba("chat");
-    setIniciarChatTick((t) => t + 1);
-  }
 
   function abrirSuporteMedico() {
     setIniciarChatTipo("suporte_medico");
@@ -245,16 +240,6 @@ function Conta() {
                 <p className="text-sm font-bold text-primary-foreground">Solicitar atestado</p>
                 <p className="mt-0.5 text-xs text-primary-foreground/80">
                   Robô faz as perguntas, gera Pix e libera o atestado com QR Code.
-                </p>
-              </button>
-              <button
-                type="button"
-                onClick={novoEncaminhamento}
-                className="block w-full rounded-2xl border-2 border-primary bg-primary/5 px-4 py-4 text-left"
-              >
-                <p className="text-sm font-bold text-primary">Solicitar encaminhamento</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Relatório médico (CFMP). Você informa nome, sexo e CPF; o suporte edita e o médico emite.
                 </p>
               </button>
               <button
