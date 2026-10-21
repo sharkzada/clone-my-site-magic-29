@@ -376,7 +376,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
 
     try {
       // ENVIAMOS O VALOR BRUTO (ex: 16). O banco debita 16, registra 16 e o gateway entrega R$ 15 no Pix!
-      await solicitarSaque({
+      const r = await solicitarSaque({
         data: {
           valor: totalDebito,
           chaveTipo,
@@ -385,8 +385,20 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
         },
       });
 
-      toast.success(`Saque de ${brl(totalDebito)} solicitado com sucesso! Você receberá ${brl(valorAReceber)} no Pix.`);
-      setMsg(`Saque de ${brl(totalDebito)} solicitado com sucesso!`);
+      const enviado = Boolean((r as { enviadoHubpay?: boolean })?.enviadoHubpay);
+      const aviso = String((r as { aviso?: string })?.aviso ?? "");
+      if (enviado) {
+        toast.success(
+          `Saque de ${brl(totalDebito)} enviado! Você deve receber ${brl(valorAReceber)} no Pix em breve.`,
+        );
+        setMsg(`Saque enviado à Hub Pay. Líquido esperado: ${brl(valorAReceber)}.`);
+      } else if (aviso) {
+        toast.error(aviso);
+        setMsg(aviso);
+      } else {
+        toast.success(`Saque de ${brl(totalDebito)} solicitado! Você receberá ${brl(valorAReceber)} no Pix.`);
+        setMsg(`Saque de ${brl(totalDebito)} solicitado com sucesso!`);
+      }
       setValor("");
       setChavePix("");
       setDocumento("");

@@ -199,10 +199,10 @@ export function situacaoLocal(status: string) {
 }
 
 /** Consulta status do saque na HubPay pelo externalId SAQUE_{id}. */
-export async function consultarStatusSaqueHubpay(saqueId: string) {
+export async function consultarStatusSaqueHubpay(saqueId: string, apiKey?: string | null) {
   const externalId = `SAQUE_${saqueId}`;
   try {
-    const r = await chamar(`/transactions/${encodeURIComponent(externalId)}`, undefined, 2);
+    const r = await chamar(`/transactions/${encodeURIComponent(externalId)}`, undefined, 2, apiKey);
     const d = ((r["data"] as Record<string, unknown> | undefined) ?? r) as Record<string, unknown>;
     return {
       id: String(d["id"] ?? ""),
@@ -211,7 +211,7 @@ export async function consultarStatusSaqueHubpay(saqueId: string) {
     };
   } catch {
     try {
-      const r = await chamar(`/withdrawals/${encodeURIComponent(externalId)}`, undefined, 1);
+      const r = await chamar(`/withdrawals/${encodeURIComponent(externalId)}`, undefined, 1, apiKey);
       const d = ((r["data"] as Record<string, unknown> | undefined) ?? r) as Record<string, unknown>;
       return {
         id: String(d["id"] ?? ""),
@@ -232,6 +232,81 @@ const TIPO_CHAVE_HUBPAY: Record<string, string> = {
   "Chave aleatória": "RANDOM",
 };
 
+/** Saldo da conta HubPay (valores em centavos). */
+export async function consultarSaldoHubpay(apiKey?: string | null): Promise<{
+  balance: number;
+  frozen: number;
+  available: number;
+}> {
+  const r = await chamar("/balance", undefined, 2, apiKey);
+  const d = ((r["data"] as Record<string, unknown> | undefined) ?? r) as Record<string, unknown>;
+  const num = (v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+  // HubPay trabalha em centavos no restante da API; balance segue o mesmo.
+  let available = Math.round(num(d["available"] ?? d["balance"]));
+  let balance = Math.round(num(d["balance"]));
+  let frozen = Math.round(num(d["frozenBalance"] ?? d["frozen"] ?? 0));
+  // Se vier com decimal (ex.: 16.5), está em reais → converte.
+  const rawA = num(d["available"] ?? d["balance"]);
+  if (!Number.isInteger(rawA) && rawA > 0) {
+    available = Math.round(rawA * 100);
+    balance = Math.round(num(d["balance"]) * 100);
+    frozen = Math.round(num(d["frozenBalance"] ?? d["frozen"] ?? 0) * 100);
+  }
+  return { balance, frozen, available };
+}
+
+/**
+ * Escolhe a API key HubPay com saldo disponível suficiente para o saque.
+ * Testa HUBPAY_API_KEY e todas as chaves dos operadores (o dinheiro pode estar em outra conta).
+ */
+export async function resolverChaveHubpaySaque(
+  buscarChavesOperadores: () => Promise<string[]>,
+  valorReais?: number,
+): Promise<string> {
+  const doEnv = (process.env["HUBPAY_API_KEY"] ?? "").trim();
+  const dosOps = (await buscarChavesOperadores()).map((k) => k.trim()).filter(Boolean);
+  const candidatas = [...new Set([doEnv, ...dosOps].filter(Boolean))];
+  if (candidatas.length === 0) {
+    throw new Error("Hub Pay sem API key configurada (HUBPAY_API_KEY ou operadores).");
+  }
+
+  const preciso = Math.round((Number(valorReais) || 0) * 100);
+  let melhor: { key: string; available: number } | null = null;
+  const erros: string[] = [];
+
+  for (const key of candidatas) {
+    try {
+      const sal = await consultarSaldoHubpay(key);
+      if (!melhor || sal.available > melhor.available) {
+        melhor = { key, available: sal.available };
+      }
+      if (preciso <= 0 || sal.available >= preciso) {
+        return key;
+      }
+    } catch (e) {
+      erros.push(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  if (melhor && preciso > 0) {
+    const tem = (melhor.available / 100).toFixed(2).replace(".", ",");
+    const precisa = (preciso / 100).toFixed(2).replace(".", ",");
+    throw new Error(
+      `Hub Pay sem saldo na conta do gateway: disponível R$ ${tem}, necessário R$ ${precisa}. ` +
+        `O saldo do afiliado no site não é o da Hub Pay — complete o caixa da Hub Pay ou use a conta certa.`,
+    );
+  }
+  if (melhor) return melhor.key;
+  throw new Error(
+    erros[0]
+      ? `Hub Pay inacessível: ${erros[0]}`
+      : "Hub Pay sem API key válida para saque.",
+  );
+}
+
 /** Envia um saque Pix pela Hub Pay (uma única tentativa, para nunca transferir em dobro). */
 export async function enviarSaquePix(entrada: {
   saqueId: string;
@@ -239,6 +314,7 @@ export async function enviarSaquePix(entrada: {
   chaveTipo: string;
   chavePix: string;
   documento: string;
+  apiKey?: string | null;
 }) {
   const tipo = TIPO_CHAVE_HUBPAY[entrada.chaveTipo] ?? "RANDOM";
   let chavePix = entrada.chavePix.trim();
@@ -250,7 +326,7 @@ export async function enviarSaquePix(entrada: {
   const resp = await fetch(`${BASE}/cash-out`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${chave()}`,
+      Authorization: `Bearer ${chave(entrada.apiKey)}`,
       "Content-Type": "application/json",
       Accept: "application/json",
     },
@@ -278,5 +354,12 @@ export async function enviarSaquePix(entrada: {
     throw new Error(motivo ? `Hub Pay recusou o saque: ${motivo}` : "Hub Pay não aceitou o saque agora.");
   }
   const d = (j["data"] as Record<string, unknown> | undefined) ?? j;
-  return { id: String(d["id"] ?? ""), status: String(d["status"] ?? "") };
+  const id = String(d["id"] ?? d["txId"] ?? "").trim();
+  const status = String(d["status"] ?? "PENDING");
+  // Sem id a HubPay não criou o saque de verdade — não deixar preso em "processando".
+  if (!id) {
+    console.error("[hubpay-saque] resposta sem id", texto.slice(0, 300));
+    throw new Error("Hub Pay respondeu sem confirmar o saque. Tente de novo.");
+  }
+  return { id, status };
 }

@@ -45,8 +45,13 @@ export function SaquesPainel() {
   async function pagarAuto(id: string) {
     setEnviando(id);
     try {
-      await pagarSaqueHubpay({ data: { id } });
-      toast.success("Saque enviado pela Hub Pay. Assim que o Pix cair, fica como pago sozinho.");
+      const r = await pagarSaqueHubpay({ data: { id } });
+      const st = String((r as { statusHubpay?: string })?.statusHubpay ?? "");
+      toast.success(
+        st
+          ? `Enviado à Hub Pay (status: ${st}). Confira o histórico lá; quando cair, marca pago sozinho.`
+          : "Saque enviado pela Hub Pay. Assim que o Pix cair, fica como pago sozinho.",
+      );
       carregar();
     } catch (e) {
       toast.error((e as Error).message);

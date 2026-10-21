@@ -14,6 +14,19 @@ export type Saque = {
   created_at: string;
 };
 
+async function chaveHubpayParaSaque(
+  supabase: Awaited<ReturnType<typeof clienteAdmin>>,
+  valorReais?: number,
+) {
+  const { resolverChaveHubpaySaque } = await import("./pagamentos.server");
+  return resolverChaveHubpaySaque(async () => {
+    const { data } = await supabase.from("operadores").select("gateway_api_key").eq("ativo", true).limit(20);
+    return ((data ?? []) as { gateway_api_key: string | null }[])
+      .map((o) => String(o.gateway_api_key ?? "").trim())
+      .filter((k) => k.length > 8);
+  }, valorReais);
+}
+
 /** Solicita saque do saldo de indicações via Pix (mínimo R$ 15 líquidos; taxa R$ 1 no débito). */
 export const solicitarSaque = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -25,14 +38,74 @@ export const solicitarSaque = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     // A função do banco valida saldo/mínimo e debita de forma atômica com o usuário logado.
-    const { error } = await context.supabase.rpc("solicitar_saque", {
+    const { data: saqueId, error } = await context.supabase.rpc("solicitar_saque", {
       p_valor: data.valor,
       p_chave_tipo: data.chaveTipo,
       p_chave_pix: data.chavePix,
       p_documento: data.documento.replace(/\D/g, ""),
     });
     if (error) throw new Error(error.message);
-    return { ok: true };
+    const id = String(saqueId ?? "");
+    if (!id) return { ok: true, enviadoHubpay: false };
+
+    // Dispara o Pix na hora (sem depender de clique no admin). Se falhar, fica pendente.
+    try {
+      const supabase = await clienteAdmin();
+      const { data: trava, error: eTrava } = await supabase
+        .from("saques")
+        .update({ status: "processando" } as never)
+        .eq("id", id)
+        .eq("status", "pendente")
+        .select("id,valor,chave_tipo,chave_pix,documento")
+        .maybeSingle();
+      if (eTrava || !trava) return { ok: true, enviadoHubpay: false };
+
+      const s = trava as {
+        id: string;
+        valor: number;
+        chave_tipo: string;
+        chave_pix: string;
+        documento: string;
+      };
+      const { enviarSaquePix, situacaoLocal } = await import("./pagamentos.server");
+      const valorEnviar = Number(s.valor);
+      const apiKey = await chaveHubpayParaSaque(supabase, valorEnviar);
+      const r = await enviarSaquePix({
+        saqueId: s.id,
+        valor: valorEnviar,
+        chaveTipo: s.chave_tipo,
+        chavePix: s.chave_pix,
+        documento: s.documento,
+        apiKey,
+      });
+      const st = situacaoLocal(r.status);
+      if (st === "pago") {
+        await supabase.from("saques").update({ status: "pago" } as never).eq("id", s.id);
+      } else if (st === "cancelado" || st === "expirado") {
+        await supabase.from("saques").update({ status: "recusado" } as never).eq("id", s.id);
+      }
+      return { ok: true, enviadoHubpay: true, statusHubpay: r.status };
+    } catch (e) {
+      console.error("[solicitar-saque-hubpay]", e);
+      try {
+        const supabase = await clienteAdmin();
+        await supabase
+          .from("saques")
+          .update({ status: "pendente" } as never)
+          .eq("id", id)
+          .eq("status", "processando");
+      } catch {
+        /* ignore */
+      }
+      return {
+        ok: true,
+        enviadoHubpay: false,
+        aviso:
+          e instanceof Error
+            ? e.message
+            : "Saque registrado; a Hub Pay não enviou o Pix agora.",
+      };
+    }
   });
 
 /** Lista de saques para a equipe (admin). */
@@ -110,12 +183,14 @@ export const pagarSaqueHubpay = createServerFn({ method: "POST" })
     if (!(valorEnviar > TAXA_SAQUE_PIX)) throw new Error("Valor de saque inválido.");
 
     try {
+      const apiKey = await chaveHubpayParaSaque(supabase, valorEnviar);
       const r = await enviarSaquePix({
         saqueId: s.id,
         valor: valorEnviar,
         chaveTipo: s.chave_tipo,
         chavePix: s.chave_pix,
         documento: s.documento,
+        apiKey,
       });
       if (situacaoLocal(r.status) === "pago") {
         await supabase
@@ -159,9 +234,23 @@ export const sincronizarSaqueHubpay = createServerFn({ method: "POST" })
       return { ok: true, status: atual, mensagem: "Saque já finalizado." };
     }
     const { consultarStatusSaqueHubpay, situacaoLocal } = await import("./pagamentos.server");
-    const remoto = await consultarStatusSaqueHubpay(data.id);
+    const apiKey = await chaveHubpayParaSaque(supabase);
+    const remoto = await consultarStatusSaqueHubpay(data.id, apiKey);
     if (!remoto.encontrado) {
-      throw new Error("Hub Pay ainda não tem esse saque (ou a consulta falhou). Tente de novo em instantes.");
+      // Não existe na HubPay: solta a trava pra poder clicar "Pagar via Hub Pay" de novo.
+      if (atual === "processando") {
+        await supabase
+          .from("saques")
+          .update({ status: "pendente" } as never)
+          .eq("id", data.id)
+          .eq("status", "processando");
+        return {
+          ok: true,
+          status: "pendente",
+          mensagem: "Não achou na Hub Pay. Voltou pra pendente — pode pagar de novo.",
+        };
+      }
+      throw new Error("Hub Pay ainda não tem esse saque. Clique em Pagar via Hub Pay.");
     }
     const st = situacaoLocal(remoto.status);
     if (st === "pago") {
