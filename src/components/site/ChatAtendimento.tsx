@@ -309,7 +309,7 @@ export function ChatAtendimento({
   const falar = (texto: string, meu = false) =>
     setBot((b) => [...b, { id: crypto.randomUUID(), texto: meu ? texto + "\u0000" : texto }]);
 
-  async function iniciar(tipo: "padrao" | "personalizado" | "encaminhamento") {
+  async function iniciar(tipo: "padrao" | "personalizado") {
     const { data: s } = await supabase.auth.getSession();
     if (!s.session) {
       falar("Para solicitar você precisa entrar na sua conta (é rapidinho, só com o Google). Vou te levar para lá… 🔐");
