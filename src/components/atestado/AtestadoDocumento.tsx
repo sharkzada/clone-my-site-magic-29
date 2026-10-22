@@ -1,10 +1,7 @@
 import { useEffect, useState } from "react";
 import { formatarData, porExtenso } from "@/lib/atestado-tipos";
 import { formatarCpf } from "@/lib/formato";
-
 import { preencher, useModeloAtestado, type ModeloAtestado } from "@/lib/modelos";
-import assinaturaHelena from "@/assets/assinatura-helena.png.asset.json";
-import assinaturaKarineBloco from "@/assets/assinatura-karine-bloco.png.asset.json";
 import icpBrasil from "@/assets/icp-brasil.png.asset.json";
 
 export type DadosAtestado = {
@@ -64,6 +61,10 @@ function emissaoCompleta(dados: DadosAtestado) {
   return `${dd}/${mm}/${base.getFullYear()} - ${hh}:${mi}:${ss}`;
 }
 
+/**
+ * Atestado com a mesma matriz visual do encaminhamento (relatório CFM),
+ * mantendo os textos/campos do atestado (paciente, dias, CID, corpo etc.).
+ */
 export function AtestadoDocumento({
   dados,
   previa = false,
@@ -80,7 +81,9 @@ export function AtestadoDocumento({
   onEditarCampo?: (campo: string) => void;
 }) {
   const modelo = useModeloAtestado(modeloProp, dados.hospital);
-  const [qr, setQr] = useState<string>("");
+  const [qr, setQr] = useState("");
+  const origem = typeof window === "undefined" ? "" : window.location.origin;
+  const urlConsulta = `${origem}/validar/${dados.codigo}`;
 
   function Zona({
     campo,
@@ -91,9 +94,9 @@ export function AtestadoDocumento({
     children: React.ReactNode;
     className?: string;
   }) {
-    if (!onEditarCampo) return <div className={className}>{children}</div>;
+    if (!onEditarCampo) return <span className={className}>{children}</span>;
     return (
-      <div
+      <span
         role="button"
         tabIndex={0}
         title="Clique para editar"
@@ -102,39 +105,35 @@ export function AtestadoDocumento({
           onEditarCampo(campo);
         }}
         onKeyDown={(e) => e.key === "Enter" && onEditarCampo(campo)}
-        className={`cursor-pointer rounded-[0.4cqw] outline-dashed outline-1 outline-transparent transition hover:bg-primary/5 hover:outline-primary/60 ${className}`}
+        className={`cursor-pointer rounded-sm outline-dashed outline-1 outline-transparent hover:bg-emerald-50/80 hover:outline-emerald-600/40 ${className}`}
       >
         {children}
-      </div>
+      </span>
     );
   }
 
   useEffect(() => {
-    const origem = typeof window === "undefined" ? "" : window.location.origin;
-    // Carregado só no navegador: a biblioteca de QR quebra no servidor.
     import("qrcode")
       .then(({ default: QRCode }) =>
-        QRCode.toDataURL(`${origem}/validar/${dados.codigo}`, {
+        QRCode.toDataURL(urlConsulta, {
           margin: 0,
-          width: 260,
+          width: 320,
+          errorCorrectionLevel: "M",
           color: { dark: "#000000", light: "#ffffff" },
         }),
       )
       .then(setQr)
       .catch(() => setQr(""));
-  }, [dados.codigo]);
+  }, [urlConsulta]);
 
   const emissao = dados.dataEmissao ?? new Date().toISOString().slice(0, 10);
-  const instituicao =
-    modelo.hospital_nome.trim() || dados.hospital?.trim() || "Clínica Médica Parceira";
-  const logo = modelo.logo_url || null;
   const medico = dados.medicoNome?.trim() || modelo.medico_nome;
   const crm = dados.medicoCrm?.trim() || modelo.medico_crm;
+  const uf = dados.medicoUf?.trim() || modelo.medico_uf || "RJ";
   const inicio = dados.inicio || emissao;
-  const modeloRj = modelo.regiao.trim().toUpperCase() === "RJ";
-  const assinatura = modeloRj
-    ? assinaturaKarineBloco.url
-    : modelo.assinatura_url || assinaturaHelena.url;
+  const nascimento = dados.nascimento ? formatarData(dados.nascimento) : "";
+  // Endereço opcional: só cidade/UF; some a linha se vazio.
+  const enderecoLinha = [dados.cidade?.trim(), dados.estado?.trim()].filter(Boolean).join(" - ");
 
   const valores: Record<string, string> = {
     paciente: dados.pacienteNome || "—",
@@ -145,190 +144,300 @@ export function AtestadoDocumento({
     cidade: dados.cidade || "—",
     estado: dados.estado ? ` - ${dados.estado}` : "",
     data_extenso: dataExtenso(emissao),
-    hospital: instituicao,
+    hospital: modelo.hospital_nome.trim() || dados.hospital?.trim() || "Clínica Médica Parceira",
     medico,
     crm,
     cid: dados.cid ?? "",
     codigo: dados.codigo,
   };
 
-  const nascimento = dados.nascimento ? formatarData(dados.nascimento) : "—";
-  // Endereço do atestado: somente município/cidade e estado (sem CEP e sem rua).
-  const endereco = [dados.cidade?.trim(), dados.estado?.trim()]
-    .filter(Boolean)
-    .join(" - ");
+  const corpoTexto = dados.textoCorpo?.trim()
+    ? preencher(dados.textoCorpo, valores)
+    : preencher(modelo.texto_corpo, valores);
+
+  const titulo = modelo.titulo?.trim() || "ATESTADO MÉDICO";
+  const dataHoraAssinatura = emissaoCompleta(dados);
+  const linha = { margin: 0, padding: 0 } as const;
 
   return (
     <div
-      className="atestado-documento relative flex aspect-[1/1.414] w-full flex-col overflow-hidden bg-background p-[5%] text-foreground shadow-sm ring-1 ring-border"
-      style={{ containerType: "inline-size", fontFamily: "Arial, Helvetica, sans-serif" }}
+      className="atestado-documento relative w-full overflow-hidden bg-white text-black"
+      style={{
+        containerType: "inline-size",
+        aspectRatio: "210 / 297",
+        fontFamily: "Arial, Helvetica, sans-serif",
+        boxSizing: "border-box",
+        padding: "6% 6.5% 4.5%",
+        color: "#000",
+      }}
     >
       {marcaDagua && (
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden"
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center overflow-hidden"
         >
-          <div className="absolute -inset-[45%] flex -rotate-[32deg] flex-col items-center justify-center gap-[4cqw]">
-            {Array.from({ length: 9 }).map((_, i) => (
-              <span
-                key={i}
-                className="select-none whitespace-nowrap text-[8cqw] font-bold uppercase leading-none text-destructive opacity-35"
-              >
-                PRÉVIA DO SEU ATESTADO&nbsp;&nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;&nbsp;PRÉVIA DO SEU
-                ATESTADO
-              </span>
-            ))}
-          </div>
+          <span
+            style={{
+              transform: "rotate(-38deg)",
+              fontSize: "10cqw",
+              fontWeight: 800,
+              color: "rgba(220,38,38,0.28)",
+              letterSpacing: "0.08em",
+              textTransform: "uppercase",
+              border: "0.35cqw solid rgba(220,38,38,0.35)",
+              padding: "1.2cqw 2.5cqw",
+              textAlign: "center",
+              lineHeight: 1.15,
+            }}
+          >
+            Prévia do seu atestado
+          </span>
         </div>
       )}
-      <div className="relative z-10 flex h-full flex-col">
-        {/* Cabeçalho: logo + caixa de validação com QR Code */}
-        <div className="flex items-start justify-between gap-[3cqw]">
-          <Zona
-            campo="logo_url"
-            className={`flex h-[16cqw] items-center justify-center overflow-hidden ${
-              modelo.mostrar_qr ? "w-[40%]" : "w-full"
-            }`}
-          >
-            {logo ? (
-              <img
-                src={logo}
-                alt={instituicao}
-                crossOrigin="anonymous"
-                className="max-h-full max-w-full object-contain"
-              />
-            ) : (
-              <span className="line-clamp-3 break-words text-center text-[2.6cqw] font-bold leading-tight">
-                {instituicao.length > 60 ? `${instituicao.slice(0, 60)}…` : instituicao}
-              </span>
-            )}
-          </Zona>
 
-          {modelo.mostrar_qr && (
-            <Zona
-              campo="qr_titulo"
-              className="flex w-[52%] gap-[1.6cqw] rounded-[0.6cqw] bg-surface p-[1.4cqw] ring-1 ring-border"
-            >
-              <div className="flex-1">
-                <p className="text-[1.5cqw] font-bold leading-tight">{modelo.qr_titulo}</p>
-                <ol className="mt-[0.7cqw] space-y-[0.3cqw] text-[1.25cqw] leading-tight">
-                  {modelo.qr_passos.map((passo, i) => (
-                    <li key={`${passo}-${i}`} className="flex gap-[0.6cqw]">
-                      <span className="mt-[0.1cqw] flex size-[1.5cqw] shrink-0 items-center justify-center rounded-full text-[1cqw] font-bold ring-1 ring-foreground">
-                        {i + 1}
-                      </span>
-                      <span>{passo}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-              <div className="flex w-[10cqw] shrink-0 items-start justify-end">
-                {qr ? (
-                  <img src={qr} alt="QR Code de validação" className="w-full" />
-                ) : (
-                  <div className="aspect-square w-full bg-muted" />
-                )}
-              </div>
+      {/* Título — mesma matriz do encaminhamento */}
+      <div style={{ display: "flex", justifyContent: "center", marginBottom: "3.5cqw" }}>
+        <div
+          style={{
+            border: "2px solid #000",
+            padding: "1cqw 4.5cqw",
+            fontSize: "3.5cqw",
+            fontWeight: 700,
+            letterSpacing: "0.06em",
+            lineHeight: 1.15,
+            textAlign: "center",
+            boxSizing: "border-box",
+          }}
+        >
+          <Zona campo="titulo">{titulo}</Zona>
+        </div>
+      </div>
+
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "baseline",
+          gap: "2cqw",
+          fontSize: "2.4cqw",
+          lineHeight: 1.35,
+        }}
+      >
+        <p style={linha}>
+          <b>Consultorio</b>{" "}
+          <Zona campo="hospital">
+            {modelo.hospital_nome.trim() || dados.hospital?.trim() || "\u00a0"}
+          </Zona>
+        </p>
+        <p style={{ ...linha, flexShrink: 0, whiteSpace: "nowrap" }}>
+          <b>Data de emissão:</b> <Zona campo="dataEmissao">{formatarData(emissao)}</Zona>
+        </p>
+      </div>
+
+      {Boolean(enderecoLinha) && (
+        <p style={{ ...linha, marginTop: "0.4cqw", fontSize: "2.4cqw", lineHeight: 1.35 }}>
+          <b>Endereço:</b> <Zona campo="cidade">{enderecoLinha}</Zona>
+        </p>
+      )}
+
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "baseline",
+          gap: "2cqw",
+          marginTop: "2.2cqw",
+        }}
+      >
+        <p
+          style={{
+            ...linha,
+            fontWeight: 700,
+            color: "#1f8a3a",
+            fontSize: "2.55cqw",
+            lineHeight: 1.3,
+          }}
+        >
+          <Zona campo="medicoNome">Dr(a). {medico}</Zona>
+        </p>
+        <p style={{ ...linha, flexShrink: 0, fontSize: "2.4cqw", whiteSpace: "nowrap" }}>
+          <b>CRM:</b> <Zona campo="medicoCrm">{crm}</Zona>
+          {" - "}
+          <Zona campo="medicoUf">{uf}</Zona>
+        </p>
+      </div>
+
+      <hr style={{ border: "none", borderTop: "1.5px solid #000", margin: "2.6cqw 0 1.6cqw" }} />
+
+      <div style={{ fontSize: "2.5cqw", lineHeight: 1.4 }}>
+        <p style={linha}>
+          <b>Paciente:</b> <Zona campo="pacienteNome">{dados.pacienteNome || "—"}</Zona>
+        </p>
+        <p style={{ ...linha, marginTop: "0.55cqw" }}>
+          <b>CPF:</b> <Zona campo="cpf">{valores["cpf"]}</Zona>
+          {nascimento ? (
+            <>
+              {" · "}
+              <b>Nascimento:</b> <Zona campo="nascimento">{nascimento}</Zona>
+            </>
+          ) : null}
+        </p>
+        <p style={{ ...linha, marginTop: "0.55cqw" }}>
+          <b>Emissão:</b> {dataHoraAssinatura}
+          {previa && !validado ? " · Prévia" : validado ? " · Validado" : ""}
+        </p>
+      </div>
+
+      <hr style={{ border: "none", borderTop: "1.5px solid #000", margin: "1.6cqw 0 2.4cqw" }} />
+
+      <div
+        role={onEditarCampo ? "button" : undefined}
+        tabIndex={onEditarCampo ? 0 : undefined}
+        onClick={onEditarCampo ? () => onEditarCampo("texto_corpo") : undefined}
+        onKeyDown={
+          onEditarCampo ? (e) => e.key === "Enter" && onEditarCampo("texto_corpo") : undefined
+        }
+        style={{
+          fontSize: "2.65cqw",
+          lineHeight: 1.48,
+          textAlign: "justify",
+          whiteSpace: "pre-wrap",
+          minHeight: "22cqw",
+          cursor: onEditarCampo ? "pointer" : undefined,
+        }}
+      >
+        {corpoTexto}
+      </div>
+
+      {dados.cid && (
+        <div style={{ marginTop: "2.5cqw", fontSize: "2.5cqw", lineHeight: 1.35 }}>
+          <p style={linha}>
+            <Zona campo="cid">
+              <b>CID 10 -</b> {dados.cid}
             </Zona>
-          )}
-        </div>
-
-        {/* Identificação do paciente */}
-        <div className="mt-[3.4cqw] text-[2cqw] leading-[1.6]">
-          <p className="font-bold">Paciente:</p>
-          <p>{dados.pacienteNome || "—"}</p>
-          <p className="font-bold">CPF do Paciente:</p>
-          <div className="flex flex-wrap items-baseline gap-x-[6cqw]">
-            <span>{valores['cpf']}</span>
-            <span>Nascimento: {nascimento}</span>
-            <span>Emissão: {emissaoCompleta(dados)}</span>
-          </div>
-          <p className="font-bold">Endereço:</p>
-          <p>{endereco || "—"}</p>
-        </div>
-
-        <div className="mt-[2.4cqw] border-t border-foreground" />
-
-        {/* Título */}
-        <Zona campo="titulo" className="mt-[5cqw]">
-          <h3 className="text-center text-[3.2cqw] font-bold">{modelo.titulo}</h3>
-        </Zona>
-
-        {/* Corpo */}
-        <Zona campo="texto_corpo" className="mt-[4.5cqw]">
-          <p className="whitespace-pre-line text-justify text-[2cqw] leading-[2]">
-            {dados.textoCorpo?.trim() ? (
-              preencher(dados.textoCorpo, valores)
-            ) : (
-              <>
-                Atesto que atendi nesta data o(a) Sr(a){" "}
-                <span className="font-bold">{valores['paciente']}</span>, portador do CPF{" "}
-                <span className="font-bold">{valores['cpf']}</span>, sendo necessário seu afastamento
-                do local de trabalho por {valores['dias']} ({valores['dias_extenso']}) dia(s), a
-                partir de {valores['inicio']}, tendo como causa do atendimento o código abaixo:
-              </>
-            )}
           </p>
-        </Zona>
+          <p style={{ ...linha, marginTop: "0.3cqw", fontSize: "2.2cqw", color: "#444" }}>
+            Código da Doença
+          </p>
+        </div>
+      )}
 
-        {dados.cid && (
-          <Zona campo="rotulo_cid" className="mt-[5cqw]">
-            <p className="text-[2cqw]">
-              CID 10- <span className="font-bold">{dados.cid}</span>
-            </p>
-            <p className="text-[2cqw] text-muted-foreground">Código da Doença</p>
-          </Zona>
-        )}
-
-        {/* A assinatura só aparece no documento final (após o pagamento). */}
-        {modelo.mostrar_assinatura && !previa && (
-          <Zona campo="medico_nome" className="ml-auto mr-[8%] mt-[8cqw] w-[36%]">
-            <img
-              src={assinatura}
-              alt={`Assinatura de ${medico}`}
-              crossOrigin="anonymous"
-              className="mx-auto w-full object-contain"
-              style={{ filter: "contrast(1.35)" }}
-            />
-            {!modeloRj && (
-              <div className="-mt-[1cqw] border-t border-foreground pt-[0.6cqw] text-center text-[1.7cqw]">
-                ({medico})
-              </div>
-            )}
-          </Zona>
-        )}
-
-
-        {/* Rodapé ICP-Brasil */}
-        <div className="mt-auto">
-          <div className="flex items-center justify-center gap-[2cqw]">
-            <img
-              src={icpBrasil.url}
-              alt="ICP Brasil"
-              crossOrigin="anonymous"
-              className="h-[5cqw] object-contain"
-            />
-            <div className="text-center text-[1.5cqw] leading-snug text-muted-foreground">
-              <p>ESTE DOCUMENTO FOI ASSINADO DIGITALMENTE COM CERTIFICADO DIGITAL PADRÃO</p>
-              <p>ICP-BRASIL AMPARADO PELA MEDIDA PROVISÓRIA 2200-2/2001</p>
-              <p className="font-bold text-foreground">
-                {medico.replace(/^Dr[a]?\.\s*/i, (m) => (m.toLowerCase().startsWith("dra") ? "Dr(a). " : "Dr(a). ")).toUpperCase()}
-                {" | "}CRM {crm}
-              </p>
-            </div>
+      {/* Rodapé — mesma matriz do encaminhamento */}
+      <div
+        style={{
+          position: "absolute",
+          left: "6.5%",
+          right: "6.5%",
+          bottom: "4%",
+          display: "flex",
+          alignItems: "flex-end",
+          gap: "1.8cqw",
+        }}
+      >
+        <div
+          style={{
+            width: "24%",
+            flexShrink: 0,
+            background: "#163a6b",
+            color: "#fff",
+            padding: "1.1cqw 0.9cqw 1.2cqw",
+            textAlign: "center",
+            boxSizing: "border-box",
+          }}
+        >
+          <img
+            src={icpBrasil.url}
+            alt="ICP Brasil"
+            style={{
+              height: "5.2cqw",
+              width: "auto",
+              margin: "0 auto 0.55cqw",
+              display: "block",
+              filter: "brightness(0) invert(1)",
+            }}
+          />
+          <div
+            style={{
+              fontSize: "1.45cqw",
+              fontWeight: 700,
+              lineHeight: 1.12,
+              textTransform: "uppercase",
+              letterSpacing: "0.01em",
+            }}
+          >
+            Assinatura eletrônica
+            <br />
+            qualificada
           </div>
-          <p className="mt-[1.2cqw] text-center text-[1.4cqw] text-muted-foreground">
+          <div style={{ marginTop: "0.5cqw", fontSize: "1.2cqw", lineHeight: 1.2 }}>
+            Conforme MP 2.200-2/01
+            <br />e Lei 14.063/20.
+          </div>
+        </div>
+
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            fontSize: "1.5cqw",
+            lineHeight: 1.32,
+            color: "#000",
+            paddingBottom: "0.2cqw",
+          }}
+        >
+          <p style={linha}>
+            Atestado médico assinado digitalmente por {medico} em {dataHoraAssinatura}, conforme MP
+            nº 2.200-2/2001, Resolução Nº CFM 2.299/2021 e Resolução CFM Nº 2.381/2024.
+          </p>
+          <p style={{ ...linha, marginTop: "0.65cqw" }}>
             A exibição do CID no atestado médico foi solicitada pelo paciente (ou representante
             legal), conforme Art. 5º CFM 1658/02.
           </p>
-          {modelo.mostrar_codigo && (
-            <Zona campo="texto_codigo" className="mt-[0.8cqw]">
-              <p className="text-right text-[1.4cqw] text-muted-foreground">
-                {preencher(modelo.texto_codigo, valores)}
-                {validado ? " • Documento validado" : previa ? " • Prévia" : ""}
-              </p>
-            </Zona>
+          <p style={{ ...linha, marginTop: "0.5cqw" }}>Acesse o documento em:</p>
+          <p
+            style={{
+              ...linha,
+              marginTop: "0.15cqw",
+              color: "#0645ad",
+              wordBreak: "break-all",
+              fontSize: "1.35cqw",
+            }}
+          >
+            {urlConsulta}
+          </p>
+        </div>
+
+        <div
+          style={{
+            width: "21%",
+            flexShrink: 0,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+          }}
+        >
+          {qr ? (
+            <img
+              src={qr}
+              alt={`QR ${dados.codigo}`}
+              style={{ width: "100%", aspectRatio: "1", display: "block", objectFit: "contain" }}
+            />
+          ) : (
+            <div style={{ width: "100%", aspectRatio: "1", background: "#f0f0f0" }} />
           )}
+          <p
+            style={{
+              ...linha,
+              marginTop: "0.65cqw",
+              fontSize: "1.85cqw",
+              fontWeight: 700,
+              letterSpacing: "0.03em",
+              textAlign: "center",
+              lineHeight: 1.1,
+            }}
+          >
+            {dados.codigo}
+          </p>
         </div>
       </div>
     </div>
