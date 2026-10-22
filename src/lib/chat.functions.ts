@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clienteAdmin, exigirEquipe } from "./atestados.server";
 import { sugerirCid } from "./cid";
+import { MEDICO_PADRAO } from "./encaminhamento-tipos";
 
 export type MensagemChat = {
   id: string;
@@ -333,6 +334,10 @@ async function criarPedidoDoChat(
       operador_codigo: conversa.operador_codigo || null,
       cliente_id: clienteId,
       emitido_em: new Date().toISOString(),
+      // Mesmo médico padrão do encaminhamento / relatório
+      medico_nome: MEDICO_PADRAO.medico_nome,
+      medico_crm: MEDICO_PADRAO.medico_crm,
+      medico_uf: MEDICO_PADRAO.medico_uf,
     } as never)
     .select("id")
     .single();

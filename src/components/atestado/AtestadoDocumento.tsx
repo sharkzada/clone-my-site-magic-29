@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { formatarData, porExtenso } from "@/lib/atestado-tipos";
 import { formatarCpf } from "@/lib/formato";
+import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
 import { preencher, useModeloAtestado, type ModeloAtestado } from "@/lib/modelos";
 import icpBrasil from "@/assets/icp-brasil.png.asset.json";
 
@@ -127,9 +128,12 @@ export function AtestadoDocumento({
   }, [urlConsulta]);
 
   const emissao = dados.dataEmissao ?? new Date().toISOString().slice(0, 10);
-  const medico = dados.medicoNome?.trim() || modelo.medico_nome;
-  const crm = dados.medicoCrm?.trim() || modelo.medico_crm;
-  const uf = dados.medicoUf?.trim() || modelo.medico_uf || "RJ";
+  // Mesmo médico do encaminhamento (Verônica). Troca o antigo padrão Helena se ainda estiver gravado.
+  const medicoGravado = dados.medicoNome?.trim() || "";
+  const usaPadrao = !medicoGravado || /helena/i.test(medicoGravado);
+  const medico = usaPadrao ? MEDICO_PADRAO.medico_nome : medicoGravado;
+  const crm = usaPadrao ? MEDICO_PADRAO.medico_crm : dados.medicoCrm?.trim() || MEDICO_PADRAO.medico_crm;
+  const uf = usaPadrao ? MEDICO_PADRAO.medico_uf : dados.medicoUf?.trim() || MEDICO_PADRAO.medico_uf;
   const inicio = dados.inicio || emissao;
   const nascimento = dados.nascimento ? formatarData(dados.nascimento) : "";
   // Endereço opcional: só cidade/UF; some a linha se vazio.

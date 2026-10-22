@@ -98,6 +98,13 @@ export const criarAtestado = createServerFn({ method: "POST" })
         ) ?? lista[0];
       if (achado) registro["modelo_id"] = achado.id;
     }
+    // Médico padrão = mesmo do encaminhamento (Verônica), se o pedido ainda não trouxe outro.
+    if (!registro["medico_nome"]) {
+      const { MEDICO_PADRAO } = await import("./encaminhamento-tipos");
+      registro["medico_nome"] = MEDICO_PADRAO.medico_nome;
+      registro["medico_crm"] = MEDICO_PADRAO.medico_crm;
+      registro["medico_uf"] = MEDICO_PADRAO.medico_uf;
+    }
     const { data: linha, error } = await supabase
       .from("atestados")
       .insert(registro as never)

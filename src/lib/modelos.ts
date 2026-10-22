@@ -55,12 +55,13 @@ export const MODELO_PADRAO: ModeloAtestado = {
   mostrar_codigo: true,
   hospital_nome: "",
   logo_url: "",
-  medico_nome: "Dra. Helena Cristina Amorim Prado",
-  medico_crm: "197965",
-  medico_uf: "",
+  // Mesmo médico padrão do encaminhamento / relatório CFM
+  medico_nome: "VERÔNICA HÜHNE DE VASCONCELLOS",
+  medico_crm: "52-1106937",
+  medico_uf: "RJ",
   assinatura_url: "",
   mostrar_assinatura: true,
-  regiao: "SP",
+  regiao: "RJ",
   ordem: 0,
   visivel: true,
 };
