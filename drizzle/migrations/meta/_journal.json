@@ -120,6 +120,27 @@
       "when": 1791004000000,
       "tag": "0016_acesso_clxrxbferrer",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1791005000000,
+      "tag": "0017_fila_uradisk",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1791006000000,
+      "tag": "0018_cobrancas_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1791007000000,
+      "tag": "0019_chat_pdf_historico",
+      "breakpoints": true
     }
   ]
 }

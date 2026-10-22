@@ -10,6 +10,7 @@ export type MensagemChat = {
   autor_nome: string | null;
   texto: string;
   imagem?: string | null;
+  anexo?: string | null;
   lida?: boolean;
   lida_paciente?: boolean;
   created_at: string;
@@ -23,6 +24,16 @@ function limparImagem(v: unknown) {
   return s;
 }
 
+function limparAnexoPdf(v: unknown) {
+  const s = String(v ?? "");
+  if (!s) return "";
+  if (!/^data:application\/pdf(;base64)?,/.test(s) && !s.startsWith("data:application/pdf;base64,")) {
+    throw new Error("Formato de PDF inválido.");
+  }
+  if (s.length > 2_500_000) throw new Error("PDF muito grande.");
+  return s;
+}
+
 export type ConversaResumo = {
   id: string;
   nome: string;
@@ -32,11 +43,22 @@ export type ConversaResumo = {
   nao_lidas: number;
   aguardando: boolean;
   atendente_pedido_em: string | null;
+  assumida_em: string | null;
+  finalizada_em: string | null;
   personalizado: boolean;
   canal: "atestado" | "suporte" | "encaminhamento";
   encaminhamento_id: string | null;
   atestado_id: string | null;
 };
+
+/** Urgência visual da fila (UraDisk): quanto mais tempo esperando, mais vermelho. */
+export function urgenciaFila(atendentePedidoEm: string | null | undefined): "ok" | "atencao" | "urgente" {
+  if (!atendentePedidoEm) return "ok";
+  const min = (Date.now() - new Date(atendentePedidoEm).getTime()) / 60_000;
+  if (min >= 5) return "urgente";
+  if (min >= 2) return "atencao";
+  return "ok";
+}
 
 function normalizarCanal(v: unknown): "atestado" | "suporte" | "encaminhamento" {
   if (v === "suporte") return "suporte";
@@ -47,13 +69,26 @@ function normalizarCanal(v: unknown): "atestado" | "suporte" | "encaminhamento" 
 /** Chat do paciente/afiliado (com conta Google) ou convidado (token guardado no navegador). */
 export const chatPaciente = createServerFn({ method: "POST" })
   .inputValidator(
-    (input: { token: string; jwt?: string; operador?: string; nome?: string; texto?: string; atendente?: boolean; imagem?: string; personalizado?: boolean; pedido?: Record<string, string>; canal?: string }) => ({
+    (input: {
+      token: string;
+      jwt?: string;
+      operador?: string;
+      nome?: string;
+      texto?: string;
+      atendente?: boolean;
+      imagem?: string;
+      anexo?: string;
+      personalizado?: boolean;
+      pedido?: Record<string, string>;
+      canal?: string;
+    }) => ({
       canal: normalizarCanal(input.canal),
       pedido:
         input.pedido && typeof input.pedido === "object"
           ? Object.fromEntries(Object.entries(input.pedido).slice(0, 30).map(([k, val]) => [String(k).slice(0, 30), String(val ?? "").slice(0, 1000)]))
           : null,
       imagem: limparImagem(input.imagem),
+      anexo: limparAnexoPdf(input.anexo),
       token: String(input.token ?? "").slice(0, 80),
       jwt: input.jwt ? String(input.jwt) : "",
       operador: String(input.operador ?? "").trim().toLowerCase().slice(0, 24),
@@ -129,21 +164,24 @@ export const chatPaciente = createServerFn({ method: "POST" })
     if (!conversa) {
       if (!data.texto && !data.atendente)
         return { operador: await nomeOperador(db, operador || null), mensagens: [] as MensagemChat[], aguardando: false, pedido: null as { codigo: string; pago: boolean } | null };
+      // Entrar na fila = pool livre (sem operador fixo). Referral só gruda se não for pedido de atendente.
       const { data: nova, error } = await db
         .from("conversas")
         .insert({
           ...(clienteId ? { cliente_id: clienteId } : { token_acesso: data.token }),
           nome: nome || "Visitante",
           canal: data.canal,
-          operador_codigo: operador || null,
-          ...(data.atendente ? { aguardando_atendente: true, atendente_pedido_em: new Date().toISOString() } : {}),
+          operador_codigo: data.atendente ? null : operador || null,
+          ...(data.atendente
+            ? { aguardando_atendente: true, atendente_pedido_em: new Date().toISOString(), finalizada_em: null }
+            : {}),
           ...(data.personalizado ? { personalizado: true } : {}),
         })
         .select("*")
         .single();
       if (error) throw new Error("Não foi possível iniciar o chat.");
       conversa = nova;
-    } else if (!conversa.operador_codigo && operador) {
+    } else if (!data.atendente && !conversa.operador_codigo && operador) {
       await db.from("conversas").update({ operador_codigo: operador }).eq("id", conversa.id);
       conversa.operador_codigo = operador;
     }
@@ -153,13 +191,35 @@ export const chatPaciente = createServerFn({ method: "POST" })
       conversa!.personalizado = true;
     }
 
-    if (data.atendente && !conversa!.aguardando_atendente) {
-      const agora = new Date().toISOString();
-      await db
-        .from("conversas")
-        .update({ aguardando_atendente: true, atendente_pedido_em: agora, ultima_mensagem_em: agora })
-        .eq("id", conversa!.id);
-      conversa!.aguardando_atendente = true;
+    // Novo atendimento / suporte: devolve à fila (solta o operador) — estilo UraDisk.
+    if (data.atendente) {
+      const jaNaFila =
+        conversa!.aguardando_atendente && !conversa!.operador_codigo && !(conversa as { finalizada_em?: string | null }).finalizada_em;
+      if (!jaNaFila) {
+        const agora = new Date().toISOString();
+        const patch: Record<string, unknown> = {
+          aguardando_atendente: true,
+          atendente_pedido_em: agora,
+          ultima_mensagem_em: agora,
+          operador_codigo: null,
+          finalizada_em: null,
+          assumida_em: null,
+        };
+        const { error: eFila } = await db.from("conversas").update(patch as never).eq("id", conversa!.id);
+        if (eFila && /finalizada_em|assumida_em|column/i.test(eFila.message)) {
+          await db
+            .from("conversas")
+            .update({
+              aguardando_atendente: true,
+              atendente_pedido_em: agora,
+              ultima_mensagem_em: agora,
+              operador_codigo: null,
+            } as never)
+            .eq("id", conversa!.id);
+        }
+        conversa!.aguardando_atendente = true;
+        conversa!.operador_codigo = null;
+      }
     }
 
     if (data.pedido && data.canal === "atestado") {
@@ -217,15 +277,22 @@ export const chatPaciente = createServerFn({ method: "POST" })
       }
     }
 
-    if (data.texto || data.imagem) {
-      const { error } = await db.from("mensagens_chat").insert({
+    if (data.texto || data.imagem || data.anexo) {
+      const linhaMsg: Record<string, unknown> = {
         conversa_id: conversa!.id,
         autor: "paciente",
         autor_nome: conversa!.nome,
-        texto: data.texto,
+        texto: data.texto || (data.anexo ? "📄 Documento PDF" : ""),
         imagem: data.imagem || null,
-      });
-      if (error) throw new Error("Não foi possível enviar a mensagem.");
+      };
+      if (data.anexo) linhaMsg.anexo = data.anexo;
+      const { error } = await db.from("mensagens_chat").insert(linhaMsg as never);
+      if (error) {
+        if (data.anexo && /anexo|column|does not exist/i.test(error.message)) {
+          throw new Error("Rode a migration 0019_chat_pdf_historico no Supabase para enviar PDF.");
+        }
+        throw new Error("Não foi possível enviar a mensagem.");
+      }
       await db.from("conversas").update({ ultima_mensagem_em: new Date().toISOString() }).eq("id", conversa!.id);
     }
 
@@ -238,10 +305,11 @@ export const chatPaciente = createServerFn({ method: "POST" })
       .eq("lida_paciente", false);
     const { data: msgs } = await db
       .from("mensagens_chat")
-      .select("id,autor,autor_nome,texto,imagem,lida,lida_paciente,created_at")
+      .select("id,autor,autor_nome,texto,imagem,anexo,lida,lida_paciente,created_at")
       .eq("conversa_id", conversa!.id)
       .order("created_at", { ascending: true })
       .limit(300);
+    const { cobrancasPendentesDaConversa } = await import("./cobrancas-chat.functions");
     return {
       operador: await nomeOperador(db, conversa!.operador_codigo),
       mensagens: (msgs ?? []) as unknown as MensagemChat[],
@@ -251,6 +319,7 @@ export const chatPaciente = createServerFn({ method: "POST" })
         db,
         (conversa as { encaminhamento_id?: string | null }).encaminhamento_id ?? null,
       ),
+      cobrancas: await cobrancasPendentesDaConversa(db, conversa!.id as string),
     };
   });
 
@@ -366,7 +435,10 @@ async function escopoEquipe(context: { supabase: any; userId: string; claims: un
 
 export const listarConversas = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((input: { incluirFinalizadas?: boolean } = {}) => ({
+    incluirFinalizadas: input?.incluirFinalizadas === true,
+  }))
+  .handler(async ({ data, context }) => {
     const { db, codigo } = await escopoEquipe(context);
     let q = db.from("conversas").select("*").order("ultima_mensagem_em", { ascending: false }).limit(200);
     // Operador vê os próprios chats + os que ainda estão na fila sem responsável.
@@ -383,6 +455,7 @@ export const listarConversas = createServerFn({ method: "POST" })
       : { data: [] as any[] };
     const lista = (conversas ?? []).map((c) => {
       const lista = (msgs ?? []).filter((m) => m.conversa_id === c.id);
+      const finalizadaEm = ((c as { finalizada_em?: string | null }).finalizada_em as string) ?? null;
       return {
         id: c.id,
         nome: c.nome,
@@ -390,15 +463,26 @@ export const listarConversas = createServerFn({ method: "POST" })
         ultima_mensagem_em: c.ultima_mensagem_em,
         ultima: lista[0]?.texto || (lista[0] ? "📷 Foto" : ""),
         nao_lidas: lista.filter((m) => m.autor === "paciente" && !m.lida).length,
-        aguardando: Boolean(c.aguardando_atendente),
+        aguardando: Boolean(c.aguardando_atendente) && !finalizadaEm,
         atendente_pedido_em: c.atendente_pedido_em ?? null,
+        assumida_em: ((c as { assumida_em?: string | null }).assumida_em as string) ?? null,
+        finalizada_em: finalizadaEm,
         personalizado: Boolean(c.personalizado),
         canal: normalizarCanal((c as { canal?: string }).canal),
         encaminhamento_id: ((c as { encaminhamento_id?: string | null }).encaminhamento_id as string) ?? null,
         atestado_id: ((c as { atestado_id?: string | null }).atestado_id as string) ?? null,
       } satisfies ConversaResumo;
     });
-    return lista.sort((a, b) => Number(b.aguardando) - Number(a.aguardando));
+    const filtrada = data.incluirFinalizadas
+      ? lista
+      : lista.filter((c) => !c.finalizada_em || c.aguardando);
+    return filtrada.sort((a, b) => {
+      if (a.aguardando !== b.aguardando) return Number(b.aguardando) - Number(a.aguardando);
+      if (a.aguardando && b.aguardando) {
+        return String(a.atendente_pedido_em ?? "").localeCompare(String(b.atendente_pedido_em ?? ""));
+      }
+      return String(b.ultima_mensagem_em).localeCompare(String(a.ultima_mensagem_em));
+    });
   });
 
 export const assumirConversa = createServerFn({ method: "POST" })
@@ -408,18 +492,37 @@ export const assumirConversa = createServerFn({ method: "POST" })
     const { db, codigo, responsavel } = await escopoEquipe(context);
     const { data: conversa } = await db.from("conversas").select("*").eq("id", data.conversaId).maybeSingle();
     if (!conversa) throw new Error("Conversa não encontrada.");
+    if ((conversa as { finalizada_em?: string | null }).finalizada_em) {
+      throw new Error("Este atendimento já foi finalizado. O paciente precisa solicitar de novo.");
+    }
     if (conversa.operador_codigo) {
       if (codigo && conversa.operador_codigo.toLowerCase() === codigo.toLowerCase()) return { ok: true };
       if (!codigo) return { ok: true }; // admin vê tudo
       throw new Error("Esta conversa já foi assumida por outro operador.");
     }
+    const agora = new Date().toISOString();
+    const patchCheio = {
+      operador_codigo: responsavel,
+      aguardando_atendente: false,
+      assumida_em: agora,
+      finalizada_em: null,
+    };
     // Assume de forma atômica: só grava se ainda estiver livre.
-    const { data: atualizada } = await db
+    let { data: atualizada, error } = await db
       .from("conversas")
-      .update({ operador_codigo: responsavel })
+      .update(patchCheio as never)
       .eq("id", conversa.id)
       .is("operador_codigo", null)
       .select("id");
+    if (error && /assumida_em|finalizada_em|column/i.test(error.message)) {
+      const retry = await db
+        .from("conversas")
+        .update({ operador_codigo: responsavel, aguardando_atendente: false } as never)
+        .eq("id", conversa.id)
+        .is("operador_codigo", null)
+        .select("id");
+      atualizada = retry.data;
+    }
     if (!atualizada?.length) throw new Error("Esta conversa já foi assumida por outro operador.");
     if (conversa.atestado_id) {
       await db
@@ -431,10 +534,95 @@ export const assumirConversa = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Fecha o atendimento: some da fila ativa; paciente solicita de novo pela conta se precisar. */
+export const finalizarConversa = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversaId: string }) => ({ conversaId: String(input.conversaId) }))
+  .handler(async ({ data, context }) => {
+    const { db, codigo, responsavel } = await escopoEquipe(context);
+    const { data: conversa } = await db.from("conversas").select("*").eq("id", data.conversaId).maybeSingle();
+    if (!conversa) throw new Error("Conversa não encontrada.");
+    if (
+      codigo &&
+      conversa.operador_codigo &&
+      conversa.operador_codigo.toLowerCase() !== codigo.toLowerCase()
+    ) {
+      throw new Error("Só quem assumiu o chat pode finalizar.");
+    }
+    const agora = new Date().toISOString();
+    const patch = {
+      aguardando_atendente: false,
+      finalizada_em: agora,
+      operador_codigo: conversa.operador_codigo || responsavel,
+    };
+    const { error } = await db.from("conversas").update(patch as never).eq("id", conversa.id);
+    if (error && /finalizada_em|column/i.test(error.message)) {
+      await db
+        .from("conversas")
+        .update({ aguardando_atendente: false } as never)
+        .eq("id", conversa.id);
+      throw new Error("Rode a migration 0017_fila_uradisk no Supabase para ativar Finalizar.");
+    }
+    if (error) throw new Error(error.message);
+    await db.from("mensagens_chat").insert({
+      conversa_id: conversa.id,
+      autor: "equipe",
+      autor_nome: "Sistema",
+      texto: "Atendimento finalizado. Se precisar de algo, solicite um novo atendimento na sua conta.",
+    } as never);
+
+    // Histórico na conta do paciente
+    const clienteId = (conversa as { cliente_id?: string | null }).cliente_id;
+    if (clienteId) {
+      const canal = normalizarCanal((conversa as { canal?: string }).canal);
+      const titulo =
+        canal === "encaminhamento"
+          ? "Encaminhamento / documento médico"
+          : canal === "suporte"
+            ? "Atendimento suporte médico"
+            : "Solicitação de documento";
+      let codigoRef: string | null = null;
+      const encId = (conversa as { encaminhamento_id?: string | null }).encaminhamento_id;
+      const atId = (conversa as { atestado_id?: string | null }).atestado_id;
+      if (encId) {
+        const { data: enc } = await db.from("encaminhamentos").select("codigo").eq("id", encId).maybeSingle();
+        codigoRef = ((enc as { codigo?: string } | null)?.codigo as string) ?? null;
+      } else if (atId) {
+        const { data: at } = await db.from("atestados").select("codigo").eq("id", atId).maybeSingle();
+        codigoRef = ((at as { codigo?: string } | null)?.codigo as string) ?? null;
+      }
+      const { data: pdfs } = await db
+        .from("mensagens_chat")
+        .select("anexo")
+        .eq("conversa_id", conversa.id)
+        .eq("autor", "equipe")
+        .not("anexo", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      const pdfAnexo = ((pdfs?.[0] as { anexo?: string } | undefined)?.anexo as string) ?? null;
+      const { error: eHist } = await db.from("documentos_historico").insert({
+        cliente_id: clienteId,
+        conversa_id: conversa.id,
+        canal,
+        titulo,
+        codigo_ref: codigoRef,
+        operador_codigo: conversa.operador_codigo || responsavel,
+        pdf_anexo: pdfAnexo,
+        finalizada_em: agora,
+      } as never);
+      if (eHist && !/relation|does not exist|documentos_historico/i.test(eHist.message)) {
+        console.error("[historico]", eHist.message);
+      }
+    }
+
+    return { ok: true };
+  });
+
 export const mensagensEquipe = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { conversaId: string; texto?: string; imagem?: string }) => ({
+  .inputValidator((input: { conversaId: string; texto?: string; imagem?: string; anexo?: string }) => ({
     imagem: limparImagem(input.imagem),
+    anexo: limparAnexoPdf(input.anexo),
     conversaId: String(input.conversaId),
     texto: String(input.texto ?? "").trim().slice(0, 2000),
   }))
@@ -444,24 +632,49 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
     if (!conversa) throw new Error("Conversa não encontrada.");
     if (codigo && conversa.operador_codigo && conversa.operador_codigo.toLowerCase() !== codigo.toLowerCase())
       throw new Error("Esta conversa já foi assumida por outro operador.");
-    if (data.texto || data.imagem) {
+    const souDono =
+      !codigo ||
+      !conversa.operador_codigo ||
+      conversa.operador_codigo.toLowerCase() === codigo.toLowerCase();
+
+    if (data.texto || data.imagem || data.anexo) {
+      if (!souDono) throw new Error("Esta conversa já foi assumida por outro operador.");
       const nome = codigo ? await nomeOperador(db, codigo) : "Atendimento";
-      await db.from("mensagens_chat").insert({
+      const linhaMsg: Record<string, unknown> = {
         conversa_id: conversa.id,
         autor: "equipe",
         autor_nome: nome,
-        texto: data.texto,
+        texto: data.texto || (data.anexo ? "📄 Documento PDF" : ""),
         imagem: data.imagem || null,
-      });
-      await db
-        .from("conversas")
-        .update({
-          ultima_mensagem_em: new Date().toISOString(),
-          aguardando_atendente: false,
-          // Primeiro operador que responde assume o chat da fila.
-          ...(!conversa.operador_codigo ? { operador_codigo: responsavel } : {}),
-        })
-        .eq("id", conversa.id);
+      };
+      if (data.anexo) linhaMsg.anexo = data.anexo;
+      const { error: eMsg } = await db.from("mensagens_chat").insert(linhaMsg as never);
+      if (eMsg) {
+        if (data.anexo && /anexo|column|does not exist/i.test(eMsg.message)) {
+          throw new Error("Rode a migration 0019_chat_pdf_historico no Supabase para enviar PDF.");
+        }
+        throw new Error(eMsg.message);
+      }
+      const agora = new Date().toISOString();
+      const patch: Record<string, unknown> = {
+        ultima_mensagem_em: agora,
+        aguardando_atendente: false,
+        finalizada_em: null,
+        ...(!conversa.operador_codigo
+          ? { operador_codigo: responsavel, assumida_em: agora }
+          : {}),
+      };
+      const { error: eUp } = await db.from("conversas").update(patch as never).eq("id", conversa.id);
+      if (eUp && /assumida_em|finalizada_em|column/i.test(eUp.message)) {
+        await db
+          .from("conversas")
+          .update({
+            ultima_mensagem_em: agora,
+            aguardando_atendente: false,
+            ...(!conversa.operador_codigo ? { operador_codigo: responsavel } : {}),
+          } as never)
+          .eq("id", conversa.id);
+      }
       if (!conversa.operador_codigo && conversa.atestado_id) {
         await db
           .from("atestados")
@@ -469,18 +682,37 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
           .eq("id", conversa.atestado_id)
           .is("operador_codigo", null);
       }
+      conversa.operador_codigo = conversa.operador_codigo || responsavel;
     }
-    await db
+
+    // Só marca como lida quem já assumiu o chat (evita “sumir” da fila ao só olhar).
+    if (conversa.operador_codigo && souDono) {
+      await db
+        .from("mensagens_chat")
+        .update({ lida: true })
+        .eq("conversa_id", conversa.id)
+        .eq("autor", "paciente")
+        .eq("lida", false);
+    }
+
+    let msgsQuery = await db
       .from("mensagens_chat")
-      .update({ lida: true })
-      .eq("conversa_id", conversa.id)
-      .eq("autor", "paciente")
-      .eq("lida", false);
-    const { data: msgs } = await db
-      .from("mensagens_chat")
-      .select("id,autor,autor_nome,texto,imagem,lida,lida_paciente,created_at")
+      .select("id,autor,autor_nome,texto,imagem,anexo,lida,lida_paciente,created_at")
       .eq("conversa_id", conversa.id)
       .order("created_at", { ascending: true })
       .limit(500);
-    return { nome: conversa.nome as string, mensagens: (msgs ?? []) as unknown as MensagemChat[] };
+    if (msgsQuery.error && /anexo|column/i.test(msgsQuery.error.message)) {
+      msgsQuery = await db
+        .from("mensagens_chat")
+        .select("id,autor,autor_nome,texto,imagem,lida,lida_paciente,created_at")
+        .eq("conversa_id", conversa.id)
+        .order("created_at", { ascending: true })
+        .limit(500);
+    }
+    const msgs = msgsQuery.data;
+    return {
+      nome: conversa.nome as string,
+      operador_codigo: (conversa.operador_codigo as string) ?? null,
+      mensagens: (msgs ?? []) as unknown as MensagemChat[],
+    };
   });

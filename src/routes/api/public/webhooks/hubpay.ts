@@ -61,16 +61,19 @@ export const Route = createFileRoute("/api/public/webhooks/hubpay")({
         }
         // externalId = "CODIGO-sufixo". Atestado: ABC123-xyz → ABC123.
         // Encaminhamento: CFMP-RM-XXXXXXXX-xyz → remove só o sufixo final.
+        // Cobrança chat: COB-XXXXXXXX-xyz → remove só o sufixo final.
         const extPago = String(dados["externalId"] ?? "").trim();
-        const externalId = extPago.startsWith("CFMP-")
-          ? extPago.replace(/-[^-]+$/, "")
-          : (extPago.split("-")[0] ?? "");
+        const externalId =
+          extPago.startsWith("CFMP-") || extPago.startsWith("COB-")
+            ? extPago.replace(/-[^-]+$/, "")
+            : (extPago.split("-")[0] ?? "");
         const pagamentoId = String(dados["id"] ?? "").trim();
         if (!externalId && !pagamentoId) return new Response("ok");
 
         const status = situacaoLocal(String(dados["status"] ?? ""));
         const ehEnc = externalId.startsWith("CFMP-");
-        const tabela = ehEnc ? "encaminhamentos" : "atestados";
+        const ehCob = externalId.startsWith("COB-");
+        const tabela = ehCob ? "cobrancas_chat" : ehEnc ? "encaminhamentos" : "atestados";
         const campos: Record<string, unknown> = {
           pagamento_status: status,
           pago_em: status === "pago" ? new Date().toISOString() : null,
@@ -85,6 +88,26 @@ export const Route = createFileRoute("/api/public/webhooks/hubpay")({
           ? await query.eq("codigo", externalId)
           : await query.eq("pagamento_id", pagamentoId);
         if (error) console.error("[hubpay webhook]", error.message);
+
+        if (ehCob && status === "pago" && externalId) {
+          const { data: cob } = await supabaseAdmin
+            .from("cobrancas_chat")
+            .select("conversa_id,valor,descricao")
+            .eq("codigo", externalId)
+            .maybeSingle();
+          const c = cob as { conversa_id?: string; valor?: number; descricao?: string } | null;
+          if (c?.conversa_id) {
+            const v = Number(c.valor ?? 0)
+              .toFixed(2)
+              .replace(".", ",");
+            await supabaseAdmin.from("mensagens_chat").insert({
+              conversa_id: c.conversa_id,
+              autor: "equipe",
+              autor_nome: "Sistema",
+              texto: `✅ Pagamento confirmado: R$ ${v} (${c.descricao || "documento"}).`,
+            } as never);
+          }
+        }
 
         return new Response("ok");
       },

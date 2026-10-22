@@ -436,7 +436,7 @@ function Painel({
   const somChat = useRef({ fila: -1, naoLidas: -1 });
   useEffect(() => {
     const verificar = () =>
-      listarConversas()
+      listarConversas({ data: {} })
         .then((cs) => {
           const fila = cs.filter((c) => c.aguardando).length;
           const naoLidas = cs.reduce((a, c) => a + c.nao_lidas, 0);

@@ -190,8 +190,8 @@ export function AtestadoDocumento({
               width: "72%",
               maxHeight: "55%",
               objectFit: "contain",
-              opacity: 0.07,
-              filter: "grayscale(1)",
+              // Cores originais da logo do hospital, bem clarinha (marca d'água).
+              opacity: 0.09,
             }}
           />
         </div>

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Camera, ChevronLeft, ChevronRight, ClipboardList, FileText, Headset, Loader2, LogOut, MessageCircle, Send, Sparkles as Estrela, X } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, ClipboardList, FileText, Headset, Loader2, LogOut, MessageCircle, Paperclip, Send, Sparkles as Estrela, X } from "lucide-react";
 import { criarEncaminhamento } from "@/lib/encaminhamentos.functions";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { notificar } from "@/lib/notificar";
-import { comprimirImagem } from "@/lib/imagem-chat";
+import { comprimirImagem, lerPdfComoDataUrl } from "@/lib/imagem-chat";
 import { AvisoNotificacoes } from "./AvisoNotificacoes";
 import { PedidoChatCard } from "./PedidoChatCard";
 import { EncaminhamentoPedidoCard } from "./EncaminhamentoPedidoCard";
+import { CobrancaChatCard } from "./CobrancaChatCard";
+import { AnexoPdfChat } from "./AnexoPdfChat";
 import { supabase } from "@/integrations/supabase/client";
 import { chatPaciente, type MensagemChat } from "@/lib/chat.functions";
 import { HOSPITAIS } from "@/lib/hospitais";
@@ -101,6 +103,9 @@ export function ChatAtendimento({
     pago: boolean;
     validado: boolean;
   } | null>(null);
+  const [cobrancas, setCobrancas] = useState<
+    { codigo: string; valor: number; descricao: string; pago: boolean; pagamento_status: string }[]
+  >([]);
   const navigate = useNavigate();
   const [ocultarPedido, setOcultarPedido] = useState<string | null>(null);
   const [ocultarEncaminhamento, setOcultarEncaminhamento] = useState<string | null>(null);
@@ -212,7 +217,7 @@ export function ChatAtendimento({
   const abertoRef = useRef(aberto);
   abertoRef.current = aberto;
 
-  const chamar = useCallback(async (t?: string, atendente = false, imagem?: string, personalizado = false, pedido?: Record<string, string>) => {
+  const chamar = useCallback(async (t?: string, atendente = false, imagem?: string, personalizado = false, pedido?: Record<string, string>, anexo?: string) => {
     const { data } = await supabase.auth.getSession();
     const r = await chatPaciente({
       data: {
@@ -222,12 +227,13 @@ export function ChatAtendimento({
         texto: t ?? "",
         atendente,
         imagem: imagem ?? "",
+        anexo: anexo ?? "",
         personalizado,
         canal: canalRef.current,
         ...(pedido ? { pedido } : {}),
       },
     });
-    if (t || atendente || imagem) localStorage.setItem(CHAVE_ATIVO, "1");
+    if (t || atendente || imagem || anexo) localStorage.setItem(CHAVE_ATIVO, "1");
     const equipe = r.mensagens.filter((m) => m.autor === "equipe");
     const ultima = equipe[equipe.length - 1]?.id ?? null;
     if (ultimaEquipe.current !== undefined && ultima && ultima !== ultimaEquipe.current) {
@@ -261,6 +267,7 @@ export function ChatAtendimento({
       }
       encPagoAntes.current = liberado;
     }
+    setCobrancas(r.cobrancas ?? []);
     setOperador(r.operador);
     setAguardando(r.aguardando);
     return r;
@@ -499,6 +506,7 @@ export function ChatAtendimento({
   );
 
   const fotoRef = useRef<HTMLInputElement>(null);
+  const pdfRef = useRef<HTMLInputElement>(null);
   async function enviarFoto(f: File | undefined) {
     if (!f) return;
     setEnviando(true);
@@ -510,6 +518,20 @@ export function ChatAtendimento({
     } finally {
       setEnviando(false);
       if (fotoRef.current) fotoRef.current.value = "";
+    }
+  }
+  async function enviarPdf(f: File | undefined) {
+    if (!f) return;
+    setEnviando(true);
+    try {
+      const anexo = await lerPdfComoDataUrl(f);
+      await chamar(texto.trim() || "📄 Documento PDF", false, undefined, false, undefined, anexo);
+      setTexto("");
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Não foi possível enviar o PDF.");
+    } finally {
+      setEnviando(false);
+      if (pdfRef.current) pdfRef.current.value = "";
     }
   }
 
@@ -700,6 +722,7 @@ export function ChatAtendimento({
                   <img src={m.imagem} alt="Foto enviada" className="max-h-64 w-full rounded-xl object-cover" />
                 </a>
               )}
+              {m.anexo && <AnexoPdfChat anexo={m.anexo} escuro={m.autor === "equipe"} />}
               {m.texto}
               <span className="ml-2 inline-flex items-center gap-0.5 align-bottom text-[10px] opacity-70">
                 {hora(m.created_at)}
@@ -784,6 +807,17 @@ export function ChatAtendimento({
               onAtualizado={() => void chamar().catch(() => {})}
             />
           )}
+        {cobrancas.map((c) => (
+          <CobrancaChatCard
+            key={c.codigo}
+            codigo={c.codigo}
+            valor={c.valor}
+            descricao={c.descricao}
+            pago={c.pago}
+            logado={logado}
+            onAtualizado={() => void chamar().catch(() => {})}
+          />
+        ))}
         {embutido && (
           <button
             type="button"
@@ -980,6 +1014,7 @@ export function ChatAtendimento({
         ) : (
           <>
         <input ref={fotoRef} type="file" accept="image/*" className="hidden" onChange={(e) => void enviarFoto(e.target.files?.[0])} />
+        <input ref={pdfRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => void enviarPdf(e.target.files?.[0])} />
         <button
           type="button"
           onClick={() => fotoRef.current?.click()}
@@ -988,6 +1023,16 @@ export function ChatAtendimento({
           className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border text-primary disabled:opacity-40"
         >
           <Camera className="size-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => pdfRef.current?.click()}
+          disabled={enviando}
+          aria-label="Enviar PDF"
+          title="Enviar PDF"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border text-primary disabled:opacity-40"
+        >
+          <Paperclip className="size-4" />
         </button>
         {pergunta?.chave === "nascimento" ? (
           <input

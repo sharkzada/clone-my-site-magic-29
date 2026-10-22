@@ -55,15 +55,22 @@ const STATUS_SAQUE: Record<string, string> = {
   recusado: "Recusado (valor estornado)",
 };
 
-type Aba = "atestados" | "solicitar" | "chat" | "saques" | "afiliado";
+type Aba = "atestados" | "documentos" | "solicitar" | "chat" | "saques" | "afiliado";
 
 const ABAS: { id: Aba; rotulo: string }[] = [
   { id: "atestados", rotulo: "Histórico de atestados" },
+  { id: "documentos", rotulo: "Histórico de documentos" },
   { id: "solicitar", rotulo: "Solicitar atestado" },
   { id: "chat", rotulo: "Chat" },
   { id: "saques", rotulo: "Saques" },
   { id: "afiliado", rotulo: "Área do afiliado" },
 ];
+
+function rotuloCanalDoc(c: string) {
+  if (c === "encaminhamento") return "Encaminhamento";
+  if (c === "suporte") return "Suporte médico";
+  return "Atestado / documento";
+}
 
 function Conta() {
   const navigate = useNavigate();
@@ -222,6 +229,51 @@ function Conta() {
                       </span>
                     )}
                     <AtestadoAcoes codigo={a.codigo} pago={a.pagamento_status === "pago"} onPago={carregar} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {aba === "documentos" && (
+          <section className="rounded-3xl bg-background p-6 shadow-sm">
+            <h2 className="text-lg font-bold">Histórico de solicitações de documentos</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Aparece aqui quando o médico finaliza o atendimento (receita, encaminhamento, laudo, PDF…).
+            </p>
+            {(conta.documentos ?? []).length === 0 ? (
+              <p className="mt-6 text-sm text-muted-foreground">
+                Nenhuma solicitação finalizada ainda. Quando o atendimento for concluído, o registro fica salvo nesta
+                aba.
+              </p>
+            ) : (
+              <ul className="mt-4 divide-y divide-border">
+                {(conta.documentos ?? []).map((d) => (
+                  <li key={d.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
+                    <div className="mr-auto min-w-0">
+                      <p className="font-semibold">{d.titulo}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {rotuloCanalDoc(d.canal)}
+                        {d.codigo_ref ? ` · ${d.codigo_ref}` : ""}
+                        {" · "}
+                        {new Date(d.finalizada_em).toLocaleString("pt-BR")}
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                      Finalizado
+                    </span>
+                    {d.tem_pdf && d.pdf_anexo && (
+                      <a
+                        href={d.pdf_anexo}
+                        download="documento.pdf"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold"
+                      >
+                        Baixar PDF
+                      </a>
+                    )}
                   </li>
                 ))}
               </ul>

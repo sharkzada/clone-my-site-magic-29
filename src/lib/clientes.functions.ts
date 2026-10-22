@@ -444,6 +444,17 @@ export const aplicarCredito = createServerFn({ method: "POST" })
     return { desconto: desconto2, valor: novoValor };
   });
 
+export type DocumentoHistoricoItem = {
+  id: string;
+  titulo: string;
+  canal: string;
+  codigo_ref: string | null;
+  operador_codigo: string | null;
+  tem_pdf: boolean;
+  pdf_anexo: string | null;
+  finalizada_em: string;
+};
+
 export type MinhaConta = {
   nome: string | null;
   email: string | null;
@@ -464,6 +475,7 @@ export type MinhaConta = {
     hospital: string | null;
     created_at: string;
   }[];
+  documentos: DocumentoHistoricoItem[];
 };
 
 export const minhaConta = createServerFn({ method: "POST" })
@@ -477,33 +489,63 @@ export const minhaConta = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!cli) return null;
     const c = cli as { nome: string | null; email: string | null; codigo_indicacao: string; saldo: number };
-    const [{ data: cfg }, { count, data: inds }, { data: ganhos }, { data: ats }, { data: saqs }] = await Promise.all([
-      supabase.from("site_config").select("indicacao_minimo,indicacao_valor").limit(1).maybeSingle(),
-      supabase
-        .from("clientes")
-        .select("user_id,nome,email,created_at", { count: "exact" })
-        .eq("indicado_por", context.userId)
-        .order("created_at", { ascending: false })
-        .limit(500),
-      supabase
-        .from("indicacoes_ganhos")
-        .select("valor,created_at,indicado_id")
-        .eq("indicador_id", context.userId)
-        .order("created_at", { ascending: false })
-        .limit(1000),
-      supabase
-        .from("atestados")
-        .select("codigo,status,pagamento_status,dias,valor,hospital,created_at")
-        .eq("cliente_id", context.userId)
-        .order("created_at", { ascending: false })
-        .limit(100),
-      supabase
-        .from("saques")
-        .select("id,valor,chave_tipo,chave_pix,documento,status,created_at")
-        .eq("cliente_id", context.userId)
-        .order("created_at", { ascending: false })
-        .limit(100),
-    ]);
+    const [{ data: cfg }, { count, data: inds }, { data: ganhos }, { data: ats }, { data: saqs }, docsRes] =
+      await Promise.all([
+        supabase.from("site_config").select("indicacao_minimo,indicacao_valor").limit(1).maybeSingle(),
+        supabase
+          .from("clientes")
+          .select("user_id,nome,email,created_at", { count: "exact" })
+          .eq("indicado_por", context.userId)
+          .order("created_at", { ascending: false })
+          .limit(500),
+        supabase
+          .from("indicacoes_ganhos")
+          .select("valor,created_at,indicado_id")
+          .eq("indicador_id", context.userId)
+          .order("created_at", { ascending: false })
+          .limit(1000),
+        supabase
+          .from("atestados")
+          .select("codigo,status,pagamento_status,dias,valor,hospital,created_at")
+          .eq("cliente_id", context.userId)
+          .order("created_at", { ascending: false })
+          .limit(100),
+        supabase
+          .from("saques")
+          .select("id,valor,chave_tipo,chave_pix,documento,status,created_at")
+          .eq("cliente_id", context.userId)
+          .order("created_at", { ascending: false })
+          .limit(100),
+        supabase
+          .from("documentos_historico")
+          .select("id,titulo,canal,codigo_ref,operador_codigo,pdf_anexo,finalizada_em")
+          .eq("cliente_id", context.userId)
+          .order("finalizada_em", { ascending: false })
+          .limit(100),
+      ]);
+    const docs =
+      docsRes.error || !docsRes.data
+        ? []
+        : (
+            docsRes.data as {
+              id: string;
+              titulo: string;
+              canal: string;
+              codigo_ref: string | null;
+              operador_codigo: string | null;
+              pdf_anexo: string | null;
+              finalizada_em: string;
+            }[]
+          ).map((d) => ({
+            id: d.id,
+            titulo: d.titulo,
+            canal: d.canal,
+            codigo_ref: d.codigo_ref,
+            operador_codigo: d.operador_codigo,
+            tem_pdf: Boolean(d.pdf_anexo),
+            pdf_anexo: d.pdf_anexo,
+            finalizada_em: d.finalizada_em,
+          }));
     const conf = cfg as { indicacao_minimo: number; indicacao_valor: number } | null;
     // Conta quantos atestados cada indicado já fez.
     const idsIndicados = ((inds ?? []) as { user_id: string }[]).map((i) => i.user_id);
@@ -546,6 +588,7 @@ export const minhaConta = createServerFn({ method: "POST" })
       })),
       atestados: ((ats ?? []) as MinhaConta["atestados"]).map((a) => ({ ...a, valor: Number(a.valor) })),
       saques: ((saqs ?? []) as unknown as Saque[]).map((s) => ({ ...s, valor: Number(s.valor) })),
+      documentos: docs,
     };
   });
 
