@@ -134,6 +134,8 @@ export function AtestadoDocumento({
   const nascimento = dados.nascimento ? formatarData(dados.nascimento) : "";
   // Endereço opcional: só cidade/UF; some a linha se vazio.
   const enderecoLinha = [dados.cidade?.trim(), dados.estado?.trim()].filter(Boolean).join(" - ");
+  const logoUrl = modelo.logo_url?.trim() || null;
+  const marcaTexto = (modelo.marca_texto?.trim() || "PRÉVIA DO SEU ATESTADO").toUpperCase();
 
   const valores: Record<string, string> = {
     paciente: dados.pacienteNome || "—",
@@ -171,30 +173,59 @@ export function AtestadoDocumento({
         color: "#000",
       }}
     >
+      {/* Logo do hospital de fundo (apagada) — final e prévia */}
+      {logoUrl && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden"
+        >
+          <img
+            src={logoUrl}
+            alt=""
+            crossOrigin="anonymous"
+            style={{
+              width: "72%",
+              maxHeight: "55%",
+              objectFit: "contain",
+              opacity: 0.07,
+              filter: "grayscale(1)",
+            }}
+          />
+        </div>
+      )}
+
+      {/* Marca d'água da prévia — cobre quase todo o documento (igual ao atestado antigo) */}
       {marcaDagua && (
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center overflow-hidden"
         >
-          <span
+          <div
+            className="absolute flex flex-col items-center justify-center"
             style={{
-              transform: "rotate(-38deg)",
-              fontSize: "10cqw",
-              fontWeight: 800,
-              color: "rgba(220,38,38,0.28)",
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-              border: "0.35cqw solid rgba(220,38,38,0.35)",
-              padding: "1.2cqw 2.5cqw",
-              textAlign: "center",
-              lineHeight: 1.15,
+              inset: "-45%",
+              transform: "rotate(-32deg)",
+              gap: "4cqw",
             }}
           >
-            Prévia do seu atestado
-          </span>
+            {Array.from({ length: 10 }).map((_, i) => (
+              <span
+                key={i}
+                className="select-none whitespace-nowrap font-bold uppercase leading-none"
+                style={{
+                  fontSize: "7.5cqw",
+                  color: "rgba(220, 38, 38, 0.32)",
+                  letterSpacing: "0.04em",
+                }}
+              >
+                {marcaTexto}&nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;{marcaTexto}
+              </span>
+            ))}
+          </div>
         </div>
       )}
 
+      <div className="relative z-10" style={{ height: "100%" }}>
       {/* Título — mesma matriz do encaminhamento */}
       <div style={{ display: "flex", justifyContent: "center", marginBottom: "3.5cqw" }}>
         <div
@@ -439,6 +470,7 @@ export function AtestadoDocumento({
             {dados.codigo}
           </p>
         </div>
+      </div>
       </div>
     </div>
   );

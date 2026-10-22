@@ -50,7 +50,7 @@ export const MODELO_PADRAO: ModeloAtestado = {
   ],
   nota_rodape:
     "NOTA: ESTE ATESTADO É VÁLIDO PARA FINALIDADES PREVISTAS NO ARTIGO 27 DE CLIPS, APROVADA PELO DECRETO Nº 89.312 DE 23/01/84, E SERÁ EXPEDIDO PARA JUSTIFICATIVA DE 1 A 15 DIAS DE AFASTAMENTO DO TRABALHO.",
-  marca_texto: "PRÉVIA — NÃO PAGO",
+  marca_texto: "PRÉVIA DO SEU ATESTADO",
   texto_codigo: "Código: {codigo}",
   mostrar_codigo: true,
   hospital_nome: "",
