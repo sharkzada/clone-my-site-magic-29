@@ -27,7 +27,7 @@ function limparImagem(v: unknown) {
 function limparAnexoPdf(v: unknown) {
   const s = String(v ?? "");
   if (!s) return "";
-  if (!/^data:application\/pdf(;base64)?,/.test(s) && !s.startsWith("data:application/pdf;base64,")) {
+  if (!s.startsWith("data:application/pdf")) {
     throw new Error("Formato de PDF inválido.");
   }
   if (s.length > 2_500_000) throw new Error("PDF muito grande.");
@@ -303,16 +303,24 @@ export const chatPaciente = createServerFn({ method: "POST" })
       .eq("conversa_id", conversa!.id)
       .eq("autor", "equipe")
       .eq("lida_paciente", false);
-    const { data: msgs } = await db
+    let msgsSel = await db
       .from("mensagens_chat")
       .select("id,autor,autor_nome,texto,imagem,anexo,lida,lida_paciente,created_at")
       .eq("conversa_id", conversa!.id)
       .order("created_at", { ascending: true })
       .limit(300);
+    if (msgsSel.error && /anexo|column/i.test(msgsSel.error.message)) {
+      msgsSel = await db
+        .from("mensagens_chat")
+        .select("id,autor,autor_nome,texto,imagem,lida,lida_paciente,created_at")
+        .eq("conversa_id", conversa!.id)
+        .order("created_at", { ascending: true })
+        .limit(300);
+    }
     const { cobrancasPendentesDaConversa } = await import("./cobrancas-chat.functions");
     return {
       operador: await nomeOperador(db, conversa!.operador_codigo),
-      mensagens: (msgs ?? []) as unknown as MensagemChat[],
+      mensagens: (msgsSel.data ?? []) as unknown as MensagemChat[],
       aguardando: Boolean(conversa!.aguardando_atendente),
       pedido: await pedidoDaConversa(db, conversa!.atestado_id as string | null),
       encaminhamento: await encaminhamentoDaConversa(

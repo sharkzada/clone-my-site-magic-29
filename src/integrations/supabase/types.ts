@@ -363,6 +363,53 @@ export type Database = {
           },
         ]
       }
+      documentos_historico: {
+        Row: {
+          canal: string
+          cliente_id: string
+          codigo_ref: string | null
+          conversa_id: string | null
+          created_at: string
+          finalizada_em: string
+          id: string
+          operador_codigo: string | null
+          pdf_anexo: string | null
+          titulo: string
+        }
+        Insert: {
+          canal?: string
+          cliente_id: string
+          codigo_ref?: string | null
+          conversa_id?: string | null
+          created_at?: string
+          finalizada_em?: string
+          id?: string
+          operador_codigo?: string | null
+          pdf_anexo?: string | null
+          titulo: string
+        }
+        Update: {
+          canal?: string
+          cliente_id?: string
+          codigo_ref?: string | null
+          conversa_id?: string | null
+          created_at?: string
+          finalizada_em?: string
+          id?: string
+          operador_codigo?: string | null
+          pdf_anexo?: string | null
+          titulo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documentos_historico_conversa_id_fkey"
+            columns: ["conversa_id"]
+            isOneToOne: false
+            referencedRelation: "conversas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cobrancas_chat: {
         Row: {
           codigo: string
@@ -676,6 +723,7 @@ export type Database = {
       }
       mensagens_chat: {
         Row: {
+          anexo: string | null
           autor: string
           autor_nome: string | null
           conversa_id: string
@@ -687,6 +735,7 @@ export type Database = {
           texto: string
         }
         Insert: {
+          anexo?: string | null
           autor: string
           autor_nome?: string | null
           conversa_id: string
@@ -698,6 +747,7 @@ export type Database = {
           texto: string
         }
         Update: {
+          anexo?: string | null
           autor?: string
           autor_nome?: string | null
           conversa_id?: string
