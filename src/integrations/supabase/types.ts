@@ -363,76 +363,15 @@ export type Database = {
           },
         ]
       }
-      cobrancas_chat: {
-        Row: {
-          codigo: string
-          conversa_id: string
-          created_at: string
-          descricao: string
-          id: string
-          operador_codigo: string | null
-          pago_em: string | null
-          pagamento_id: string | null
-          pagamento_status: string
-          pagamento_txid: string | null
-          pix_copia_cola: string | null
-          pix_expira_em: string | null
-          pix_qrcode: string | null
-          valor: number
-        }
-        Insert: {
-          codigo: string
-          conversa_id: string
-          created_at?: string
-          descricao?: string
-          id?: string
-          operador_codigo?: string | null
-          pago_em?: string | null
-          pagamento_id?: string | null
-          pagamento_status?: string
-          pagamento_txid?: string | null
-          pix_copia_cola?: string | null
-          pix_expira_em?: string | null
-          pix_qrcode?: string | null
-          valor: number
-        }
-        Update: {
-          codigo?: string
-          conversa_id?: string
-          created_at?: string
-          descricao?: string
-          id?: string
-          operador_codigo?: string | null
-          pago_em?: string | null
-          pagamento_id?: string | null
-          pagamento_status?: string
-          pagamento_txid?: string | null
-          pix_copia_cola?: string | null
-          pix_expira_em?: string | null
-          pix_qrcode?: string | null
-          valor?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "cobrancas_chat_conversa_id_fkey"
-            columns: ["conversa_id"]
-            isOneToOne: false
-            referencedRelation: "conversas"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       conversas: {
         Row: {
           aguardando_atendente: boolean
-          assumida_em: string | null
           atendente_pedido_em: string | null
           atestado_id: string | null
           canal: string
           cliente_id: string | null
           created_at: string
           encaminhamento_id: string | null
-          finalizada_em: string | null
           id: string
           nome: string
           operador_codigo: string | null
@@ -442,14 +381,12 @@ export type Database = {
         }
         Insert: {
           aguardando_atendente?: boolean
-          assumida_em?: string | null
           atendente_pedido_em?: string | null
           atestado_id?: string | null
           canal?: string
           cliente_id?: string | null
           created_at?: string
           encaminhamento_id?: string | null
-          finalizada_em?: string | null
           id?: string
           nome?: string
           operador_codigo?: string | null
@@ -459,14 +396,12 @@ export type Database = {
         }
         Update: {
           aguardando_atendente?: boolean
-          assumida_em?: string | null
           atendente_pedido_em?: string | null
           atestado_id?: string | null
           canal?: string
           cliente_id?: string | null
           created_at?: string
           encaminhamento_id?: string | null
-          finalizada_em?: string | null
           id?: string
           nome?: string
           operador_codigo?: string | null
@@ -499,7 +434,6 @@ export type Database = {
           conversa_id: string | null
           created_at: string
           data_emissao: string | null
-          email: string
           emitido_em: string | null
           endereco: string
           especialidade: string
@@ -507,23 +441,13 @@ export type Database = {
           medico_crm: string
           medico_nome: string
           medico_uf: string
-          operador_codigo: string | null
           paciente_cpf: string
           paciente_nome: string
           paciente_sexo: string
-          pago_em: string | null
-          pagamento_id: string | null
-          pagamento_status: string
-          pix_copia_cola: string | null
-          pix_expira_em: string | null
-          pix_qrcode: string | null
           status: string
           telefone: string
-          telefone_contato: string
           texto_declaracao: string
-          tipo_documento: string
           updated_at: string
-          valor: number
         }
         Insert: {
           cliente_id?: string | null
@@ -532,7 +456,6 @@ export type Database = {
           conversa_id?: string | null
           created_at?: string
           data_emissao?: string | null
-          email?: string
           emitido_em?: string | null
           endereco?: string
           especialidade?: string
@@ -540,23 +463,13 @@ export type Database = {
           medico_crm?: string
           medico_nome?: string
           medico_uf?: string
-          operador_codigo?: string | null
           paciente_cpf?: string
           paciente_nome?: string
           paciente_sexo?: string
-          pago_em?: string | null
-          pagamento_id?: string | null
-          pagamento_status?: string
-          pix_copia_cola?: string | null
-          pix_expira_em?: string | null
-          pix_qrcode?: string | null
           status?: string
           telefone?: string
-          telefone_contato?: string
           texto_declaracao?: string
-          tipo_documento?: string
           updated_at?: string
-          valor?: number
         }
         Update: {
           cliente_id?: string | null
@@ -565,7 +478,6 @@ export type Database = {
           conversa_id?: string | null
           created_at?: string
           data_emissao?: string | null
-          email?: string
           emitido_em?: string | null
           endereco?: string
           especialidade?: string
@@ -573,23 +485,13 @@ export type Database = {
           medico_crm?: string
           medico_nome?: string
           medico_uf?: string
-          operador_codigo?: string | null
           paciente_cpf?: string
           paciente_nome?: string
           paciente_sexo?: string
-          pago_em?: string | null
-          pagamento_id?: string | null
-          pagamento_status?: string
-          pix_copia_cola?: string | null
-          pix_expira_em?: string | null
-          pix_qrcode?: string | null
           status?: string
           telefone?: string
-          telefone_contato?: string
           texto_declaracao?: string
-          tipo_documento?: string
           updated_at?: string
-          valor?: number
         }
         Relationships: [
           {

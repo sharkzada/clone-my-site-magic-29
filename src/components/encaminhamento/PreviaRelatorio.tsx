@@ -172,7 +172,7 @@ export function PreviaRelatorio({
         <RelatorioMedicoDocumento
           dados={dados}
           marcaDagua={!emitido}
-          onEditarCampo={onEditarCampo}
+          {...(onEditarCampo ? { onEditarCampo } : {})}
         />
       </div>
 

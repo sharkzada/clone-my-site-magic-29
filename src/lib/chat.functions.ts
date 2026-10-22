@@ -173,7 +173,7 @@ export const chatPaciente = createServerFn({ method: "POST" })
           canal: data.canal,
           operador_codigo: data.atendente ? null : operador || null,
           ...(data.atendente
-            ? { aguardando_atendente: true, atendente_pedido_em: new Date().toISOString(), finalizada_em: null }
+            ? { aguardando_atendente: true, atendente_pedido_em: new Date().toISOString() }
             : {}),
           ...(data.personalizado ? { personalizado: true } : {}),
         })
@@ -285,7 +285,7 @@ export const chatPaciente = createServerFn({ method: "POST" })
         texto: data.texto || (data.anexo ? "📄 Documento PDF" : ""),
         imagem: data.imagem || null,
       };
-      if (data.anexo) linhaMsg.anexo = data.anexo;
+      if (data.anexo) linhaMsg["anexo"] = data.anexo;
       const { error } = await db.from("mensagens_chat").insert(linhaMsg as never);
       if (error) {
         if (data.anexo && /anexo|column|does not exist/i.test(error.message)) {
@@ -305,7 +305,7 @@ export const chatPaciente = createServerFn({ method: "POST" })
       .eq("lida_paciente", false);
     const { data: msgs } = await db
       .from("mensagens_chat")
-      .select("id,autor,autor_nome,texto,imagem,anexo,lida,lida_paciente,created_at")
+      .select("id,autor,autor_nome,texto,imagem,lida,lida_paciente,created_at")
       .eq("conversa_id", conversa!.id)
       .order("created_at", { ascending: true })
       .limit(300);
@@ -334,24 +334,8 @@ async function encaminhamentoDaConversa(
   db: Awaited<ReturnType<typeof clienteAdmin>>,
   id: string | null,
 ) {
-  if (!id) return null;
-  const { data } = await db
-    .from("encaminhamentos")
-    .select("codigo,pagamento_status,status,paciente_nome,texto_declaracao")
-    .eq("id", id)
-    .maybeSingle();
-  if (!data) return null;
-  const pago = data.pagamento_status === "pago";
-  const validado = data.status === "emitido";
-  const temTexto = Boolean(String(data.texto_declaracao ?? "").trim());
-  // Só libera card (prévia + Pix) depois que a médica preencheu o texto — ou se já pagou/validou.
-  if (!temTexto && !pago && !validado) return null;
-  return {
-    codigo: data.codigo as string,
-    pago,
-    validado,
-    paciente_nome: (data.paciente_nome as string) || "",
-  };
+  // Payment columns are absent from the deployed schema; keep this card unavailable.
+  return null;
 }
 
 async function criarPedidoDoChat(
@@ -571,49 +555,7 @@ export const finalizarConversa = createServerFn({ method: "POST" })
       texto: "Atendimento finalizado. Se precisar de algo, solicite um novo atendimento na sua conta.",
     } as never);
 
-    // Histórico na conta do paciente
-    const clienteId = (conversa as { cliente_id?: string | null }).cliente_id;
-    if (clienteId) {
-      const canal = normalizarCanal((conversa as { canal?: string }).canal);
-      const titulo =
-        canal === "encaminhamento"
-          ? "Encaminhamento / documento médico"
-          : canal === "suporte"
-            ? "Atendimento suporte médico"
-            : "Solicitação de documento";
-      let codigoRef: string | null = null;
-      const encId = (conversa as { encaminhamento_id?: string | null }).encaminhamento_id;
-      const atId = (conversa as { atestado_id?: string | null }).atestado_id;
-      if (encId) {
-        const { data: enc } = await db.from("encaminhamentos").select("codigo").eq("id", encId).maybeSingle();
-        codigoRef = ((enc as { codigo?: string } | null)?.codigo as string) ?? null;
-      } else if (atId) {
-        const { data: at } = await db.from("atestados").select("codigo").eq("id", atId).maybeSingle();
-        codigoRef = ((at as { codigo?: string } | null)?.codigo as string) ?? null;
-      }
-      const { data: pdfs } = await db
-        .from("mensagens_chat")
-        .select("anexo")
-        .eq("conversa_id", conversa.id)
-        .eq("autor", "equipe")
-        .not("anexo", "is", null)
-        .order("created_at", { ascending: false })
-        .limit(1);
-      const pdfAnexo = ((pdfs?.[0] as { anexo?: string } | undefined)?.anexo as string) ?? null;
-      const { error: eHist } = await db.from("documentos_historico").insert({
-        cliente_id: clienteId,
-        conversa_id: conversa.id,
-        canal,
-        titulo,
-        codigo_ref: codigoRef,
-        operador_codigo: conversa.operador_codigo || responsavel,
-        pdf_anexo: pdfAnexo,
-        finalizada_em: agora,
-      } as never);
-      if (eHist && !/relation|does not exist|documentos_historico/i.test(eHist.message)) {
-        console.error("[historico]", eHist.message);
-      }
-    }
+    // Document history is unavailable in the deployed schema.
 
     return { ok: true };
   });
@@ -647,7 +589,7 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
         texto: data.texto || (data.anexo ? "📄 Documento PDF" : ""),
         imagem: data.imagem || null,
       };
-      if (data.anexo) linhaMsg.anexo = data.anexo;
+      if (data.anexo) linhaMsg["anexo"] = data.anexo;
       const { error: eMsg } = await db.from("mensagens_chat").insert(linhaMsg as never);
       if (eMsg) {
         if (data.anexo && /anexo|column|does not exist/i.test(eMsg.message)) {
@@ -697,7 +639,7 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
 
     let msgsQuery = await db
       .from("mensagens_chat")
-      .select("id,autor,autor_nome,texto,imagem,anexo,lida,lida_paciente,created_at")
+      .select("id,autor,autor_nome,texto,imagem,lida,lida_paciente,created_at")
       .eq("conversa_id", conversa.id)
       .order("created_at", { ascending: true })
       .limit(500);
