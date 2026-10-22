@@ -645,15 +645,19 @@ function Painel({
       </header>
 
       <Janela2fa />
-      <main className="mx-auto max-w-[1200px] px-5 py-8">
+      <main
+        className={`mx-auto px-5 py-6 ${aba === "chat" ? "max-w-[1600px]" : "max-w-[1200px] py-8"}`}
+      >
+        {aba !== "chat" && (
         <div className="grid gap-4 sm:grid-cols-4">
           <Cartao titulo="Solicitações" valor={String(resumo.total)} />
           <Cartao titulo="Pendentes" valor={String(resumo.pendentes)} />
           <Cartao titulo="Validados" valor={String(resumo.validados)} />
           <Cartao titulo="Faturamento validado" valor={moeda(resumo.faturamento)} />
         </div>
+        )}
 
-        <div className="mt-8 flex flex-wrap gap-2">
+        <div className={`flex flex-wrap gap-2 ${aba === "chat" ? "mt-2" : "mt-8"}`}>
           {ABAS.filter(
             ({ chave }) =>
               (!ABAS_DONO.includes(chave) || podeVerOperadores) &&

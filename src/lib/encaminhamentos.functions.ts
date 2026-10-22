@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { exigir2fa } from "./exigir-2fa";
 import { clienteAdmin, exigirEquipe } from "./atestados.server";
 import {
   CODIGO_ENCAMINHAMENTO_DEMO,
@@ -196,9 +195,9 @@ export const encaminhamentoDaConversa = createServerFn({ method: "POST" })
     return (porConversa as Encaminhamento) ?? null;
   });
 
-/** Salva campos editáveis (equipe). */
+/** Salva campos editáveis (equipe) — sem 2FA: operador/médico valida livre. */
 export const salvarEncaminhamento = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator(
     (input: {
       id: string;
@@ -290,11 +289,11 @@ export const consultarEncaminhamento = createServerFn({ method: "POST" })
   });
 
 /**
- * Valida (libera QR/código na consulta) ou revoga — equipe, igual aos atestados.
+ * Valida (libera QR/código na consulta) ou revoga — livre para operador/médico (sem autenticador).
  * status "emitido" = validado publicamente.
  */
 export const definirStatusEncaminhamento = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string; status: string }) => ({
     id: limpar(input?.id, 40),
     status: limpar(input?.status, 20),
@@ -320,9 +319,9 @@ export const definirStatusEncaminhamento = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Atalho: validar documento (libera QR/código). */
+/** Atalho: validar documento (libera QR/código) — sem autenticador. */
 export const emitirEncaminhamento = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => ({ id: limpar(input?.id, 40) }))
   .handler(async ({ data, context }) => {
     await exigirEquipe(context.supabase, context.userId);

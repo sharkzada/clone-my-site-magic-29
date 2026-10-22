@@ -13,8 +13,22 @@ import {
 import { encaminhamentoDaConversa } from "@/lib/encaminhamentos.functions";
 import type { Encaminhamento } from "@/lib/encaminhamento-tipos";
 
-const hora = (d: string) =>
-  new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const horaCurta = (d: string) =>
+  new Date(d).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+const diaHora = (d: string) =>
+  new Date(d).toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+function rotuloCanal(c: ConversaResumo["canal"]) {
+  if (c === "suporte") return "Suporte";
+  if (c === "encaminhamento") return "Encaminhamento";
+  return "Atestado";
+}
 
 export function ChatEquipe() {
   const [conversas, setConversas] = useState<ConversaResumo[]>([]);
@@ -27,6 +41,7 @@ export function ChatEquipe() {
   const [docErro, setDocErro] = useState("");
   const [docCarregando, setDocCarregando] = useState(false);
   const fim = useRef<HTMLDivElement>(null);
+  const fotoRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const carregar = () =>
@@ -75,7 +90,6 @@ export function ChatEquipe() {
       .finally(() => setDocCarregando(false));
   }, [ativa, ehEncaminhamento, abaPainel]);
 
-  const fotoRef = useRef<HTMLInputElement>(null);
   async function enviarFoto(f: File | undefined) {
     if (!f || !ativa) return;
     try {
@@ -104,119 +118,113 @@ export function ChatEquipe() {
     try {
       await assumirConversa({ data: { conversaId: alvo } });
       setAtiva(alvo);
-      const c = await listarConversas();
-      setConversas(c);
+      setConversas(await listarConversas());
     } catch (e) {
       alert(e instanceof Error ? e.message : "Não foi possível pegar o chat.");
     }
   }
 
   return (
-    <>
-      <div className="mt-6">
-        <AvisoNotificacoes texto="Ative as notificações para o sistema apitar quando um paciente entrar na fila ou mandar mensagem." />
-      </div>
-      <div className="mt-3 grid h-[720px] overflow-hidden rounded-2xl bg-background shadow-sm md:grid-cols-[300px_1fr]">
-        <aside className={`overflow-y-auto border-r border-border ${ativa ? "hidden md:block" : ""}`}>
-          <p className="border-b border-border px-4 py-3 font-bold">Conversas</p>
-          {erro && <p className="p-4 text-sm text-destructive">{erro}</p>}
-          {!erro && conversas.length === 0 && (
-            <p className="p-4 text-sm text-muted-foreground">Nenhuma conversa ainda.</p>
-          )}
-          {conversas.map((c) => (
-            <div
-              key={c.id}
-              role="button"
-              tabIndex={0}
-              onClick={() => setAtiva(c.id)}
-              onKeyDown={(e) => e.key === "Enter" && setAtiva(c.id)}
-              className={`flex w-full cursor-pointer items-start gap-3 border-b border-border px-4 py-3 text-left ${ativa === c.id ? "bg-surface" : ""}`}
-            >
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
-                {c.nome.slice(0, 1).toUpperCase()}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="mr-auto truncate font-semibold">{c.nome}</span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      c.canal === "suporte"
-                        ? "bg-deep text-deep-foreground"
-                        : c.canal === "encaminhamento"
-                          ? "bg-emerald-100 text-emerald-900"
-                          : "bg-primary/15 text-primary"
-                    }`}
-                  >
-                    {c.canal === "suporte"
-                      ? "🛟 Suporte"
-                      : c.canal === "encaminhamento"
-                        ? "🩺 Encaminhamento"
-                        : "📋 Atestado"}
-                  </span>
-                  {c.personalizado && (
-                    <span className="rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold text-foreground">
-                      ⭐ Personalizado
-                    </span>
-                  )}
+    <div className="mt-4 flex flex-col gap-3">
+      <AvisoNotificacoes texto="Ative as notificações para o sistema apitar quando um paciente entrar na fila ou mandar mensagem." />
+
+      {/* Painel estilo WhatsApp: quase tela cheia */}
+      <div className="grid h-[calc(100dvh-7.5rem)] min-h-[560px] overflow-hidden rounded-2xl border border-border bg-background shadow-sm md:grid-cols-[340px_1fr]">
+        <aside className={`flex min-h-0 flex-col border-r border-border ${ativa ? "hidden md:flex" : "flex"}`}>
+          <div className="shrink-0 border-b border-border bg-deep px-4 py-3 text-deep-foreground">
+            <p className="font-bold">Conversas</p>
+            <p className="text-[11px] opacity-80">{conversas.length} na lista</p>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {erro && <p className="p-4 text-sm text-destructive">{erro}</p>}
+            {!erro && conversas.length === 0 && (
+              <p className="p-4 text-sm text-muted-foreground">Nenhuma conversa ainda.</p>
+            )}
+            {conversas.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setAtiva(c.id)}
+                className={`flex w-full items-center gap-3 border-b border-border/70 px-3 py-3 text-left transition-colors hover:bg-surface ${
+                  ativa === c.id ? "bg-primary/10" : ""
+                }`}
+              >
+                <div className="relative flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-base font-bold text-primary-foreground">
+                  {c.nome.slice(0, 1).toUpperCase()}
                   {c.aguardando && (
-                    <span className="animate-pulse rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">
-                      Na fila
+                    <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-destructive ring-2 ring-background" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline gap-2">
+                    <span className="truncate font-semibold">{c.nome}</span>
+                    <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
+                      {horaCurta(c.ultima_mensagem_em)}
                     </span>
-                  )}
-                  <span className="text-[10px] text-muted-foreground">{hora(c.ultima_mensagem_em)}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="mr-auto truncate text-xs text-muted-foreground">{c.ultima}</span>
-                  {c.nao_lidas > 0 && (
-                    <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">
-                      {c.nao_lidas}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1.5">
+                    <span className="truncate text-[12px] text-muted-foreground">
+                      {c.ultima || "—"}
                     </span>
-                  )}
+                    {c.nao_lidas > 0 && (
+                      <span className="ml-auto shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">
+                        {c.nao_lidas}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 truncate text-[10px] text-muted-foreground/80">
+                    {rotuloCanal(c.canal)}
+                    {c.personalizado ? " · Personalizado" : ""}
+                    {c.aguardando ? " · Na fila" : c.operador_codigo ? ` · ${c.operador_codigo}` : " · Livre"}
+                  </p>
                 </div>
-                <div className="mt-1 flex items-center gap-2">
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                    {c.operador_codigo ? c.operador_codigo : "Livre"}
-                  </span>
-                  {!c.operador_codigo && (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void pegar(c.id);
-                      }}
-                      className="rounded-full bg-primary px-3 py-1 text-[10px] font-bold text-primary-foreground"
-                    >
-                      Pegar chat
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
+              </button>
+            ))}
+          </div>
         </aside>
-        <section className={`flex min-h-0 flex-col ${ativa ? "" : "hidden md:flex"}`}>
+
+        <section className={`flex min-h-0 flex-col bg-[#e5ddd5]/10 ${ativa ? "flex" : "hidden md:flex"}`}>
           {!atual ? (
-            <p className="m-auto text-sm text-muted-foreground">Selecione uma conversa.</p>
+            <div className="m-auto max-w-sm px-6 text-center text-sm text-muted-foreground">
+              <MessageCircle className="mx-auto mb-3 size-12 opacity-30" />
+              <p className="font-semibold text-foreground">Atendimento ValidDoc</p>
+              <p className="mt-1">Selecione uma conversa à esquerda para começar — tela ampla como no WhatsApp.</p>
+            </div>
           ) : (
             <>
-              <div className="flex items-center gap-3 bg-deep px-4 py-3 text-deep-foreground">
-                <button className="md:hidden" onClick={() => setAtiva(null)}>
+              <div className="flex shrink-0 items-center gap-3 border-b border-border bg-deep px-4 py-3 text-deep-foreground">
+                <button type="button" className="md:hidden" onClick={() => setAtiva(null)} aria-label="Voltar">
                   ←
                 </button>
-                <span className="font-semibold">{atual.nome}</span>
-                {atual.operador_codigo && (
-                  <span className="text-xs opacity-80">operador {atual.operador_codigo}</span>
+                <div className="flex size-10 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+                  {atual.nome.slice(0, 1).toUpperCase()}
+                </div>
+                <div className="mr-auto min-w-0 leading-tight">
+                  <p className="truncate font-semibold">{atual.nome}</p>
+                  <p className="truncate text-[11px] opacity-80">
+                    {rotuloCanal(atual.canal)}
+                    {atual.operador_codigo ? ` · ${atual.operador_codigo}` : " · sem operador"}
+                    {atual.aguardando ? " · na fila" : ""}
+                  </p>
+                </div>
+                {!atual.operador_codigo && (
+                  <button
+                    type="button"
+                    onClick={() => void pegar()}
+                    className="rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground"
+                  >
+                    Pegar chat
+                  </button>
                 )}
               </div>
 
               {ehEncaminhamento && (
-                <div className="grid grid-cols-2 gap-1 border-b border-border bg-background p-1.5">
+                <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-border bg-background p-1.5">
                   <button
                     type="button"
                     onClick={() => setAbaPainel("chat")}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
-                      abaPainel === "chat"
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground"
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold ${
+                      abaPainel === "chat" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
                     }`}
                   >
                     <MessageCircle className="size-3.5" /> Chat
@@ -224,7 +232,7 @@ export function ChatEquipe() {
                   <button
                     type="button"
                     onClick={() => setAbaPainel("documento")}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold ${
                       abaPainel === "documento"
                         ? "bg-primary text-primary-foreground"
                         : "text-muted-foreground"
@@ -236,7 +244,7 @@ export function ChatEquipe() {
               )}
 
               {abaPainel === "documento" && ehEncaminhamento ? (
-                <div className="min-h-0 flex-1 overflow-y-auto bg-surface">
+                <div className="min-h-0 flex-1 overflow-y-auto bg-background">
                   {docCarregando && (
                     <p className="p-4 text-sm text-muted-foreground">Carregando documento…</p>
                   )}
@@ -252,14 +260,14 @@ export function ChatEquipe() {
                 </div>
               ) : (
                 <>
-                  <div className="flex-1 space-y-2 overflow-y-auto bg-surface px-4 py-4">
+                  <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-4 py-4 md:px-8">
                     {msgs.map((m) => (
                       <div
                         key={m.id}
                         className={`flex ${m.autor === "equipe" ? "justify-end" : "justify-start"}`}
                       >
                         <div
-                          className={`max-w-[75%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm shadow-sm ${
+                          className={`max-w-[min(85%,42rem)] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-[15px] leading-snug shadow-sm ${
                             m.autor === "equipe"
                               ? "rounded-tr-sm bg-primary text-primary-foreground"
                               : "rounded-tl-sm bg-background"
@@ -270,13 +278,13 @@ export function ChatEquipe() {
                               <img
                                 src={m.imagem}
                                 alt="Foto enviada"
-                                className="max-h-64 w-full rounded-xl object-cover"
+                                className="max-h-72 w-full rounded-xl object-cover"
                               />
                             </a>
                           )}
                           {m.texto}
                           <span className="ml-2 inline-flex items-center gap-0.5 align-bottom text-[10px] opacity-70">
-                            {hora(m.created_at)}
+                            {diaHora(m.created_at)}
                             {m.autor === "equipe" && (
                               <svg
                                 viewBox="0 0 18 10"
@@ -298,13 +306,14 @@ export function ChatEquipe() {
                     ))}
                     <div ref={fim} />
                   </div>
+
                   {!atual.operador_codigo ? (
-                    <div className="border-t border-border p-4 text-center">
+                    <div className="shrink-0 border-t border-border bg-background p-4 text-center">
                       <p className="mb-3 text-sm text-muted-foreground">
-                        Esta conversa está livre. Ao pegar o chat, ela some da lista dos outros
-                        operadores.
+                        Conversa livre. Ao pegar, some da lista dos outros operadores.
                       </p>
                       <button
+                        type="button"
                         onClick={() => void pegar()}
                         className="rounded-full bg-primary px-6 py-2.5 text-sm font-bold text-primary-foreground"
                       >
@@ -314,7 +323,7 @@ export function ChatEquipe() {
                   ) : (
                     <form
                       onSubmit={(e) => void enviar(e)}
-                      className="flex gap-2 border-t border-border p-2"
+                      className="flex shrink-0 gap-2 border-t border-border bg-background px-3 py-3"
                     >
                       <input
                         ref={fotoRef}
@@ -327,21 +336,22 @@ export function ChatEquipe() {
                         type="button"
                         onClick={() => fotoRef.current?.click()}
                         aria-label="Enviar foto"
-                        className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border text-primary"
+                        className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border text-primary"
                       >
-                        <Camera className="size-4" />
+                        <Camera className="size-5" />
                       </button>
                       <input
                         value={texto}
                         onChange={(e) => setTexto(e.target.value)}
-                        placeholder="Responder ao paciente"
-                        className="flex-1 rounded-full border border-border bg-surface px-4 py-2 text-sm outline-none focus:border-primary"
+                        placeholder="Mensagem"
+                        className="min-h-11 flex-1 rounded-full border border-border bg-surface px-4 py-2.5 text-[15px] outline-none focus:border-primary"
                       />
                       <button
+                        type="submit"
                         aria-label="Enviar"
-                        className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground"
+                        className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground"
                       >
-                        <Send className="size-4" />
+                        <Send className="size-5" />
                       </button>
                     </form>
                   )}
@@ -351,6 +361,6 @@ export function ChatEquipe() {
           )}
         </section>
       </div>
-    </>
+    </div>
   );
 }
