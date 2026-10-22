@@ -42,6 +42,8 @@ export const criarEncaminhamento = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const supabase = await clienteAdmin();
+    const clienteId = await resolverClienteId(supabase, context.userId);
+
     let codigo = gerarCodigoEncaminhamento();
     for (let i = 0; i < 5; i++) {
       const { data: existe } = await supabase
@@ -53,7 +55,7 @@ export const criarEncaminhamento = createServerFn({ method: "POST" })
       codigo = gerarCodigoEncaminhamento();
     }
 
-    const linha = {
+    const base = {
       codigo,
       status: "pendente",
       paciente_nome: data.pacienteNome,
@@ -62,29 +64,87 @@ export const criarEncaminhamento = createServerFn({ method: "POST" })
       data_emissao: hojeIso(),
       texto_declaracao: data.textoDeclaracao,
       ...MEDICO_PADRAO,
-      cliente_id: context.userId,
+      cliente_id: clienteId,
       conversa_id: data.conversaId,
+    };
+
+    // valor/pagamento_* vêm da migration 0013; se ainda não rodou, tenta sem esses campos.
+    const comPagamento = {
+      ...base,
       valor: VALOR_ENCAMINHAMENTO_PADRAO,
       pagamento_status: "nao_iniciado",
     };
 
-    const { data: criado, error } = await supabase
-      .from("encaminhamentos")
-      .insert(linha as never)
-      .select("*")
-      .maybeSingle();
-    if (error) throw new Error(error.message);
-    const enc = criado as Encaminhamento;
+    let criado: Encaminhamento | null = null;
+    let errorMsg = "";
+    for (const linha of [comPagamento, base]) {
+      const { data: row, error } = await supabase
+        .from("encaminhamentos")
+        .insert(linha as never)
+        .select("*")
+        .maybeSingle();
+      if (!error && row) {
+        criado = row as Encaminhamento;
+        break;
+      }
+      errorMsg = error?.message ?? "erro desconhecido";
+      // Coluna inexistente → tenta de novo sem pagamento; FK de cliente → zera e tenta.
+      if (/cliente_id|foreign key/i.test(errorMsg) && linha.cliente_id) {
+        (linha as { cliente_id: string | null }).cliente_id = null;
+        const retry = await supabase
+          .from("encaminhamentos")
+          .insert(linha as never)
+          .select("*")
+          .maybeSingle();
+        if (!retry.error && retry.data) {
+          criado = retry.data as Encaminhamento;
+          break;
+        }
+        errorMsg = retry.error?.message ?? errorMsg;
+      }
+      if (!/column|does not exist|pagamento|valor/i.test(errorMsg)) break;
+    }
+    if (!criado) throw new Error(errorMsg || "Não foi possível criar o encaminhamento.");
 
     if (data.conversaId) {
       await supabase
         .from("conversas")
-        .update({ encaminhamento_id: enc.id, canal: "encaminhamento" } as never)
+        .update({ encaminhamento_id: criado.id, canal: "encaminhamento" } as never)
         .eq("id", data.conversaId);
     }
 
-    return enc;
+    return criado;
   });
+
+/** Liga à conta do paciente; equipe/teste fica sem cliente_id (evita FK quebrada). */
+async function resolverClienteId(
+  supabase: Awaited<ReturnType<typeof clienteAdmin>>,
+  userId: string,
+): Promise<string | null> {
+  const { data: existente } = await supabase
+    .from("clientes")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (existente) return userId;
+
+  const { data: papeis } = await supabase.from("user_roles").select("role").eq("user_id", userId);
+  if ((papeis ?? []).length) return null;
+
+  const { data: u } = await supabase.auth.admin.getUserById(userId);
+  const meta = (u.user?.user_metadata ?? {}) as { full_name?: string; name?: string };
+  const alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let codigo = "";
+  for (let i = 0; i < 7; i++) codigo += alfabeto[Math.floor(Math.random() * alfabeto.length)];
+  const { error } = await supabase.from("clientes").insert({
+    user_id: userId,
+    nome: meta.full_name ?? meta.name ?? null,
+    email: u.user?.email ?? null,
+    codigo_indicacao: codigo,
+  } as never);
+  if (error) return null;
+  return userId;
+}
 
 /** Lista para a equipe. */
 export const listarEncaminhamentos = createServerFn({ method: "POST" })

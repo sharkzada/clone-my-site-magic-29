@@ -99,6 +99,13 @@
       "when": 1791001000000,
       "tag": "0013_encaminhamentos_pagamento",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1791002000000,
+      "tag": "0014_encaminhamentos_cliente_fk",
+      "breakpoints": true
     }
   ]
 }

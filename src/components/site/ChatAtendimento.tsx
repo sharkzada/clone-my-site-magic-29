@@ -447,8 +447,9 @@ export function ChatAtendimento({
         falar(
           `Prontinho! ✅ Encaminhamento ${enc.codigo} registrado. Veja a prévia abaixo (com marca d'água). Pode pagar agora — assim que o Pix confirmar, o documento valida sozinho. Se não pagar, o médico valida manualmente no painel depois da conversa.`,
         );
-      } catch {
-        falar("Não consegui registrar o encaminhamento agora. Tente de novo em instantes.");
+      } catch (e) {
+        const detalhe = e instanceof Error && e.message ? ` (${e.message})` : "";
+        falar(`Não consegui registrar o encaminhamento agora${detalhe}. Tente de novo em instantes.`);
       } finally {
         setEnviando(false);
       }

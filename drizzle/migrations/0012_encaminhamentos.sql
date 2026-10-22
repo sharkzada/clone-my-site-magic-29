@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS public.encaminhamentos (
   consultorio text NOT NULL DEFAULT '',
   endereco text NOT NULL DEFAULT 'Rua Marechal Raul de Albuquerque, 2, 705, Charitas, Niterói - RJ',
   telefone text NOT NULL DEFAULT '(21) 98826-0806',
-  cliente_id uuid REFERENCES public.clientes(user_id) ON DELETE SET NULL,
+  cliente_id uuid,
   conversa_id uuid,
   emitido_em timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
