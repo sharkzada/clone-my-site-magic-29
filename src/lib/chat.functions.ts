@@ -164,21 +164,47 @@ export const chatPaciente = createServerFn({ method: "POST" })
       if (id) conversa!.atestado_id = id;
     }
 
-    // Liga o último encaminhamento sem conversa a este chat (pedido via bot).
-    if (data.canal === "encaminhamento" && clienteId && conversa) {
-      const { data: enc } = await db
-        .from("encaminhamentos")
-        .select("id")
-        .eq("cliente_id", clienteId)
-        .is("conversa_id", null)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (enc) {
-        const encId = (enc as { id: string }).id;
+    // Liga o encaminhamento ao chat (pedido via bot / prévia + Pix).
+    if (data.canal === "encaminhamento" && conversa) {
+      let encId = (conversa as { encaminhamento_id?: string | null }).encaminhamento_id ?? null;
+      if (!encId && clienteId) {
+        // 1) Pedido deste usuário ainda sem conversa
+        const { data: enc } = await db
+          .from("encaminhamentos")
+          .select("id")
+          .eq("cliente_id", clienteId)
+          .is("conversa_id", null)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        encId = (enc as { id: string } | null)?.id ?? null;
+        // 2) Já ligado a esta conversa pelo criarEncaminhamento
+        if (!encId) {
+          const { data: ligado } = await db
+            .from("encaminhamentos")
+            .select("id")
+            .eq("conversa_id", conversa.id)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          encId = (ligado as { id: string } | null)?.id ?? null;
+        }
+        // 3) Último do usuário (mesmo já com conversa_id)
+        if (!encId) {
+          const { data: ultimo } = await db
+            .from("encaminhamentos")
+            .select("id")
+            .eq("cliente_id", clienteId)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          encId = (ultimo as { id: string } | null)?.id ?? null;
+        }
+      }
+      if (encId) {
         await db
           .from("encaminhamentos")
-          .update({ conversa_id: conversa.id } as never)
+          .update({ conversa_id: conversa.id, ...(clienteId ? { cliente_id: clienteId } : {}) } as never)
           .eq("id", encId);
         await db
           .from("conversas")

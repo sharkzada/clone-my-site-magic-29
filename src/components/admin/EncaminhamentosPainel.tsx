@@ -30,8 +30,8 @@ const CAMPOS_FORM: {
   { id: "medico_uf", rotulo: "UF", chave: "medico_uf" },
   { id: "especialidade", rotulo: "Especialidade", chave: "especialidade" },
   { id: "consultorio", rotulo: "Consultório", chave: "consultorio" },
-  { id: "endereco", rotulo: "Endereço", chave: "endereco" },
-  { id: "telefone", rotulo: "Telefone", chave: "telefone" },
+  { id: "endereco", rotulo: "Endereço (opcional — apague para ocultar)", chave: "endereco" },
+  { id: "telefone", rotulo: "Telefone (opcional — apague para ocultar)", chave: "telefone" },
 ];
 
 export function EncaminhamentosPainel() {

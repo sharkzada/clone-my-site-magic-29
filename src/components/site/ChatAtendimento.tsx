@@ -253,8 +253,9 @@ export function ChatAtendimento({
       if (pagoAntes.current === false && r.pedido.pago) notificar("Pagamento confirmado!", "Seu atestado original já está no chat e fica salvo no Histórico de atestados da sua conta.");
       pagoAntes.current = r.pedido.pago;
     }
-    setEncaminhamento(r.encaminhamento ?? null);
+    // Não zera o card se o vínculo ainda não veio — a criação local já colocou o código.
     if (r.encaminhamento) {
+      setEncaminhamento(r.encaminhamento);
       const liberado = r.encaminhamento.pago || r.encaminhamento.validado;
       if (encPagoAntes.current === false && liberado) {
         notificar("Relatório validado!", "QR e código CFMP já valem na consulta pública.");
@@ -263,6 +264,7 @@ export function ChatAtendimento({
     }
     setOperador(r.operador);
     setAguardando(r.aguardando);
+    return r;
   }, []);
 
   function trocarCanal(c: Canal) {
@@ -270,6 +272,7 @@ export function ChatAtendimento({
     canalRef.current = c;
     setCanal(c);
     setMsgs([]); setBot([]); setRoteiro(null); setAguardando(false); setTexto("");
+    setEncaminhamento(null);
     ultimaEquipe.current = undefined;
     divisorPronto.current = false;
     vistoEm.current = localStorage.getItem("validdoc_visto_" + c) ?? "";
@@ -436,6 +439,13 @@ export function ChatAtendimento({
             pacienteCpf: (respostas["cpf"] ?? "").replace(/\D/g, ""),
             textoDeclaracao: TEXTO_DECLARACAO_PADRAO,
           },
+        });
+        // Card na hora: prévia + Pagar agora (não espera o vínculo do chat).
+        setOcultarEncaminhamento(null);
+        setEncaminhamento({
+          codigo: enc.codigo,
+          pago: enc.pagamento_status === "pago",
+          validado: enc.status === "emitido",
         });
         const resumo = [
           "🩺 PEDIDO DE ENCAMINHAMENTO / RELATÓRIO MÉDICO",

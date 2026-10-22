@@ -167,12 +167,17 @@ export function RelatorioMedicoDocumento({
         </p>
       </div>
 
-      <p style={{ ...linha, marginTop: "0.4cqw", fontSize: "2.4cqw", lineHeight: 1.35 }}>
-        <b>Endereço:</b> <Zona campo="endereco">{dados.endereco || "—"}</Zona>
-      </p>
-      <p style={{ ...linha, marginTop: "0.4cqw", fontSize: "2.4cqw", lineHeight: 1.35 }}>
-        <b>Telefone:</b> <Zona campo="telefone">{dados.telefone || "—"}</Zona>
-      </p>
+      {/* Endereço/telefone opcionais: some o campo no painel → some no documento */}
+      {Boolean(dados.endereco?.trim()) && (
+        <p style={{ ...linha, marginTop: "0.4cqw", fontSize: "2.4cqw", lineHeight: 1.35 }}>
+          <b>Endereço:</b> <Zona campo="endereco">{dados.endereco}</Zona>
+        </p>
+      )}
+      {Boolean(dados.telefone?.trim()) && (
+        <p style={{ ...linha, marginTop: "0.4cqw", fontSize: "2.4cqw", lineHeight: 1.35 }}>
+          <b>Telefone:</b> <Zona campo="telefone">{dados.telefone}</Zona>
+        </p>
+      )}
 
       {/* Médico (verde) ………… CRM */}
       <div

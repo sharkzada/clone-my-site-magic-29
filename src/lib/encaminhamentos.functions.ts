@@ -42,7 +42,9 @@ export const criarEncaminhamento = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const supabase = await clienteAdmin();
-    const clienteId = await resolverClienteId(supabase, context.userId);
+    // Sempre grava o userId (equipe também) — a FK foi removida na 0014.
+    // Assim o chat consegue ligar o pedido e o card da prévia/Pix aparece.
+    const clienteId = context.userId;
 
     let codigo = gerarCodigoEncaminhamento();
     for (let i = 0; i < 5; i++) {
@@ -55,6 +57,20 @@ export const criarEncaminhamento = createServerFn({ method: "POST" })
       codigo = gerarCodigoEncaminhamento();
     }
 
+    // Liga à conversa do canal encaminhamento se o chat não passou o id.
+    let conversaId = data.conversaId;
+    if (!conversaId) {
+      const { data: conv } = await supabase
+        .from("conversas")
+        .select("id")
+        .eq("cliente_id", context.userId)
+        .eq("canal", "encaminhamento")
+        .order("ultima_mensagem_em", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      conversaId = (conv as { id: string } | null)?.id ?? null;
+    }
+
     const base = {
       codigo,
       status: "pendente",
@@ -65,7 +81,7 @@ export const criarEncaminhamento = createServerFn({ method: "POST" })
       texto_declaracao: data.textoDeclaracao,
       ...MEDICO_PADRAO,
       cliente_id: clienteId,
-      conversa_id: data.conversaId,
+      conversa_id: conversaId,
     };
 
     // valor/pagamento_* vêm da migration 0013; se ainda não rodou, tenta sem esses campos.
@@ -88,7 +104,6 @@ export const criarEncaminhamento = createServerFn({ method: "POST" })
         break;
       }
       errorMsg = error?.message ?? "erro desconhecido";
-      // Coluna inexistente → tenta de novo sem pagamento; FK de cliente → zera e tenta.
       if (/cliente_id|foreign key/i.test(errorMsg) && linha.cliente_id) {
         (linha as { cliente_id: string | null }).cliente_id = null;
         const retry = await supabase
@@ -106,45 +121,15 @@ export const criarEncaminhamento = createServerFn({ method: "POST" })
     }
     if (!criado) throw new Error(errorMsg || "Não foi possível criar o encaminhamento.");
 
-    if (data.conversaId) {
+    if (conversaId) {
       await supabase
         .from("conversas")
         .update({ encaminhamento_id: criado.id, canal: "encaminhamento" } as never)
-        .eq("id", data.conversaId);
+        .eq("id", conversaId);
     }
 
     return criado;
   });
-
-/** Liga à conta do paciente; equipe/teste fica sem cliente_id (evita FK quebrada). */
-async function resolverClienteId(
-  supabase: Awaited<ReturnType<typeof clienteAdmin>>,
-  userId: string,
-): Promise<string | null> {
-  const { data: existente } = await supabase
-    .from("clientes")
-    .select("user_id")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (existente) return userId;
-
-  const { data: papeis } = await supabase.from("user_roles").select("role").eq("user_id", userId);
-  if ((papeis ?? []).length) return null;
-
-  const { data: u } = await supabase.auth.admin.getUserById(userId);
-  const meta = (u.user?.user_metadata ?? {}) as { full_name?: string; name?: string };
-  const alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let codigo = "";
-  for (let i = 0; i < 7; i++) codigo += alfabeto[Math.floor(Math.random() * alfabeto.length)];
-  const { error } = await supabase.from("clientes").insert({
-    user_id: userId,
-    nome: meta.full_name ?? meta.name ?? null,
-    email: u.user?.email ?? null,
-    codigo_indicacao: codigo,
-  } as never);
-  if (error) return null;
-  return userId;
-}
 
 /** Lista para a equipe. */
 export const listarEncaminhamentos = createServerFn({ method: "POST" })
@@ -313,10 +298,27 @@ export const meuEncaminhamento = createServerFn({ method: "POST" })
       .from("encaminhamentos")
       .select("*")
       .eq("codigo", data.codigo)
-      .eq("cliente_id", context.userId)
       .maybeSingle();
     if (!linha) return null;
     const enc = linha as Encaminhamento;
+    // Dono, pedido sem cliente (teste equipe) ou staff — prévia no chat.
+    const dono = enc.cliente_id === context.userId || !enc.cliente_id;
+    if (!dono) {
+      const { data: papeis } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", context.userId);
+      if (!(papeis ?? []).length) return null;
+    }
+    // Reivindica pra conta se veio sem cliente_id (admin testou e depois paciente paga).
+    if (!enc.cliente_id) {
+      await supabase
+        .from("encaminhamentos")
+        .update({ cliente_id: context.userId } as never)
+        .eq("id", enc.id)
+        .is("cliente_id", null);
+      enc.cliente_id = context.userId;
+    }
     return {
       campos: enc,
       pago: enc.pagamento_status === "pago",
