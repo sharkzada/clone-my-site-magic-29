@@ -10,3 +10,5 @@
 <!-- LOVABLE:END -->
 
 - Credit one R$ 1 withdrawal-fee allowance for every R$ 15 accumulated in referral earnings, tracked per user to prevent duplicate credits.
+
+- Compile against generated live-schema types; leave unavailable chat billing and document-history integrations disabled rather than inventing database types, because unapplied migrations do not establish runtime tables.
