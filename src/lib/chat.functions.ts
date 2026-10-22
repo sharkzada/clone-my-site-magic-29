@@ -33,6 +33,8 @@ export type ConversaResumo = {
   atendente_pedido_em: string | null;
   personalizado: boolean;
   canal: "atestado" | "suporte" | "encaminhamento";
+  encaminhamento_id: string | null;
+  atestado_id: string | null;
 };
 
 function normalizarCanal(v: unknown): "atestado" | "suporte" | "encaminhamento" {
@@ -387,6 +389,8 @@ export const listarConversas = createServerFn({ method: "POST" })
         atendente_pedido_em: c.atendente_pedido_em ?? null,
         personalizado: Boolean(c.personalizado),
         canal: normalizarCanal((c as { canal?: string }).canal),
+        encaminhamento_id: ((c as { encaminhamento_id?: string | null }).encaminhamento_id as string) ?? null,
+        atestado_id: ((c as { atestado_id?: string | null }).atestado_id as string) ?? null,
       } satisfies ConversaResumo;
     });
     return lista.sort((a, b) => Number(b.aguardando) - Number(a.aguardando));

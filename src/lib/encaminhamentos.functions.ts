@@ -147,6 +147,55 @@ export const listarEncaminhamentos = createServerFn({ method: "POST" })
     return (data ?? []) as Encaminhamento[];
   });
 
+/** Documento ligado à conversa (aba Documento no chat de atendimento). */
+export const encaminhamentoDaConversa = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversaId: string }) => ({
+    conversaId: limpar(input?.conversaId, 40),
+  }))
+  .handler(async ({ data, context }) => {
+    await exigirEquipe(context.supabase, context.userId);
+    if (!data.conversaId) return null;
+    const supabase = await clienteAdmin();
+    const { data: conv } = await supabase
+      .from("conversas")
+      .select("encaminhamento_id,cliente_id")
+      .eq("id", data.conversaId)
+      .maybeSingle();
+    const encId = (conv as { encaminhamento_id?: string | null } | null)?.encaminhamento_id;
+    const clienteId = (conv as { cliente_id?: string | null } | null)?.cliente_id;
+    if (encId) {
+      const { data: enc } = await supabase.from("encaminhamentos").select("*").eq("id", encId).maybeSingle();
+      if (enc) return enc as Encaminhamento;
+    }
+    // Fallback: último pedido do paciente nesta conversa / conta
+    if (clienteId) {
+      const { data: enc } = await supabase
+        .from("encaminhamentos")
+        .select("*")
+        .eq("cliente_id", clienteId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (enc) {
+        const e = enc as Encaminhamento;
+        await supabase
+          .from("conversas")
+          .update({ encaminhamento_id: e.id } as never)
+          .eq("id", data.conversaId);
+        return e;
+      }
+    }
+    const { data: porConversa } = await supabase
+      .from("encaminhamentos")
+      .select("*")
+      .eq("conversa_id", data.conversaId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    return (porConversa as Encaminhamento) ?? null;
+  });
+
 /** Salva campos editáveis (equipe). */
 export const salvarEncaminhamento = createServerFn({ method: "POST" })
   .middleware([exigir2fa])

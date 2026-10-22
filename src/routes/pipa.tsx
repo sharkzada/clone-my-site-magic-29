@@ -377,7 +377,7 @@ const ABAS = [
   { chave: "personalizavel", rotulo: "Personalizável" },
   { chave: "atestado-rj", rotulo: "Atestado RJ" },
   { chave: "personalizado", rotulo: "Atestado personalizado" },
-  { chave: "encaminhamentos", rotulo: "Encaminhamentos" },
+  { chave: "encaminhamentos", rotulo: "Documentos (editar)" },
   { chave: "operadores", rotulo: "Operadores" },
   { chave: "chat", rotulo: "Chat" },
   { chave: "acessos", rotulo: "Acessos" },
