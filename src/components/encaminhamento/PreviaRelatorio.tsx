@@ -56,7 +56,7 @@ export function PreviaRelatorio({
       const blob = await gerarImagem(alvo);
       if (!blob) throw new Error("imagem vazia");
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      setMsg(`${rotulo} copiada! Já pode colar no WhatsApp.`);
+      setMsg(`${rotulo} pronta na área de transferência — cole no WhatsApp.`);
     } catch {
       setMsg("Não foi possível copiar. Use o botão de baixar imagem.");
     } finally {
@@ -100,56 +100,44 @@ export function PreviaRelatorio({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        {!emitido && (
-          <>
-            <button
-              type="button"
-              disabled={copiando}
-              onClick={() => void copiar(ref.current, "Prévia protegida")}
-              className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
-            >
-              {copiando ? <Loader2 className="size-4 animate-spin" /> : <Copy className="size-4" />}
-              Copiar prévia protegida
-            </button>
-            <button
-              type="button"
-              disabled={copiando}
-              onClick={() => void copiar(refMarca.current, "Imagem com marca d'água")}
-              className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold disabled:opacity-60"
-            >
-              {copiando ? <Loader2 className="size-4 animate-spin" /> : <Copy className="size-4" />}
-              Copiar com marca d&apos;água
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                void baixarComoPdf(
-                  refMarca.current,
-                  `relatorio-previa-${nomeArquivo}-${dados.codigo}.pdf`,
-                )
-              }
-              className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
-            >
-              <FileDown className="size-4" /> Baixar PDF com marca d&apos;água
-            </button>
-            <button
-              type="button"
-              onClick={() => void baixarPng(refMarca.current, "previa")}
-              className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
-            >
-              <Download className="size-4" /> Baixar imagem (prévia)
-            </button>
-          </>
-        )}
+        {/* Marca d'água sempre disponível (mesmo validado) — pra mandar foto de prévia */}
+        <button
+          type="button"
+          disabled={copiando}
+          onClick={() => void copiar(refMarca.current, "Prévia com marca d'água")}
+          className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+        >
+          {copiando ? <Loader2 className="size-4 animate-spin" /> : <Copy className="size-4" />}
+          Copiar prévia com marca d&apos;água
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            void baixarComoPdf(
+              refMarca.current,
+              `relatorio-previa-${nomeArquivo}-${dados.codigo}.pdf`,
+            )
+          }
+          className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
+        >
+          <FileDown className="size-4" /> Baixar PDF com marca d&apos;água
+        </button>
+        <button
+          type="button"
+          onClick={() => void baixarPng(refMarca.current, "previa")}
+          className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
+        >
+          <Download className="size-4" /> Baixar imagem (prévia)
+        </button>
         {emitido && (
           <button
             type="button"
             disabled={copiando}
             onClick={() => void copiar(refFinal.current, "Documento")}
-            className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold disabled:opacity-60"
           >
             {copiando ? <Loader2 className="size-4 animate-spin" /> : <Copy className="size-4" />}
-            Copiar documento
+            Copiar documento (sem marca)
           </button>
         )}
         <button
