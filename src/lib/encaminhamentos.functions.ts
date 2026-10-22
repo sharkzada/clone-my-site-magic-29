@@ -36,7 +36,8 @@ export const criarEncaminhamento = createServerFn({ method: "POST" })
       pacienteNome: limpar(input?.pacienteNome, 120),
       pacienteSexo: limpar(input?.pacienteSexo, 20),
       pacienteCpf: limpar(input?.pacienteCpf, 14).replace(/\D/g, ""),
-      textoDeclaracao: limpar(input?.textoDeclaracao, 4000) || TEXTO_DECLARACAO_PADRAO,
+      // Vazio = médico preenche depois (chat só coleta dados do paciente).
+      textoDeclaracao: limpar(input?.textoDeclaracao, 4000),
       conversaId: input?.conversaId ? limpar(input.conversaId, 40) : null,
     }),
   )

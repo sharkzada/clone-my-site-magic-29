@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Camera, ChevronLeft, ChevronRight, ClipboardList, FileText, Headset, Loader2, LogOut, MessageCircle, Send, Sparkles as Estrela, X } from "lucide-react";
 import { criarEncaminhamento } from "@/lib/encaminhamentos.functions";
-import { TEXTO_DECLARACAO_PADRAO } from "@/lib/encaminhamento-tipos";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { notificar } from "@/lib/notificar";
 import { comprimirImagem } from "@/lib/imagem-chat";
@@ -43,7 +42,7 @@ const PERGUNTAS_PERSONALIZADO: Pergunta[] = [
   { chave: "descricao", rotulo: "O que precisa", texto: "Descreva como você precisa do atestado (hospital, logo, textos, datas…). Se tiver um modelo, pode mandar foto pela câmera 📷.", pular: true },
 ];
 const PERGUNTAS_ENCAMINHAMENTO: Pergunta[] = [
-  { chave: "nome", rotulo: "Nome completo", texto: "Qual o nome completo do paciente para o encaminhamento / relatório médico?" },
+  { chave: "nome", rotulo: "Nome completo", texto: "Qual o nome completo do paciente?" },
   { chave: "sexo", rotulo: "Sexo", texto: "Qual o sexo?", opcoes: ["F", "M", "N"] },
   { chave: "cpf", rotulo: "CPF", texto: "Qual o CPF do paciente?" },
 ];
@@ -362,7 +361,7 @@ export function ChatAtendimento({
       setDivisorId(null);
       falar("Solicitar encaminhamento", true);
       falar(
-        "Perfeito! Vou registrar o pedido de encaminhamento / relatório médico. Você já recebe a prévia na hora; o QR e o código só liberam depois do pagamento ou da validação do médico no painel. Preciso só dos dados do paciente.",
+        "Perfeito! Vou anotar os dados do paciente. Em seguida a médica assume o atendimento — o texto do documento depende de cada situação (encaminhamento, relatório, receita, solicitação de exame etc.).",
       );
       falar(PERGUNTAS_ENCAMINHAMENTO[0]!.texto);
       setRoteiro({ tipo, perguntas: PERGUNTAS_ENCAMINHAMENTO, passo: 0, respostas: {}, selecionados: [] });
@@ -432,34 +431,31 @@ export function ChatAtendimento({
       try {
         canalRef.current = "encaminhamento";
         setCanal("encaminhamento");
+        // Só cadastra os dados do paciente — texto/tipo do documento a médica preenche no painel.
         const enc = await criarEncaminhamento({
           data: {
             pacienteNome: respostas["nome"] ?? "",
             pacienteSexo: respostas["sexo"] ?? "",
             pacienteCpf: (respostas["cpf"] ?? "").replace(/\D/g, ""),
-            textoDeclaracao: TEXTO_DECLARACAO_PADRAO,
+            textoDeclaracao: "",
           },
         });
-        // Card na hora: prévia + Pagar agora (não espera o vínculo do chat).
-        setOcultarEncaminhamento(null);
-        setEncaminhamento({
-          codigo: enc.codigo,
-          pago: enc.pagamento_status === "pago",
-          validado: enc.status === "emitido",
-        });
+        // Sem prévia/Pix automático: médico assume e edita tudo antes de liberar.
+        setEncaminhamento(null);
         const resumo = [
-          "🩺 PEDIDO DE ENCAMINHAMENTO / RELATÓRIO MÉDICO",
+          "🩺 PEDIDO — AGUARDANDO MÉDICA",
           `Código: ${enc.codigo}`,
           ...roteiro.perguntas.map((p) => `${p.rotulo}: ${respostas[p.chave] ?? "—"}`),
-          "Prévia liberada no chat. QR/código só após pagamento ou validação do médico.",
+          "A descrição depende da situação (encaminhamento, relatório, receita, exame…). Médica assume o chat.",
         ].join("\n");
         await chamar(resumo, true);
+        setEncaminhamento(null); // garante: sem prévia/Pix até a médica preencher o texto
         falar(
-          `Prontinho! ✅ Encaminhamento ${enc.codigo} registrado. Veja a prévia abaixo (com marca d'água). Pode pagar agora — assim que o Pix confirmar, o documento valida sozinho. Se não pagar, o médico valida manualmente no painel depois da conversa.`,
+          "Pronto! ✅ Seus dados foram registrados. Agora a doutora vai assumir este atendimento, porque o documento depende de cada caso — pode ser encaminhamento, relatório médico, receita, solicitação de exame etc. Ela monta o texto certinho e te orienta aqui no chat sobre a prévia e o pagamento.",
         );
       } catch (e) {
         const detalhe = e instanceof Error && e.message ? ` (${e.message})` : "";
-        falar(`Não consegui registrar o encaminhamento agora${detalhe}. Tente de novo em instantes.`);
+        falar(`Não consegui registrar o pedido agora${detalhe}. Tente de novo em instantes.`);
       } finally {
         setEnviando(false);
       }
@@ -678,7 +674,7 @@ export function ChatAtendimento({
             {canal === "suporte"
               ? "Olá! 👋 Aqui é o suporte médico ValidDoc. Um atendente responde em instantes e, se precisar, encaminha você para o médico."
               : canal === "encaminhamento"
-                ? "Olá! 👋 Pedido de encaminhamento / relatório médico. O suporte recebe, revisa e encaminha ao médico para emitir."
+                ? "Olá! 👋 Após os dados do paciente, a médica assume — o documento depende de cada situação."
                 : "Olá! 👋 Escolha abaixo: solicitar atestado, solicitar encaminhamento ou falar com o suporte médico."}
           </div>
         )}

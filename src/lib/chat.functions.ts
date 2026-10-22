@@ -265,14 +265,19 @@ async function encaminhamentoDaConversa(
   if (!id) return null;
   const { data } = await db
     .from("encaminhamentos")
-    .select("codigo,pagamento_status,status,paciente_nome")
+    .select("codigo,pagamento_status,status,paciente_nome,texto_declaracao")
     .eq("id", id)
     .maybeSingle();
   if (!data) return null;
+  const pago = data.pagamento_status === "pago";
+  const validado = data.status === "emitido";
+  const temTexto = Boolean(String(data.texto_declaracao ?? "").trim());
+  // Só libera card (prévia + Pix) depois que a médica preencheu o texto — ou se já pagou/validou.
+  if (!temTexto && !pago && !validado) return null;
   return {
     codigo: data.codigo as string,
-    pago: data.pagamento_status === "pago",
-    validado: data.status === "emitido",
+    pago,
+    validado,
     paciente_nome: (data.paciente_nome as string) || "",
   };
 }

@@ -109,7 +109,7 @@ export function EncaminhamentosPainel() {
           pacienteSexo: sel.paciente_sexo,
           pacienteCpf: sel.paciente_cpf,
           dataEmissao: sel.data_emissao,
-          textoDeclaracao: sel.texto_declaracao || TEXTO_DECLARACAO_PADRAO,
+          textoDeclaracao: sel.texto_declaracao,
           medicoNome: sel.medico_nome,
           medicoCrm: sel.medico_crm,
           medicoUf: sel.medico_uf,
@@ -185,8 +185,9 @@ export function EncaminhamentosPainel() {
       <div className="rounded-2xl bg-background p-5 shadow-sm">
         <h2 className="text-lg font-bold">Encaminhamentos / Relatórios</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Prévia com marca d&apos;água libera na hora no chat. QR e código só após pagamento
-          (webhook valida sozinho) ou Validar manual aqui no painel.
+          Pedidos do chat vêm só com nome, sexo e CPF — a médica assume e edita todos os textos
+          (declaração, médico, endereço…). Prévia/Pix o paciente recebe quando vocês liberarem.
+          QR e código só após pagamento ou Validar aqui.
         </p>
 
         <ul className="mt-4 divide-y divide-border">
@@ -310,14 +311,22 @@ export function EncaminhamentosPainel() {
           </div>
 
           <label className="mt-2 block text-xs font-semibold">
-            Declaração (editável por paciente)
+            Declaração / texto do documento (médica edita conforme o caso)
             <textarea
               id="enc-texto_declaracao"
               value={sel.texto_declaracao}
               onChange={(e) => patch("texto_declaracao", e.target.value)}
-              rows={6}
+              rows={8}
+              placeholder="Escreva o texto do relatório, encaminhamento, receita, exame…"
               className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
             />
+            <button
+              type="button"
+              className="mt-1 text-[11px] font-semibold text-primary underline"
+              onClick={() => patch("texto_declaracao", TEXTO_DECLARACAO_PADRAO)}
+            >
+              Inserir modelo de relatório psiquiátrico
+            </button>
           </label>
 
           <div className="mt-3 flex flex-wrap gap-2">

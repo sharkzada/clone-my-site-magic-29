@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, CreditCard, FileDown, Loader2 } from "lucide-react";
+import { Check, CreditCard, Loader2 } from "lucide-react";
 import { gerarPix, statusPagamento } from "@/lib/pagamentos.functions";
 import { meuEncaminhamento } from "@/lib/encaminhamentos.functions";
 import { RelatorioMedicoDocumento } from "@/components/encaminhamento/RelatorioMedicoDocumento";
-import { baixarComoPdf } from "@/lib/pdf";
 import type { Encaminhamento } from "@/lib/encaminhamento-tipos";
 
 /**
@@ -99,21 +98,6 @@ export function EncaminhamentoPedidoCard({
     return () => clearInterval(id);
   }, [pix, pago, codigo, onAtualizado]);
 
-  async function copiarPrevia() {
-    if (!doc) return;
-    const el = document.getElementById(`enc-previa-chat-${codigo}`);
-    if (!el) return;
-    try {
-      const { toBlob } = await import("html-to-image");
-      const blob = await toBlob(el, { pixelRatio: 3, cacheBust: true, backgroundColor: "#ffffff" });
-      if (!blob) throw new Error();
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      setMsg("Prévia copiada!");
-    } catch {
-      setMsg("Não foi possível copiar. Use baixar PDF.");
-    }
-  }
-
   const liberado = pago || validado;
 
   return (
@@ -154,8 +138,8 @@ export function EncaminhamentoPedidoCard({
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {!liberado && (
+      {!liberado && (
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             disabled={carregando}
@@ -165,25 +149,8 @@ export function EncaminhamentoPedidoCard({
             {carregando ? <Loader2 className="size-3.5 animate-spin" /> : <CreditCard className="size-3.5" />}
             Pagar agora
           </button>
-        )}
-        <button
-          type="button"
-          onClick={() => void copiarPrevia()}
-          className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold"
-        >
-          <Copy className="size-3.5" /> Copiar prévia
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            const el = document.getElementById(`enc-previa-chat-${codigo}`);
-            void baixarComoPdf(el, `relatorio-${codigo}.pdf`);
-          }}
-          className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold"
-        >
-          <FileDown className="size-3.5" /> Baixar PDF
-        </button>
-      </div>
+        </div>
+      )}
 
       {pix && !pago && (
         <div className="space-y-2 rounded-xl bg-muted p-3">
