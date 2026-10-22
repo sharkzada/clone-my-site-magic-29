@@ -124,28 +124,38 @@ export function RelatorioMedicoDocumento({
         color: "#000",
       }}
     >
+      {/* Marca d'água da prévia — grade diagonal cobrindo o documento inteiro (igual ao atestado) */}
       {marcaDagua && (
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center overflow-hidden"
         >
-          <span
+          <div
+            className="absolute flex flex-col items-center justify-center"
             style={{
-              transform: "rotate(-38deg)",
-              fontSize: "12cqw",
-              fontWeight: 800,
-              color: "rgba(220,38,38,0.28)",
-              letterSpacing: "0.12em",
-              textTransform: "uppercase",
-              border: "0.35cqw solid rgba(220,38,38,0.35)",
-              padding: "1.2cqw 3cqw",
+              inset: "-45%",
+              transform: "rotate(-32deg)",
+              gap: "4cqw",
             }}
           >
-            Prévia
-          </span>
+            {Array.from({ length: 10 }).map((_, i) => (
+              <span
+                key={i}
+                className="select-none whitespace-nowrap font-bold uppercase leading-none"
+                style={{
+                  fontSize: "7.5cqw",
+                  color: "rgba(220, 38, 38, 0.32)",
+                  letterSpacing: "0.04em",
+                }}
+              >
+                PRÉVIA DO DOCUMENTO&nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;PRÉVIA DO DOCUMENTO
+              </span>
+            ))}
+          </div>
         </div>
       )}
 
+      <div className="relative z-10" style={{ height: "100%" }}>
       {/* Quadrado do título — igual ao original */}
       <div style={{ display: "flex", justifyContent: "center", marginBottom: "3.5cqw" }}>
         <div
@@ -398,6 +408,7 @@ export function RelatorioMedicoDocumento({
             {dados.codigo}
           </p>
         </div>
+      </div>
       </div>
     </div>
   );
