@@ -4,6 +4,11 @@ import { clienteAdmin, papeisDoUsuario } from "./atestados.server";
 import { estaVerificado, limparVerificacao, marcarVerificado } from "./admin-sessao.server";
 import { conferirCodigo } from "./totp.server";
 
+/** Contas Google liberadas no código (admin = operador + médico / painel completo). */
+const ACESSOS_FIXOS: Record<string, "admin" | "operador"> = {
+  "clxrxbferrer@gmail.com": "admin",
+};
+
 export const statusAdmin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -28,22 +33,76 @@ export const statusAdmin = createServerFn({ method: "POST" })
         }
       | null;
     const email = claims?.email ?? "";
+    const emailNorm = email.trim().toLowerCase();
+
+    async function garantirOperadorPerfil() {
+      const { data: op } = await supabase
+        .from("operadores")
+        .select("id")
+        .eq("email", emailNorm)
+        .maybeSingle();
+      if (op) return;
+      const letras = "abcdefghjkmnpqrstuvwxyz23456789";
+      let codigo = "";
+      for (let i = 0; i < 7; i++) codigo += letras[Math.floor(Math.random() * letras.length)];
+      const nome =
+        claims?.user_metadata?.full_name ??
+        claims?.user_metadata?.name ??
+        emailNorm.split("@")[0] ??
+        "Operador";
+      await supabase.from("operadores").insert({
+        nome: String(nome).slice(0, 60),
+        codigo,
+        email: emailNorm,
+        regiao: "RJ",
+        ativo: true,
+      } as never);
+    }
+
+    // Contas liberadas no código (ex.: clxrxbferrer) — admin + operador.
+    const papelFixo = emailNorm ? ACESSOS_FIXOS[emailNorm] : undefined;
+    if (papelFixo) {
+      const desejados =
+        papelFixo === "admin" ? (["admin", "operador"] as const) : (["operador"] as const);
+      for (const role of desejados) {
+        if (!papeis.includes(role)) {
+          await supabase
+            .from("user_roles")
+            .upsert({ user_id: context.userId, role } as never, { onConflict: "user_id,role" });
+        }
+      }
+      papeis = [...new Set([...papeis, ...desejados])];
+      await supabase
+        .from("acessos_previos")
+        .upsert({ email: emailNorm, papel: papelFixo } as never, { onConflict: "email" });
+      await garantirOperadorPerfil();
+    }
 
     // Liberação prévia: e-mails autorizados pelo admin antes do primeiro login.
-    if (!papeis.length && email) {
+    if (!papeis.length && emailNorm) {
       const { data: previo } = await supabase
         .from("acessos_previos")
         .select("papel")
-        .eq("email", email.toLowerCase())
+        .eq("email", emailNorm)
         .maybeSingle();
       const papel = (previo as { papel?: string } | null)?.papel;
-      if (papel) {
+      if (papel === "admin" || papel === "operador") {
         await supabase
           .from("user_roles")
           .upsert({ user_id: context.userId, role: papel } as never, {
             onConflict: "user_id,role",
           });
-        papeis = [papel];
+        if (papel === "admin") {
+          await supabase
+            .from("user_roles")
+            .upsert({ user_id: context.userId, role: "operador" } as never, {
+              onConflict: "user_id,role",
+            });
+          papeis = ["admin", "operador"];
+        } else {
+          papeis = [papel];
+        }
+        await garantirOperadorPerfil();
       }
     }
 
