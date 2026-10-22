@@ -258,15 +258,6 @@ export function ChatAtendimento({
       if (pagoAntes.current === false && r.pedido.pago) notificar("Pagamento confirmado!", "Seu atestado original já está no chat e fica salvo no Histórico de atestados da sua conta.");
       pagoAntes.current = r.pedido.pago;
     }
-    // Não zera o card se o vínculo ainda não veio — a criação local já colocou o código.
-    if (r.encaminhamento) {
-      setEncaminhamento(r.encaminhamento);
-      const liberado = r.encaminhamento.pago || r.encaminhamento.validado;
-      if (encPagoAntes.current === false && liberado) {
-        notificar("Relatório validado!", "QR e código CFMP já valem na consulta pública.");
-      }
-      encPagoAntes.current = liberado;
-    }
     setCobrancas(r.cobrancas ?? []);
     setOperador(r.operador);
     setAguardando(r.aguardando);
