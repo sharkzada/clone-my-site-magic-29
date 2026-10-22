@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
 import { formatarCpf } from "@/lib/formato";
-import { formatarDataBr, type Encaminhamento } from "@/lib/encaminhamento-tipos";
+import {
+  formatarDataBr,
+  normalizarTipoDocumento,
+  rotuloTipoDocumento,
+  type Encaminhamento,
+} from "@/lib/encaminhamento-tipos";
 import icpBrasil from "@/assets/icp-brasil.png.asset.json";
 
 export type DadosRelatorio = Pick<
   Encaminhamento,
   | "codigo"
+  | "tipo_documento"
   | "paciente_nome"
   | "paciente_sexo"
   | "paciente_cpf"
@@ -90,6 +96,16 @@ export function RelatorioMedicoDocumento({
     minute: "2-digit",
     hour12: false,
   })}`;
+  const tipoDoc = normalizarTipoDocumento(dados.tipo_documento);
+  const tituloDoc = rotuloTipoDocumento(tipoDoc);
+  const rotuloAssinatura =
+    tipoDoc === "RECEITA MÉDICA"
+      ? "Receita médica"
+      : tipoDoc === "SOLICITAÇÃO DE EXAME"
+        ? "Solicitação de exame"
+        : tipoDoc === "ENCAMINHAMENTO MÉDICO"
+          ? "Encaminhamento médico"
+          : "Relatório Médico";
 
   const linha = {
     margin: 0,
@@ -136,15 +152,16 @@ export function RelatorioMedicoDocumento({
           style={{
             border: "2px solid #000",
             padding: "1cqw 4.5cqw",
-            fontSize: "3.5cqw",
+            fontSize: tituloDoc.length > 28 ? "2.6cqw" : "3.5cqw",
             fontWeight: 700,
-            letterSpacing: "0.06em",
-            lineHeight: 1.15,
+            letterSpacing: "0.04em",
+            lineHeight: 1.2,
             textAlign: "center",
             boxSizing: "border-box",
+            maxWidth: "92%",
           }}
         >
-          RELATÓRIO MÉDICO
+          <Zona campo="tipo_documento">{tituloDoc}</Zona>
         </div>
       </div>
 
@@ -328,7 +345,7 @@ export function RelatorioMedicoDocumento({
           }}
         >
           <p style={linha}>
-            Relatório Médico assinado digitalmente por {dados.medico_nome} em {dataHoraAssinatura},
+            {rotuloAssinatura} assinado digitalmente por {dados.medico_nome} em {dataHoraAssinatura},
             conforme MP nº 2.200-2/2001, Resolução Nº CFM 2.299/2021 e Resolução CFM Nº 2.381/2024.
           </p>
           <p style={{ ...linha, marginTop: "0.65cqw" }}>

@@ -570,6 +570,11 @@ export const meuAtestado = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!linha) return null;
     const r = linha as Record<string, unknown>;
+    const { MEDICO_PADRAO } = await import("./encaminhamento-tipos");
+    // Sempre a mesma médica do encaminhamento no atestado.
+    r["medico_nome"] = MEDICO_PADRAO.medico_nome;
+    r["medico_crm"] = MEDICO_PADRAO.medico_crm;
+    r["medico_uf"] = MEDICO_PADRAO.medico_uf;
     let modelo: Record<string, string | number | boolean | string[] | null> | null = null;
     if (r["modelo_id"]) {
       const { data: m } = await supabase
@@ -577,7 +582,14 @@ export const meuAtestado = createServerFn({ method: "POST" })
         .select("*")
         .eq("id", r["modelo_id"] as string)
         .maybeSingle();
-      modelo = (m as typeof modelo) ?? null;
+      if (m) {
+        modelo = {
+          ...(m as Record<string, string | number | boolean | string[] | null>),
+          medico_nome: MEDICO_PADRAO.medico_nome,
+          medico_crm: MEDICO_PADRAO.medico_crm,
+          medico_uf: MEDICO_PADRAO.medico_uf,
+        };
+      }
     }
     return { campos: r as Record<string, string | number | null>, modelo, pago: r["pagamento_status"] === "pago" };
   });

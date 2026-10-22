@@ -128,16 +128,15 @@ export function AtestadoDocumento({
   }, [urlConsulta]);
 
   const emissao = dados.dataEmissao ?? new Date().toISOString().slice(0, 10);
-  // Mesmo médico do encaminhamento (Verônica). Troca o antigo padrão Helena se ainda estiver gravado.
-  const medicoGravado = dados.medicoNome?.trim() || "";
-  const usaPadrao = !medicoGravado || /helena/i.test(medicoGravado);
-  const medico = usaPadrao ? MEDICO_PADRAO.medico_nome : medicoGravado;
-  const crm = usaPadrao ? MEDICO_PADRAO.medico_crm : dados.medicoCrm?.trim() || MEDICO_PADRAO.medico_crm;
-  const uf = usaPadrao ? MEDICO_PADRAO.medico_uf : dados.medicoUf?.trim() || MEDICO_PADRAO.medico_uf;
+  // Atestado sempre com a mesma médica do encaminhamento.
+  const medico = MEDICO_PADRAO.medico_nome;
+  const crm = MEDICO_PADRAO.medico_crm;
+  const uf = MEDICO_PADRAO.medico_uf;
   const inicio = dados.inicio || emissao;
   const nascimento = dados.nascimento ? formatarData(dados.nascimento) : "";
-  // Endereço opcional: só cidade/UF; some a linha se vazio.
-  const enderecoLinha = [dados.cidade?.trim(), dados.estado?.trim()].filter(Boolean).join(" - ");
+  // Atestado: endereço sempre o da ficha (rua/cidade/UF que a pessoa informou).
+  const cidadeUf = [dados.cidade?.trim(), dados.estado?.trim()].filter(Boolean).join(" - ");
+  const enderecoLinha = [dados.endereco?.trim(), cidadeUf].filter(Boolean).join(", ");
   const logoUrl = modelo.logo_url?.trim() || null;
   const marcaTexto = (modelo.marca_texto?.trim() || "PRÉVIA DO SEU ATESTADO").toUpperCase();
 
@@ -269,11 +268,11 @@ export function AtestadoDocumento({
         </p>
       </div>
 
-      {Boolean(enderecoLinha) && (
-        <p style={{ ...linha, marginTop: "0.4cqw", fontSize: "2.4cqw", lineHeight: 1.35 }}>
-          <b>Endereço:</b> <Zona campo="cidade">{enderecoLinha}</Zona>
-        </p>
-      )}
+      {/* Endereço da ficha do paciente (sempre o que ela informou na solicitação) */}
+      <p style={{ ...linha, marginTop: "0.4cqw", fontSize: "2.4cqw", lineHeight: 1.35 }}>
+        <b>Endereço:</b>{" "}
+        <Zona campo="cidade">{enderecoLinha || "—"}</Zona>
+      </p>
 
       <div
         style={{

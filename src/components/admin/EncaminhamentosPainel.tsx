@@ -5,7 +5,11 @@ import {
   definirStatusEncaminhamento,
   listarEncaminhamentos,
 } from "@/lib/encaminhamentos.functions";
-import { rotuloStatusEncaminhamento, type Encaminhamento } from "@/lib/encaminhamento-tipos";
+import {
+  rotuloStatusEncaminhamento,
+  rotuloTipoDocumento,
+  type Encaminhamento,
+} from "@/lib/encaminhamento-tipos";
 import { EditorDocumentoEncaminhamento } from "@/components/admin/EditorDocumentoEncaminhamento";
 import { PreviaRelatorio } from "@/components/encaminhamento/PreviaRelatorio";
 
@@ -116,6 +120,7 @@ export function EncaminhamentosPainel() {
                 </div>
                 <p className="font-semibold">{e.paciente_nome || "Sem nome"}</p>
                 <p className="text-xs text-muted-foreground">
+                  {rotuloTipoDocumento(e.tipo_documento)} ·{" "}
                   {new Date(e.created_at).toLocaleString("pt-BR")}
                 </p>
               </button>

@@ -7,7 +7,9 @@ import {
   gerarCodigoEncaminhamento,
   MEDICO_PADRAO,
   TEXTO_DECLARACAO_PADRAO,
+  TIPO_DOCUMENTO_PADRAO,
   VALOR_ENCAMINHAMENTO_PADRAO,
+  normalizarTipoDocumento,
   type Encaminhamento,
 } from "./encaminhamento-tipos";
 
@@ -19,6 +21,11 @@ function limpar(v: unknown, max = 500) {
 
 function hojeIso() {
   return new Date().toISOString().slice(0, 10);
+}
+
+function comTipoNormalizado(row: Encaminhamento | null | undefined): Encaminhamento | null {
+  if (!row) return null;
+  return { ...row, tipo_documento: normalizarTipoDocumento(row.tipo_documento) };
 }
 
 /** Cria pedido de encaminhamento (chat ou painel). */
@@ -74,6 +81,7 @@ export const criarEncaminhamento = createServerFn({ method: "POST" })
     const base = {
       codigo,
       status: "pendente",
+      tipo_documento: TIPO_DOCUMENTO_PADRAO,
       paciente_nome: data.pacienteNome,
       paciente_sexo: data.pacienteSexo,
       paciente_cpf: data.pacienteCpf,
@@ -84,16 +92,18 @@ export const criarEncaminhamento = createServerFn({ method: "POST" })
       conversa_id: conversaId,
     };
 
-    // valor/pagamento_* vêm da migration 0013; se ainda não rodou, tenta sem esses campos.
+    // valor/pagamento_* = 0013; tipo_documento = 0015 — se coluna faltar, tenta sem.
     const comPagamento = {
       ...base,
       valor: VALOR_ENCAMINHAMENTO_PADRAO,
       pagamento_status: "nao_iniciado",
     };
+    const semTipo = { ...comPagamento } as Record<string, unknown>;
+    delete semTipo["tipo_documento"];
 
     let criado: Encaminhamento | null = null;
     let errorMsg = "";
-    for (const linha of [comPagamento, base]) {
+    for (const linha of [comPagamento, semTipo, base]) {
       const { data: row, error } = await supabase
         .from("encaminhamentos")
         .insert(linha as never)
@@ -143,7 +153,10 @@ export const listarEncaminhamentos = createServerFn({ method: "POST" })
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
-    return (data ?? []) as Encaminhamento[];
+    return ((data ?? []) as Encaminhamento[]).map((e) => ({
+      ...e,
+      tipo_documento: normalizarTipoDocumento(e.tipo_documento),
+    }));
   });
 
 /** Documento ligado à conversa (aba Documento no chat de atendimento). */
@@ -165,7 +178,7 @@ export const encaminhamentoDaConversa = createServerFn({ method: "POST" })
     const clienteId = (conv as { cliente_id?: string | null } | null)?.cliente_id;
     if (encId) {
       const { data: enc } = await supabase.from("encaminhamentos").select("*").eq("id", encId).maybeSingle();
-      if (enc) return enc as Encaminhamento;
+      if (enc) return comTipoNormalizado(enc as Encaminhamento);
     }
     // Fallback: último pedido do paciente nesta conversa / conta
     if (clienteId) {
@@ -182,7 +195,7 @@ export const encaminhamentoDaConversa = createServerFn({ method: "POST" })
           .from("conversas")
           .update({ encaminhamento_id: e.id } as never)
           .eq("id", data.conversaId);
-        return e;
+        return comTipoNormalizado(e);
       }
     }
     const { data: porConversa } = await supabase
@@ -192,7 +205,7 @@ export const encaminhamentoDaConversa = createServerFn({ method: "POST" })
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    return (porConversa as Encaminhamento) ?? null;
+    return comTipoNormalizado(porConversa as Encaminhamento | null);
   });
 
 /** Salva campos editáveis (equipe) — sem 2FA: operador/médico valida livre. */
@@ -206,6 +219,7 @@ export const salvarEncaminhamento = createServerFn({ method: "POST" })
       pacienteCpf?: string;
       dataEmissao?: string | null;
       textoDeclaracao?: string;
+      tipoDocumento?: string;
       medicoNome?: string;
       medicoCrm?: string;
       medicoUf?: string;
@@ -223,6 +237,7 @@ export const salvarEncaminhamento = createServerFn({ method: "POST" })
       dataEmissao: input.dataEmissao !== undefined ? limpar(input.dataEmissao, 10) || null : undefined,
       textoDeclaracao:
         input.textoDeclaracao !== undefined ? limpar(input.textoDeclaracao, 4000) : undefined,
+      tipoDocumento: input.tipoDocumento !== undefined ? limpar(input.tipoDocumento, 80) : undefined,
       medicoNome: input.medicoNome !== undefined ? limpar(input.medicoNome, 120) : undefined,
       medicoCrm: input.medicoCrm !== undefined ? limpar(input.medicoCrm, 40) : undefined,
       medicoUf: input.medicoUf !== undefined ? limpar(input.medicoUf, 2) : undefined,
@@ -243,6 +258,7 @@ export const salvarEncaminhamento = createServerFn({ method: "POST" })
     if (data.pacienteCpf !== undefined) patch.paciente_cpf = data.pacienteCpf;
     if (data.dataEmissao !== undefined) patch.data_emissao = data.dataEmissao;
     if (data.textoDeclaracao !== undefined) patch.texto_declaracao = data.textoDeclaracao;
+    if (data.tipoDocumento !== undefined) patch.tipo_documento = normalizarTipoDocumento(data.tipoDocumento);
     if (data.medicoNome !== undefined) patch.medico_nome = data.medicoNome;
     if (data.medicoCrm !== undefined) patch.medico_crm = data.medicoCrm;
     if (data.medicoUf !== undefined) patch.medico_uf = data.medicoUf;
@@ -285,7 +301,8 @@ export const consultarEncaminhamento = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!linha) return null;
-    return { encontrado: true as const, emitido: true as const, ...(linha as Encaminhamento) };
+    const enc = comTipoNormalizado(linha as Encaminhamento)!;
+    return { encontrado: true as const, emitido: true as const, ...enc };
   });
 
 /**

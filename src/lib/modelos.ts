@@ -1,6 +1,17 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { matrizHospital } from "@/lib/hospitais";
+import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
+
+/** Força a médica padrão (Verônica) em qualquer modelo de atestado. */
+function comMedicoPadrao(m: ModeloAtestado): ModeloAtestado {
+  return {
+    ...m,
+    medico_nome: MEDICO_PADRAO.medico_nome,
+    medico_crm: MEDICO_PADRAO.medico_crm,
+    medico_uf: MEDICO_PADRAO.medico_uf,
+  };
+}
 
 export type ModeloAtestado = {
   id: string;
@@ -55,10 +66,9 @@ export const MODELO_PADRAO: ModeloAtestado = {
   mostrar_codigo: true,
   hospital_nome: "",
   logo_url: "",
-  // Mesmo médico padrão do encaminhamento / relatório CFM
-  medico_nome: "VERÔNICA HÜHNE DE VASCONCELLOS",
-  medico_crm: "52-1106937",
-  medico_uf: "RJ",
+  medico_nome: MEDICO_PADRAO.medico_nome,
+  medico_crm: MEDICO_PADRAO.medico_crm,
+  medico_uf: MEDICO_PADRAO.medico_uf,
   assinatura_url: "",
   mostrar_assinatura: true,
   regiao: "RJ",
@@ -118,7 +128,7 @@ export function matrizDoHospital(hospital: string | null | undefined): ModeloAte
  * Prioridade: modelo explícito > matriz do hospital escolhido > matriz original.
  */
 export function useModeloAtestado(override?: ModeloAtestado, hospital?: string | null) {
-  return override ?? matrizDoHospital(hospital) ?? MODELO_PADRAO;
+  return comMedicoPadrao(override ?? matrizDoHospital(hospital) ?? MODELO_PADRAO);
 }
 
 /** Carrega um modelo específico pelo id (documentos criados a partir de uma matriz). */
@@ -145,7 +155,7 @@ export function useModeloPorId(id?: string | null) {
       .maybeSingle()
       .then(({ data }) => {
         if (!ativo || !data) return;
-        const m = normalizarModelo(data as unknown as Partial<ModeloAtestado>);
+        const m = comMedicoPadrao(normalizarModelo(data as unknown as Partial<ModeloAtestado>));
         cachePorId.set(id, m);
         setModelo(m);
       });

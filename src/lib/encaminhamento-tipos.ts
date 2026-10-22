@@ -1,10 +1,23 @@
 export type EncaminhamentoStatus = "pendente" | "emitido" | "cancelado";
 
+/** Únicos tipos da matriz CFM (fora o atestado automático). */
+export const TIPOS_DOCUMENTO = [
+  "RELATÓRIO MÉDICO",
+  "ENCAMINHAMENTO MÉDICO",
+  "RECEITA MÉDICA",
+  "SOLICITAÇÃO DE EXAME",
+] as const;
+
+export type TipoDocumento = (typeof TIPOS_DOCUMENTO)[number];
+
+export const TIPO_DOCUMENTO_PADRAO: TipoDocumento = "RELATÓRIO MÉDICO";
+
 /** emitido = validado (QR/código liberados na consulta pública). */
 export type Encaminhamento = {
   id: string;
   codigo: string;
   status: EncaminhamentoStatus;
+  tipo_documento: TipoDocumento;
   paciente_nome: string;
   paciente_sexo: string;
   paciente_cpf: string;
@@ -33,6 +46,25 @@ export type Encaminhamento = {
   operador_codigo: string | null;
 };
 
+export function normalizarTipoDocumento(v: unknown): TipoDocumento {
+  const s = String(v ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s*\(PROFISSIONAIS ESPECIALIZADOS\)\s*$/i, "")
+    .trim();
+  const achado = TIPOS_DOCUMENTO.find((t) => t.toUpperCase() === s);
+  return achado ?? TIPO_DOCUMENTO_PADRAO;
+}
+
+/** Título impresso no quadro do documento (matriz CFM). */
+export function rotuloTipoDocumento(v: unknown): string {
+  const tipo = normalizarTipoDocumento(v);
+  if (tipo === "ENCAMINHAMENTO MÉDICO") {
+    return "ENCAMINHAMENTO MÉDICO (profissionais especializados)";
+  }
+  return tipo;
+}
+
 export const VALOR_ENCAMINHAMENTO_PADRAO = 49.9;
 
 export const TEXTO_DECLARACAO_PADRAO =
@@ -55,6 +87,7 @@ export function encaminhamentoDemo(): Encaminhamento {
     id: "00000000-0000-4000-8000-000000000001",
     codigo: CODIGO_ENCAMINHAMENTO_DEMO,
     status: "emitido",
+    tipo_documento: TIPO_DOCUMENTO_PADRAO,
     paciente_nome: "Maria Eduarda Barbosa",
     paciente_sexo: "N",
     paciente_cpf: "12345678909",

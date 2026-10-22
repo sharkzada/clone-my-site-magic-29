@@ -434,6 +434,7 @@ export type Database = {
           conversa_id: string | null
           created_at: string
           data_emissao: string | null
+          email: string
           emitido_em: string | null
           endereco: string
           especialidade: string
@@ -441,13 +442,23 @@ export type Database = {
           medico_crm: string
           medico_nome: string
           medico_uf: string
+          operador_codigo: string | null
           paciente_cpf: string
           paciente_nome: string
           paciente_sexo: string
+          pago_em: string | null
+          pagamento_id: string | null
+          pagamento_status: string
+          pix_copia_cola: string | null
+          pix_expira_em: string | null
+          pix_qrcode: string | null
           status: string
           telefone: string
+          telefone_contato: string
           texto_declaracao: string
+          tipo_documento: string
           updated_at: string
+          valor: number
         }
         Insert: {
           cliente_id?: string | null
@@ -456,6 +467,7 @@ export type Database = {
           conversa_id?: string | null
           created_at?: string
           data_emissao?: string | null
+          email?: string
           emitido_em?: string | null
           endereco?: string
           especialidade?: string
@@ -463,13 +475,23 @@ export type Database = {
           medico_crm?: string
           medico_nome?: string
           medico_uf?: string
+          operador_codigo?: string | null
           paciente_cpf?: string
           paciente_nome?: string
           paciente_sexo?: string
+          pago_em?: string | null
+          pagamento_id?: string | null
+          pagamento_status?: string
+          pix_copia_cola?: string | null
+          pix_expira_em?: string | null
+          pix_qrcode?: string | null
           status?: string
           telefone?: string
+          telefone_contato?: string
           texto_declaracao?: string
+          tipo_documento?: string
           updated_at?: string
+          valor?: number
         }
         Update: {
           cliente_id?: string | null
@@ -478,6 +500,7 @@ export type Database = {
           conversa_id?: string | null
           created_at?: string
           data_emissao?: string | null
+          email?: string
           emitido_em?: string | null
           endereco?: string
           especialidade?: string
@@ -485,13 +508,23 @@ export type Database = {
           medico_crm?: string
           medico_nome?: string
           medico_uf?: string
+          operador_codigo?: string | null
           paciente_cpf?: string
           paciente_nome?: string
           paciente_sexo?: string
+          pago_em?: string | null
+          pagamento_id?: string | null
+          pagamento_status?: string
+          pix_copia_cola?: string | null
+          pix_expira_em?: string | null
+          pix_qrcode?: string | null
           status?: string
           telefone?: string
+          telefone_contato?: string
           texto_declaracao?: string
+          tipo_documento?: string
           updated_at?: string
+          valor?: number
         }
         Relationships: [
           {

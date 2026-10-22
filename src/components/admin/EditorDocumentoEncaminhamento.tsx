@@ -7,7 +7,11 @@ import {
 } from "@/lib/encaminhamentos.functions";
 import {
   TEXTO_DECLARACAO_PADRAO,
+  TIPOS_DOCUMENTO,
+  normalizarTipoDocumento,
+  rotuloTipoDocumento,
   type Encaminhamento,
+  type TipoDocumento,
 } from "@/lib/encaminhamento-tipos";
 import { PreviaRelatorio } from "@/components/encaminhamento/PreviaRelatorio";
 import { formatarCpf } from "@/lib/formato";
@@ -28,7 +32,11 @@ const CAMPOS_FORM: {
   { id: "medico_uf", rotulo: "UF", chave: "medico_uf" },
   { id: "especialidade", rotulo: "Especialidade", chave: "especialidade" },
   { id: "consultorio", rotulo: "Consultório", chave: "consultorio" },
-  { id: "endereco", rotulo: "Endereço (opcional — apague para ocultar)", chave: "endereco" },
+  {
+    id: "endereco",
+    rotulo: "Endereço do consultório (opcional — apague para ocultar)",
+    chave: "endereco",
+  },
   { id: "telefone", rotulo: "Telefone (opcional — apague para ocultar)", chave: "telefone" },
 ];
 
@@ -43,7 +51,10 @@ export function EditorDocumentoEncaminhamento({
   compacto?: boolean;
   onSalvo?: (doc: Encaminhamento) => void;
 }) {
-  const [sel, setSel] = useState<Encaminhamento>(inicial);
+  const [sel, setSel] = useState<Encaminhamento>(() => ({
+    ...inicial,
+    tipo_documento: normalizarTipoDocumento(inicial.tipo_documento),
+  }));
   const [previaAberta, setPreviaAberta] = useState(!compacto);
   const [copiarAoAbrir, setCopiarAoAbrir] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -79,6 +90,7 @@ export function EditorDocumentoEncaminhamento({
         pacienteCpf: sel.paciente_cpf,
         dataEmissao: sel.data_emissao,
         textoDeclaracao: sel.texto_declaracao,
+        tipoDocumento: sel.tipo_documento,
         medicoNome: sel.medico_nome,
         medicoCrm: sel.medico_crm,
         medicoUf: sel.medico_uf,
@@ -159,6 +171,24 @@ export function EditorDocumentoEncaminhamento({
           <Eye className="size-3.5" /> Copiar marca d&apos;água
         </button>
       </div>
+
+      <label className="block text-xs font-semibold">
+        Tipo do documento
+        <select
+          id="enc-edit-tipo_documento"
+          value={normalizarTipoDocumento(sel.tipo_documento)}
+          onChange={(e) =>
+            setSel({ ...sel, tipo_documento: e.target.value as TipoDocumento })
+          }
+          className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
+        >
+          {TIPOS_DOCUMENTO.map((t) => (
+            <option key={t} value={t}>
+              {rotuloTipoDocumento(t)}
+            </option>
+          ))}
+        </select>
+      </label>
 
       <div className={`grid gap-2 ${compacto ? "grid-cols-1" : "sm:grid-cols-2"}`}>
         {CAMPOS_FORM.map((c) => {
