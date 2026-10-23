@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Camera, ChevronLeft, ChevronRight, ClipboardList, FileText, Headset, Loader2, LogOut, MessageCircle, Moon, Paperclip, Send, Sparkles as Estrela, Sun, X } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, ClipboardList, FileText, Headset, Loader2, LogOut, MessageCircle, Moon, Paperclip, Send, Sparkles as Estrela, Sun, UserPlus, X } from "lucide-react";
 import { criarEncaminhamento } from "@/lib/encaminhamentos.functions";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { notificar } from "@/lib/notificar";
@@ -201,7 +201,20 @@ export function ChatAtendimento({
   const [ocultarEncaminhamento, setOcultarEncaminhamento] = useState<string | null>(null);
   const [inicioNovaConversa, setInicioNovaConversa] = useState<string | null>(null);
   const [logado, setLogado] = useState(false);
+  const logadoRef = useRef(false);
+  logadoRef.current = logado;
+  /** Chat flutuante do site: sem conta não manda mensagem nem solicita. */
+  const precisaConta = !embutido && !logado;
   const pagoAntes = useRef<boolean | null>(null);
+
+  function urlAuthChat() {
+    return "/auth?voltar=" + encodeURIComponent("/minha-conta");
+  }
+
+  function irCriarConta() {
+    window.location.href = urlAuthChat();
+  }
+
   const encPagoAntes = useRef<boolean | null>(null);
   const [roteiro, setRoteiro] = useState<Roteiro | null>(null);
   const [cidadeUfSel, setCidadeUfSel] = useState("");
@@ -384,8 +397,37 @@ export function ChatAtendimento({
     }
   }, [chamar, aguardando]);
 
+  const falar = (texto: string, meu = false) =>
+    setBot((b) => [...b, { id: crypto.randomUUID(), texto: meu ? texto + "\u0000" : texto }]);
+
+  async function exigirConta(): Promise<boolean> {
+    if (embutido) return true;
+    const { data: s } = await supabase.auth.getSession();
+    if (s.session) {
+      setLogado(true);
+      return true;
+    }
+    setLogado(false);
+    return false;
+  }
+
   /** Suporte médico: atende primeiro e, se precisar, encaminha para o médico. */
   const falarComSuporteMedico = useCallback(async () => {
+    if (!embutido) {
+      const { data: s } = await supabase.auth.getSession();
+      if (!s.session) {
+        setLogado(false);
+        setBot((b) => [
+          ...b,
+          {
+            id: crypto.randomUUID(),
+            texto: "Para falar com o suporte médico, crie sua conta (Google, grátis e rápido). 🔐",
+          },
+        ]);
+        return;
+      }
+      setLogado(true);
+    }
     setRoteiro(null);
     setBot([]);
     if (canalRef.current !== "suporte") {
@@ -416,18 +458,11 @@ export function ChatAtendimento({
     } finally {
       setEnviando(false);
     }
-  }, [chamar, aguardando]);
-
-  const falar = (texto: string, meu = false) =>
-    setBot((b) => [...b, { id: crypto.randomUUID(), texto: meu ? texto + "\u0000" : texto }]);
+  }, [chamar, aguardando, embutido]);
 
   async function iniciar(tipo: "padrao" | "personalizado" | "encaminhamento") {
-    const { data: s } = await supabase.auth.getSession();
-    if (!s.session) {
-      falar("Para solicitar você precisa entrar na sua conta (é rapidinho, só com o Google). Vou te levar para lá… 🔐");
-      setTimeout(() => {
-        window.location.href = "/auth?voltar=" + encodeURIComponent("/minha-conta?novo=1");
-      }, 1200);
+    if (!(await exigirConta())) {
+      falar("Para solicitar atestado ou encaminhamento, crie sua conta — é grátis e leva segundos com o Google. 🔐");
       return;
     }
     if (pedido) {
@@ -575,6 +610,15 @@ export function ChatAtendimento({
   const enviar = useCallback(
     async (t: string) => {
       if (!t.trim()) return;
+      if (!embutido) {
+        const { data: s } = await supabase.auth.getSession();
+        if (!s.session) {
+          setLogado(false);
+          falar("Para enviar mensagem, crie sua conta — aí o atendimento e o documento ficam salvos pra você. 🔐");
+          return;
+        }
+        setLogado(true);
+      }
       setEnviando(true);
       try {
         await chamar(t, canalRef.current === "suporte" && !aguardando);
@@ -583,13 +627,17 @@ export function ChatAtendimento({
         setEnviando(false);
       }
     },
-    [chamar, aguardando],
+    [chamar, aguardando, embutido],
   );
 
   const fotoRef = useRef<HTMLInputElement>(null);
   const pdfRef = useRef<HTMLInputElement>(null);
   async function enviarFoto(f: File | undefined) {
     if (!f) return;
+    if (!(await exigirConta())) {
+      falar("Para enviar foto, crie sua conta. 🔐");
+      return;
+    }
     setEnviando(true);
     try {
       await chamar(texto.trim() || undefined, false, await comprimirImagem(f));
@@ -603,6 +651,10 @@ export function ChatAtendimento({
   }
   async function enviarPdf(f: File | undefined) {
     if (!f) return;
+    if (!(await exigirConta())) {
+      falar("Para enviar PDF, crie sua conta. 🔐");
+      return;
+    }
     setEnviando(true);
     try {
       const anexo = await lerPdfComoDataUrl(f);
@@ -634,13 +686,31 @@ export function ChatAtendimento({
   }, [enviar]);
 
   useEffect(() => {
+    void supabase.auth.getSession().then(({ data }) => setLogado(Boolean(data.session)));
+    const { data } = supabase.auth.onAuthStateChange((_ev, session) => {
+      setLogado(Boolean(session));
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
     if (aberto) setNaoLidas(0);
     const ativo = aberto || embutido || localStorage.getItem(CHAVE_ATIVO) === "1";
     if (!ativo) return;
+    // Sem conta no chat do site: não cria conversa de convidado em background.
+    if (!embutido && !logadoRef.current) {
+      void supabase.auth.getSession().then(({ data }) => {
+        if (data.session) {
+          setLogado(true);
+          void chamar().catch(() => {});
+        }
+      });
+      return;
+    }
     void chamar().catch(() => {});
     const id = setInterval(() => void chamar().catch(() => {}), aberto ? 4000 : 15000);
     return () => clearInterval(id);
-  }, [aberto, embutido, chamar]);
+  }, [aberto, embutido, chamar, logado]);
 
   // Mantém a pergunta atual visível sem mover a página inteira para baixo.
   useEffect(() => {
@@ -786,12 +856,25 @@ export function ChatAtendimento({
           Atendimento oficial ValidDoc · criptografia ponta a ponta
         </div>
         {mensagensVisiveis.length === 0 && !roteiro && bot.length === 0 && (
-          <div className={`max-w-[85%] rounded-2xl rounded-tl-sm px-3 py-2 text-sm shadow-sm ${t.bolhaIn}`}>
-            {canal === "suporte"
-              ? "Olá! 👋 Aqui é o suporte médico ValidDoc. Um atendente responde em instantes e, se precisar, encaminha você para o médico."
-              : canal === "encaminhamento"
-                ? "Olá! 👋 Após os dados do paciente, a médica assume — o documento depende de cada situação."
-                : "Olá! 👋 Escolha abaixo: solicitar atestado, solicitar encaminhamento ou falar com o suporte médico."}
+          <div className={`max-w-[92%] rounded-2xl rounded-tl-sm px-3 py-2 text-sm shadow-sm ${t.bolhaIn}`}>
+            {precisaConta ? (
+              <>
+                <p className="font-semibold">Olá! 👋 Este é o atendimento ValidDoc.</p>
+                <p className="mt-1.5 leading-snug opacity-90">
+                  Por aqui você <b>solicita atestado médico</b>, <b>encaminhamento</b> ou fala com o{" "}
+                  <b>suporte</b> — o documento sai com CRM ativo, em poucos minutos.
+                </p>
+                <p className="mt-1.5 leading-snug opacity-90">
+                  Pra começar, <b>crie sua conta grátis</b> (Google). Assim o pedido e o PDF ficam salvos na sua área.
+                </p>
+              </>
+            ) : canal === "suporte" ? (
+              "Olá! 👋 Aqui é o suporte médico ValidDoc. Um atendente responde em instantes e, se precisar, encaminha você para o médico."
+            ) : canal === "encaminhamento" ? (
+              "Olá! 👋 Após os dados do paciente, a médica assume — o documento depende de cada situação."
+            ) : (
+              "Olá! 👋 Escolha abaixo: solicitar atestado, solicitar encaminhamento ou falar com o suporte médico."
+            )}
           </div>
         )}
         {mensagensVisiveis.map((m) => (
@@ -1044,6 +1127,33 @@ export function ChatAtendimento({
           </button>
         </div>
       )}
+      {precisaConta ? (
+        <div className={`space-y-2.5 border-t px-3 py-3 ${t.acaoBox}`}>
+          <div className="rounded-2xl bg-teal-700/10 px-3.5 py-3">
+            <p className="text-[13px] font-extrabold leading-snug text-teal-800">
+              Atestado, encaminhamento ou suporte — em minutos
+            </p>
+            <p className={`mt-1 text-[12px] leading-snug ${t.btnMuted}`}>
+              Médico com CRM ativo. Seu documento fica salvo na conta pra baixar quando quiser.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={irCriarConta}
+            className={`flex w-full items-center justify-center gap-2 rounded-full px-4 py-3.5 text-[15px] font-bold shadow-md ${t.btnPrim}`}
+          >
+            <UserPlus className="size-5" />
+            Criar conta grátis e solicitar
+          </button>
+          <p className={`text-center text-[11px] ${t.btnMuted}`}>
+            Já tem conta?{" "}
+            <button type="button" onClick={irCriarConta} className="font-semibold text-teal-700 underline">
+              Entrar com Google
+            </button>
+          </p>
+        </div>
+      ) : (
+        <>
       {(canal === "atestado" || canal === "encaminhamento") && !roteiro && (
         <div className={`space-y-1.5 border-t px-2 pt-2 pb-1 ${t.acaoBox}`}>
           <button
@@ -1156,6 +1266,8 @@ export function ChatAtendimento({
           </>
         )}
       </form>
+        </>
+      )}
     </div>
   );
 
@@ -1169,18 +1281,34 @@ export function ChatAtendimento({
     <div className="fixed bottom-6 right-6 z-[80] flex flex-col items-end gap-3">
       {aberto && painel}
       {!aberto && (
-        <button
-          onClick={() => setAberto(true)}
-          aria-label="Abrir chat de atendimento"
-          className="relative flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-2xl transition-transform hover:scale-110"
-        >
-          <MessageCircle className="size-8" />
-          {naoLidas > 0 && (
-            <span className="absolute -right-1 -top-1 flex min-w-6 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-bold text-destructive-foreground">
-              {naoLidas}
-            </span>
+        <div className="flex flex-col items-end gap-2">
+          {precisaConta && (
+            <button
+              type="button"
+              onClick={() => setAberto(true)}
+              className="max-w-[260px] animate-in fade-in slide-in-from-bottom-2 rounded-2xl bg-background px-4 py-3 text-left shadow-xl ring-2 ring-primary/30"
+            >
+              <p className="text-[13px] font-extrabold leading-snug text-foreground">
+                Precisa de atestado agora?
+              </p>
+              <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                Atendimento online · CRM ativo · crie sua conta grátis pra solicitar
+              </p>
+            </button>
           )}
-        </button>
+          <button
+            onClick={() => setAberto(true)}
+            aria-label="Abrir chat de atendimento"
+            className="relative flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-2xl transition-transform hover:scale-110"
+          >
+            <MessageCircle className="size-8" />
+            {naoLidas > 0 && (
+              <span className="absolute -right-1 -top-1 flex min-w-6 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-bold text-destructive-foreground">
+                {naoLidas}
+              </span>
+            )}
+          </button>
+        </div>
       )}
     </div>
   );

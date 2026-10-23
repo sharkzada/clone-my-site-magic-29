@@ -10,10 +10,20 @@ import { HOSPITAIS } from "@/lib/hospitais";
 import {
   MODELO_PADRAO,
   PLACEHOLDERS,
+  matrizDoHospital,
   normalizarModelo,
   type ModeloAtestado,
 } from "@/lib/modelos";
 import { AtestadoDocumento } from "@/components/atestado/AtestadoDocumento";
+
+function modelosLocais(): ModeloAtestado[] {
+  const matrizes = HOSPITAIS.map((h) => matrizDoHospital(h.nome)).filter(Boolean) as ModeloAtestado[];
+  return [{ ...MODELO_PADRAO }, ...matrizes];
+}
+
+function idLocal(id: string) {
+  return id === "padrao" || id.startsWith("matriz-");
+}
 
 type Logo = { id: string; nome: string; url: string };
 
@@ -213,6 +223,8 @@ export function ModelosPainel({ ehAdmin }: { ehAdmin: boolean }) {
   const [logos, setLogos] = useState<Logo[]>([]);
   const [atual, setAtual] = useState<ModeloAtestado | null>(null);
   const [msg, setMsg] = useState("");
+  const [avisoLoad, setAvisoLoad] = useState("");
+  const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [visao, setVisao] = useState<"previa" | "original">("previa");
   const { cidades } = useCidades(novo?.estado ?? "");
@@ -220,23 +232,42 @@ export function ModelosPainel({ ehAdmin }: { ehAdmin: boolean }) {
   const inputAssinatura = useRef<HTMLInputElement>(null);
 
   async function carregar(selecionarId?: string) {
-    const { data } = await supabase
-      .from("modelos_atestado")
-      .select("*")
-      .order("padrao", { ascending: false })
-      .order("ordem", { ascending: true });
-    const lista = (data ?? [])
-      .map((m) => normalizarModelo(m as unknown as Partial<ModeloAtestado>))
-      .filter((m) => !m.nome.startsWith("Personalizado ·"));
-    setModelos(lista);
-    const alvo = lista.find((m) => m.id === (selecionarId ?? atual?.id)) ?? lista[0] ?? null;
-    setAtual(alvo ? { ...alvo } : null);
+    setCarregando(true);
+    setAvisoLoad("");
+    try {
+      const { data, error } = await supabase
+        .from("modelos_atestado")
+        .select("*")
+        .order("padrao", { ascending: false })
+        .order("ordem", { ascending: true });
+      let lista = (data ?? [])
+        .map((m) => normalizarModelo(m as unknown as Partial<ModeloAtestado>))
+        .filter((m) => !m.nome.startsWith("Personalizado ·"));
+      if (error) {
+        setAvisoLoad(`Não deu pra ler os modelos do banco (${error.message}). Usando matrizes locais.`);
+      }
+      // Sem linhas no banco (ou só personalizados filtrados) → não trava em “Carregando…”.
+      if (lista.length === 0) {
+        lista = modelosLocais();
+        if (!error) setAvisoLoad("Nenhum modelo salvo no banco ainda — mostrando matrizes locais.");
+      }
+      setModelos(lista);
+      const alvo = lista.find((m) => m.id === (selecionarId ?? atual?.id)) ?? lista[0] ?? null;
+      setAtual(alvo ? { ...alvo } : { ...MODELO_PADRAO });
 
-    const { data: ls } = await supabase
-      .from("logos_hospitais")
-      .select("id,nome,url")
-      .order("ordem", { ascending: true });
-    setLogos((ls ?? []) as Logo[]);
+      const { data: ls } = await supabase
+        .from("logos_hospitais")
+        .select("id,nome,url")
+        .order("ordem", { ascending: true });
+      setLogos((ls ?? []) as Logo[]);
+    } catch (e) {
+      const locais = modelosLocais();
+      setModelos(locais);
+      setAtual({ ...locais[0]! });
+      setAvisoLoad((e as Error).message || "Falha ao carregar modelos.");
+    } finally {
+      setCarregando(false);
+    }
   }
 
   useEffect(() => {
@@ -270,6 +301,25 @@ export function ModelosPainel({ ehAdmin }: { ehAdmin: boolean }) {
     if (!atual) return;
     setSalvando(true);
     const { id, ...campos } = atual;
+    // Matriz local (ainda não está no banco): grava como novo modelo editável.
+    if (idLocal(id)) {
+      const { data, error } = await supabase
+        .from("modelos_atestado")
+        .insert({
+          ...campos,
+          nome: campos.nome?.startsWith("Matriz") ? campos.nome.replace(/^Matriz /, "") : campos.nome,
+          padrao: false,
+          visivel: true,
+          ordem: modelos.length + 1,
+        } as never)
+        .select("id")
+        .single();
+      setSalvando(false);
+      if (error || !data) return aviso("Não foi possível salvar o modelo no banco.");
+      aviso("Modelo criado no banco. O site já usa a versão atualizada.");
+      void carregar((data as { id: string }).id);
+      return;
+    }
     const { error } = await supabase
       .from("modelos_atestado")
       .update(campos as never)
@@ -386,10 +436,26 @@ export function ModelosPainel({ ehAdmin }: { ehAdmin: boolean }) {
     void carregar(atual?.id);
   }
 
-  if (!atual) {
+  if (carregando && !atual) {
     return (
       <div className="mt-6 rounded-2xl bg-background p-6 text-sm text-muted-foreground shadow-sm">
         Carregando modelos…
+      </div>
+    );
+  }
+
+  if (!atual) {
+    return (
+      <div className="mt-6 space-y-3 rounded-2xl bg-background p-6 shadow-sm">
+        <p className="text-sm font-semibold text-destructive">Não foi possível abrir nenhum modelo.</p>
+        {avisoLoad && <p className="text-sm text-muted-foreground">{avisoLoad}</p>}
+        <button
+          type="button"
+          onClick={() => void carregar()}
+          className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+        >
+          Tentar de novo
+        </button>
       </div>
     );
   }
@@ -401,6 +467,9 @@ export function ModelosPainel({ ehAdmin }: { ehAdmin: boolean }) {
 
   return (
     <div className="mt-6 space-y-4">
+      {avisoLoad && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">{avisoLoad}</p>
+      )}
       <div className="rounded-2xl bg-background p-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="mr-auto text-lg font-bold">Personalizável · matriz do atestado</h2>
