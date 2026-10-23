@@ -24,33 +24,65 @@ export const buscarPacientes = createServerFn({ method: "POST" })
     const achados = new Map<string, PacienteEncontrado>();
 
     if (digitos.length >= 6) {
+      // CPF com ou sem pontuação no banco.
       const { data: at } = await db
         .from("atestados")
         .select("cliente_id,cpf")
         .not("cliente_id", "is", null)
-        .ilike("cpf", `%${digitos}%`)
-        .limit(20);
-      const ids = [...new Set((at ?? []).map((a) => a.cliente_id as string))];
+        .or(`cpf.ilike.%${digitos}%,cpf.ilike.%${digitos.slice(0, 3)}.${digitos.slice(3)}%`)
+        .limit(40);
+      const ids = [...new Set((at ?? []).map((a) => a.cliente_id as string).filter(Boolean))];
       if (ids.length) {
         const { data: cl } = await db.from("clientes").select("user_id,nome,email").in("user_id", ids);
         for (const c of cl ?? []) {
+          const cpf =
+            (at ?? []).find((a) => a.cliente_id === c.user_id && String(a.cpf ?? "").replace(/\D/g, "").includes(digitos))
+              ?.cpf ??
+            (at ?? []).find((a) => a.cliente_id === c.user_id)?.cpf ??
+            null;
           achados.set(c.user_id, {
             user_id: c.user_id,
             nome: c.nome ?? "",
             email: c.email ?? "",
-            cpf: (at ?? []).find((a) => a.cliente_id === c.user_id)?.cpf ?? null,
+            cpf: cpf ? String(cpf) : null,
           });
+        }
+      }
+      // Match exato de 11 dígitos: também tenta formatado.
+      if (digitos.length === 11) {
+        const fmt = digitos.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+        const { data: atExato } = await db
+          .from("atestados")
+          .select("cliente_id,cpf")
+          .not("cliente_id", "is", null)
+          .or(`cpf.eq.${digitos},cpf.eq.${fmt}`)
+          .limit(20);
+        const ids2 = [...new Set((atExato ?? []).map((a) => a.cliente_id as string).filter(Boolean))];
+        if (ids2.length) {
+          const { data: cl2 } = await db.from("clientes").select("user_id,nome,email").in("user_id", ids2);
+          for (const c of cl2 ?? []) {
+            achados.set(c.user_id, {
+              user_id: c.user_id,
+              nome: c.nome ?? "",
+              email: c.email ?? "",
+              cpf: digitos,
+            });
+          }
         }
       }
     }
     const busca = termo.replace(/[%,()]/g, " ");
-    const { data: cl } = await db
-      .from("clientes")
-      .select("user_id,nome,email")
-      .or(`nome.ilike.%${busca}%,email.ilike.%${busca}%`)
-      .limit(20);
-    for (const c of cl ?? []) {
-      if (!achados.has(c.user_id)) achados.set(c.user_id, { user_id: c.user_id, nome: c.nome ?? "", email: c.email ?? "", cpf: null });
+    if (busca.length >= 3 && digitos.length < 11) {
+      const { data: cl } = await db
+        .from("clientes")
+        .select("user_id,nome,email")
+        .or(`nome.ilike.%${busca}%,email.ilike.%${busca}%`)
+        .limit(20);
+      for (const c of cl ?? []) {
+        if (!achados.has(c.user_id)) {
+          achados.set(c.user_id, { user_id: c.user_id, nome: c.nome ?? "", email: c.email ?? "", cpf: null });
+        }
+      }
     }
     return [...achados.values()].slice(0, 20);
   });
@@ -63,7 +95,10 @@ const CAMPOS_MODELO = [
   "medico_nome", "medico_crm", "medico_uf", "assinatura_url", "mostrar_assinatura", "regiao",
 ];
 
-/** Cria o atestado personalizado e envia para a conta do paciente, avisando pelo chat. */
+/**
+ * Cria atestado personalizado com o valor definido pelo médico,
+ * liga à conversa do paciente e envia a prévia no chat (com botão Pagar).
+ */
 export const enviarPersonalizado = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
@@ -75,13 +110,17 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
       };
       modelo: Modelo;
       valor: number;
-      pago: boolean;
+      /** Se true, libera sem Pix (cortesia / já pago fora). */
+      pago?: boolean;
     }) => {
       if (!input?.clienteId) throw new Error("Selecione o paciente.");
       if (!input.paciente?.nome?.trim()) throw new Error("Informe o nome do paciente.");
+      const valor = Math.min(9999, Math.max(0, Number(input.valor) || 0));
+      const pago = !!input.pago;
+      if (!pago && valor < 1) throw new Error("Informe o valor a cobrar antes de enviar a prévia (mín. R$ 1).");
       const logo = String(input.modelo?.["logo_url"] ?? "");
       if (logo.length > 700_000) throw new Error("A logo é muito grande. Use uma imagem menor.");
-      return input;
+      return { ...input, valor, pago };
     },
   )
   .handler(async ({ data, context }) => {
@@ -111,6 +150,7 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
 
     const emitido = p.emitidoEm ? new Date(p.emitidoEm) : new Date();
     const pago = data.pago;
+    const valor = data.valor;
     const { data: linha, error } = await db
       .from("atestados")
       .insert({
@@ -129,7 +169,7 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
         medico_uf: t(modelo["medico_uf"], 2) || null,
         emitido_em: Number.isNaN(emitido.getTime()) ? new Date().toISOString() : emitido.toISOString(),
         data_emissao: (Number.isNaN(emitido.getTime()) ? new Date() : emitido).toISOString().slice(0, 10),
-        valor: Math.min(9999, Math.max(0, Number(data.valor) || 0)),
+        valor,
         modelo_id: (novoModelo as { id: string }).id,
         cliente_id: data.clienteId,
         operador_codigo: operador,
@@ -138,54 +178,88 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
         validado_por: context.userId,
         sintomas: [],
         extras: ["personalizado"],
+        pagamento_status: pago ? "pago" : "nao_iniciado",
+        ...(pago ? { pago_em: new Date().toISOString() } : {}),
       } as never)
       .select("id,codigo")
       .single();
     if (error) throw new Error(`Não foi possível criar o atestado. ${error.message}`);
+    const atestadoId = (linha as { id: string }).id;
     const codigo = (linha as { codigo: string }).codigo;
-    if (pago) {
-      await db
-        .from("atestados")
-        .update({ pagamento_status: "pago", pago_em: new Date().toISOString() } as never)
-        .eq("id", (linha as { id: string }).id);
-    }
 
-    // Aviso no chat do paciente.
-    let { data: conversa } = await db.from("conversas").select("id").eq("cliente_id", data.clienteId).maybeSingle();
+    // Conversa do canal atestado — liga o pedido pra o card de prévia + Pagar aparecer no chat.
+    let { data: conversa } = await db
+      .from("conversas")
+      .select("id")
+      .eq("cliente_id", data.clienteId)
+      .eq("canal", "atestado")
+      .order("ultima_mensagem_em", { ascending: false })
+      .limit(1)
+      .maybeSingle();
     if (!conversa) {
-      const { data: nova } = await db
+      const { data: nova, error: eConv } = await db
         .from("conversas")
-        .insert({ cliente_id: data.clienteId, nome: cliente.nome || t(p.nome, 60), operador_codigo: operador })
+        .insert({
+          cliente_id: data.clienteId,
+          nome: cliente.nome || t(p.nome, 60),
+          canal: "atestado",
+          operador_codigo: operador,
+          aguardando_atendente: false,
+        } as never)
         .select("id")
         .single();
-      conversa = nova;
+      if (eConv || !nova) {
+        // Fallback sem canal (schema antigo).
+        const { data: nova2 } = await db
+          .from("conversas")
+          .insert({
+            cliente_id: data.clienteId,
+            nome: cliente.nome || t(p.nome, 60),
+            operador_codigo: operador,
+          } as never)
+          .select("id")
+          .single();
+        conversa = nova2;
+      } else {
+        conversa = nova;
+      }
     }
+
     if (conversa) {
+      const agora = new Date().toISOString();
+      await db
+        .from("conversas")
+        .update({
+          atestado_id: atestadoId,
+          ultima_mensagem_em: agora,
+          aguardando_atendente: false,
+          finalizada_em: null,
+          operador_codigo: operador,
+        } as never)
+        .eq("id", conversa.id);
+
       const { data: op } = operador
         ? await db.from("operadores").select("nome").ilike("codigo", operador).maybeSingle()
         : { data: null };
+      const brl = valor.toFixed(2).replace(".", ",");
       const texto = pago
-        ? `✅ Seu atestado personalizado (código ${codigo}) já está disponível! Abra "Minha conta" → aba "Histórico de atestados" e toque em "Ver / baixar atestado".`
-        : `✅ Seu atestado personalizado (código ${codigo}) está pronto! Abra "Minha conta" → aba "Histórico de atestados" e toque em "Pagar agora". Assim que o Pix for confirmado, ele libera para ver e baixar.`;
+        ? `✅ Seu documento personalizado (código ${codigo}) já está liberado! Confira a prévia abaixo e baixe o original.`
+        : `📄 Seu documento personalizado (código ${codigo}) está pronto.\n\nValor: R$ ${brl}\n\nConfira a prévia abaixo. Se estiver tudo certo, toque em Pagar agora — o Pix é desse valor. Assim que pagar, o original libera aqui no chat.`;
       await db.from("mensagens_chat").insert({
         conversa_id: conversa.id,
         autor: "equipe",
         autor_nome: (op?.nome as string) ?? "Atendimento",
         texto,
-      });
-      await db
-        .from("conversas")
-        .update({ ultima_mensagem_em: new Date().toISOString(), aguardando_atendente: false })
-        .eq("id", conversa.id);
+      } as never);
     }
 
     const { registrarLog } = await import("./logs.server");
     await registrarLog({
       evento: "atestado.personalizado",
-      descricao: `Atestado personalizado ${codigo} enviado para ${p.nome}`,
+      descricao: `Atestado personalizado ${codigo} enviado para ${p.nome} (R$ ${valor.toFixed(2)})`,
       entidade: "atestados",
       entidade_id: codigo,
-      meta: { operador, pago },
+      meta: { operador, pago, valor },
     });
-    return { codigo };
+    return { codigo, valor, pago };
   });

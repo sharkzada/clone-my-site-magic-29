@@ -26,15 +26,24 @@ export function AtestadoPersonalizadoPainel() {
   const [resultados, setResultados] = useState<PacienteEncontrado[]>([]);
   const [cliente, setCliente] = useState<PacienteEncontrado | null>(null);
   const [p, setP] = useState({
-    nome: "", cpf: "", nascimento: "", telefone: "", cidade: "", estado: "SP",
-    dias: 1, inicio: hoje(), cid: "", emitidoEm: agora(),
+    nome: "",
+    cpf: "",
+    nascimento: "",
+    telefone: "",
+    cidade: "",
+    estado: "SP",
+    dias: 1,
+    inicio: hoje(),
+    cid: "",
+    emitidoEm: agora(),
   });
-  const [valor, setValor] = useState("0");
-  const [pago, setPago] = useState(true);
+  const [valor, setValor] = useState("");
+  const [pago, setPago] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [msg, setMsg] = useState("");
   const [codigoCriado, setCodigoCriado] = useState("");
   const inputLogo = useRef<HTMLInputElement>(null);
+  const buscaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     void supabase
@@ -66,10 +75,15 @@ export function AtestadoPersonalizadoPainel() {
     setModelo((x) => ({ ...x, [k]: v }));
   }
 
-  async function buscar() {
+  async function buscar(texto = termo) {
+    const t = texto.trim();
+    if (t.length < 3) {
+      setResultados([]);
+      return;
+    }
     setBuscando(true);
     try {
-      setResultados(await buscarPacientes({ data: { termo } }));
+      setResultados(await buscarPacientes({ data: { termo: t } }));
     } catch (e) {
       setMsg((e as Error).message);
     } finally {
@@ -77,10 +91,28 @@ export function AtestadoPersonalizadoPainel() {
     }
   }
 
+  function onTermoChange(v: string) {
+    const digitos = v.replace(/\D/g, "");
+    // Digitando CPF: formata e busca sozinho com 11 dígitos.
+    const pareceCpf = digitos.length >= 3 && digitos.length <= 11 && !/[a-zA-Z@]/.test(v);
+    const exibir = pareceCpf ? formatarCpf(digitos) : v;
+    setTermo(exibir);
+    if (buscaTimer.current) clearTimeout(buscaTimer.current);
+    buscaTimer.current = setTimeout(() => {
+      if (pareceCpf && digitos.length >= 6) void buscar(digitos);
+      else if (!pareceCpf && exibir.trim().length >= 3) void buscar(exibir);
+    }, 350);
+  }
+
   function selecionar(c: PacienteEncontrado) {
     setCliente(c);
     setResultados([]);
-    setP((x) => ({ ...x, nome: x.nome || c.nome, cpf: x.cpf || (c.cpf ? formatarCpf(c.cpf) : "") }));
+    setTermo(c.cpf ? formatarCpf(c.cpf) : c.nome || c.email);
+    setP((x) => ({
+      ...x,
+      nome: c.nome || x.nome,
+      cpf: c.cpf ? formatarCpf(c.cpf) : x.cpf,
+    }));
   }
 
   function carregarLogo(file: File | undefined) {
@@ -91,23 +123,31 @@ export function AtestadoPersonalizadoPainel() {
     r.readAsDataURL(file);
   }
 
+  const valorNum = Number(String(valor).replace(/\./g, "").replace(",", ".")) || 0;
+  const previaPronta = Boolean(cliente && p.nome.trim() && (pago || valorNum >= 1));
+
   async function enviar() {
     setMsg("");
-    if (!cliente) return setMsg("Procure e selecione o paciente pelo CPF ou nome.");
+    if (!cliente) return setMsg("Busque o paciente pela lupa (CPF) e selecione na lista.");
+    if (!pago && valorNum < 1) return setMsg("Informe o valor a cobrar antes de enviar a prévia.");
     setEnviando(true);
     try {
       const { id: _id, nome: _n, padrao: _p, ordem: _o, visivel: _v, ...campos } = modelo;
-      const { codigo } = await enviarPersonalizado({
+      const { codigo, valor: vEnv } = await enviarPersonalizado({
         data: {
           clienteId: cliente.user_id,
           paciente: p,
           modelo: campos as unknown as Record<string, string | boolean | string[] | number | null>,
-          valor: Number(valor.replace(",", ".")) || 0,
+          valor: valorNum,
           pago,
         },
       });
       setCodigoCriado(codigo);
-      setMsg(`Atestado ${codigo} enviado para a conta de ${cliente.nome || cliente.email}. O paciente foi avisado no chat.`);
+      setMsg(
+        pago
+          ? `Documento ${codigo} enviado e liberado na conta de ${cliente.nome || cliente.email}.`
+          : `Prévia ${codigo} enviada no chat de ${cliente.nome || cliente.email}. Valor R$ ${vEnv.toFixed(2).replace(".", ",")}. O paciente confere e toca em Pagar.`,
+      );
     } catch (e) {
       setMsg((e as Error).message);
     } finally {
@@ -150,31 +190,44 @@ export function AtestadoPersonalizadoPainel() {
     <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1fr]">
       <div className="space-y-5">
         <section className="rounded-2xl bg-background p-5 shadow-sm">
-          <h2 className="flex items-center gap-2 text-lg font-bold"><Wand2 className="size-5 text-primary" /> Atestado personalizado</h2>
+          <h2 className="flex items-center gap-2 text-lg font-bold">
+            <Wand2 className="size-5 text-primary" /> Documento personalizado
+          </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Escolha uma matriz pronta, edite a logo e os textos, e envie direto para a conta do paciente.
+            Busque o paciente pelo CPF → monte a prévia → defina o valor → envie. No chat ele vê a prévia e paga.
           </p>
 
-          <p className="mt-4 text-sm font-semibold">1. Paciente (busque pelo CPF — ou nome/e-mail)</p>
+          <p className="mt-4 text-sm font-semibold">1. Paciente (lupa / CPF)</p>
           <div className="mt-1 flex gap-2">
-            <input
-              value={termo}
-              onChange={(e) => setTermo(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && void buscar()}
-              placeholder="CPF, nome ou e-mail"
-              className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm"
-            />
-            <button onClick={() => void buscar()} className="flex items-center gap-1 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
-              {buscando ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />} Buscar
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={termo}
+                onChange={(e) => onTermoChange(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && void buscar()}
+                placeholder="Digite o CPF (ou nome / e-mail)"
+                className="w-full rounded-xl border border-border bg-background py-2.5 pl-10 pr-3 text-sm outline-none focus:border-primary"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => void buscar()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
+            >
+              {buscando ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
+              Buscar
             </button>
           </div>
           {resultados.length > 0 && (
-            <ul className="mt-2 divide-y divide-border rounded-xl border border-border">
+            <ul className="mt-2 max-h-48 divide-y divide-border overflow-y-auto rounded-xl border border-border">
               {resultados.map((r) => (
                 <li key={r.user_id}>
-                  <button onClick={() => selecionar(r)} className="w-full px-3 py-2 text-left text-sm hover:bg-surface">
+                  <button type="button" onClick={() => selecionar(r)} className="w-full px-3 py-2.5 text-left text-sm hover:bg-surface">
                     <span className="font-semibold">{r.nome || "(sem nome)"}</span>
-                    <span className="ml-2 text-xs text-muted-foreground">{r.email}{r.cpf ? ` · CPF ${formatarCpf(r.cpf)}` : ""}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      {r.email}
+                      {r.cpf ? ` · CPF ${formatarCpf(r.cpf)}` : ""}
+                    </span>
                   </button>
                 </li>
               ))}
@@ -182,42 +235,79 @@ export function AtestadoPersonalizadoPainel() {
           )}
           {cliente && (
             <p className="mt-2 rounded-xl bg-primary/10 px-3 py-2 text-sm">
-              Enviando para: <b>{cliente.nome || cliente.email}</b> ({cliente.email})
-              <button onClick={() => setCliente(null)} className="ml-2 text-xs underline">trocar</button>
+              Selecionado: <b>{cliente.nome || cliente.email}</b> ({cliente.email})
+              <button type="button" onClick={() => setCliente(null)} className="ml-2 text-xs underline">
+                trocar
+              </button>
             </p>
           )}
-          <p className="mt-2 text-xs text-muted-foreground">O paciente precisa ter conta no site (entrar com Google).</p>
+          <p className="mt-2 text-xs text-muted-foreground">O paciente precisa ter conta no site (login).</p>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <label className="block sm:col-span-2"><span className="text-sm font-semibold">Nome no atestado</span>
-              <input value={p.nome} onChange={(e) => setP({ ...p, nome: e.target.value })} className={input} /></label>
-            <label className="block"><span className="text-sm font-semibold">CPF</span>
-              <input value={p.cpf} onChange={(e) => setP({ ...p, cpf: formatarCpf(e.target.value) })} className={input} /></label>
-            <label className="block"><span className="text-sm font-semibold">Telefone</span>
-              <input value={p.telefone} onChange={(e) => setP({ ...p, telefone: formatarTelefone(e.target.value) })} className={input} /></label>
-            <label className="block"><span className="text-sm font-semibold">Nascimento</span>
-              <input type="date" value={p.nascimento} onChange={(e) => setP({ ...p, nascimento: e.target.value })} className={input} /></label>
-            <label className="block"><span className="text-sm font-semibold">Emissão</span>
-              <input type="datetime-local" value={p.emitidoEm} onChange={(e) => setP({ ...p, emitidoEm: e.target.value })} className={input} /></label>
-            <label className="block"><span className="text-sm font-semibold">Cidade</span>
-              <input value={p.cidade} onChange={(e) => setP({ ...p, cidade: e.target.value })} className={input} /></label>
-            <label className="block"><span className="text-sm font-semibold">UF</span>
-              <input value={p.estado} maxLength={2} onChange={(e) => setP({ ...p, estado: e.target.value.toUpperCase() })} className={input} /></label>
-            <label className="block"><span className="text-sm font-semibold">Dias</span>
-              <input type="number" min={1} max={30} value={p.dias} onChange={(e) => setP({ ...p, dias: Number(e.target.value) || 1 })} className={input} /></label>
-            <label className="block"><span className="text-sm font-semibold">Início</span>
-              <input type="date" value={p.inicio} onChange={(e) => setP({ ...p, inicio: e.target.value })} className={input} /></label>
-            <label className="block sm:col-span-2"><span className="text-sm font-semibold">CID</span>
-              <CampoCid value={p.cid} onChange={(cid) => setP({ ...p, cid })} /></label>
+            <label className="block sm:col-span-2">
+              <span className="text-sm font-semibold">Nome no documento</span>
+              <input value={p.nome} onChange={(e) => setP({ ...p, nome: e.target.value })} className={input} />
+            </label>
+            <label className="block">
+              <span className="text-sm font-semibold">CPF</span>
+              <input value={p.cpf} onChange={(e) => setP({ ...p, cpf: formatarCpf(e.target.value) })} className={input} />
+            </label>
+            <label className="block">
+              <span className="text-sm font-semibold">Telefone</span>
+              <input
+                value={p.telefone}
+                onChange={(e) => setP({ ...p, telefone: formatarTelefone(e.target.value) })}
+                className={input}
+              />
+            </label>
+            <label className="block">
+              <span className="text-sm font-semibold">Nascimento</span>
+              <input type="date" value={p.nascimento} onChange={(e) => setP({ ...p, nascimento: e.target.value })} className={input} />
+            </label>
+            <label className="block">
+              <span className="text-sm font-semibold">Emissão</span>
+              <input type="datetime-local" value={p.emitidoEm} onChange={(e) => setP({ ...p, emitidoEm: e.target.value })} className={input} />
+            </label>
+            <label className="block">
+              <span className="text-sm font-semibold">Cidade</span>
+              <input value={p.cidade} onChange={(e) => setP({ ...p, cidade: e.target.value })} className={input} />
+            </label>
+            <label className="block">
+              <span className="text-sm font-semibold">UF</span>
+              <input value={p.estado} maxLength={2} onChange={(e) => setP({ ...p, estado: e.target.value.toUpperCase() })} className={input} />
+            </label>
+            <label className="block">
+              <span className="text-sm font-semibold">Dias</span>
+              <input
+                type="number"
+                min={1}
+                max={30}
+                value={p.dias}
+                onChange={(e) => setP({ ...p, dias: Number(e.target.value) || 1 })}
+                className={input}
+              />
+            </label>
+            <label className="block">
+              <span className="text-sm font-semibold">Início</span>
+              <input type="date" value={p.inicio} onChange={(e) => setP({ ...p, inicio: e.target.value })} className={input} />
+            </label>
+            <label className="block sm:col-span-2">
+              <span className="text-sm font-semibold">CID</span>
+              <CampoCid value={p.cid} onChange={(cid) => setP({ ...p, cid })} />
+            </label>
           </div>
         </section>
 
         <section className="rounded-2xl bg-background p-5 shadow-sm">
-          <p className="text-sm font-semibold">2. Modelo e textos</p>
+          <p className="text-sm font-semibold">2. Modelo e textos (prévia ao lado)</p>
           <label className="mt-2 block">
             <span className="text-sm">Começar a partir de</span>
             <select value={baseId} onChange={(e) => escolherBase(e.target.value)} className={input}>
-              {bases.map((b) => <option key={b.id} value={b.id}>{b.nome}</option>)}
+              {bases.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.nome}
+                </option>
+              ))}
             </select>
           </label>
 
@@ -228,11 +318,19 @@ export function AtestadoPersonalizadoPainel() {
               <span className="rounded border border-dashed border-border px-3 py-4 text-xs text-muted-foreground">Sem logo</span>
             )}
             <input ref={inputLogo} type="file" accept="image/*" hidden onChange={(e) => carregarLogo(e.target.files?.[0])} />
-            <button onClick={() => inputLogo.current?.click()} className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => inputLogo.current?.click()}
+              className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs font-semibold"
+            >
               <Upload className="size-3.5" /> Trocar logo
             </button>
             {modelo.logo_url && (
-              <button onClick={() => m("logo_url", "")} className="flex items-center gap-1 rounded-full border border-destructive/40 px-3 py-1.5 text-xs font-semibold text-destructive">
+              <button
+                type="button"
+                onClick={() => m("logo_url", "")}
+                className="flex items-center gap-1 rounded-full border border-destructive/40 px-3 py-1.5 text-xs font-semibold text-destructive"
+              >
                 <Trash2 className="size-3.5" /> Remover logo
               </button>
             )}
@@ -240,7 +338,7 @@ export function AtestadoPersonalizadoPainel() {
 
           <div className="mt-4 grid gap-3">
             {texto("hospital_nome", "Instituição")}
-            {texto("titulo", "Título")}
+            {texto("titulo", "Título (atestado, exame, laudo…)")}
             {texto("texto_corpo", "Texto principal (use {paciente}, {dias}, {inicio}, {cid}…)", true)}
             {texto("rotulo_cid", "Rótulo do CID")}
             {texto("texto_local", "Texto de local/data")}
@@ -250,49 +348,73 @@ export function AtestadoPersonalizadoPainel() {
               {texto("medico_crm", "CRM")}
               {texto("medico_uf", "UF do CRM")}
             </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={modelo.mostrar_assinatura} onChange={(e) => m("mostrar_assinatura", e.target.checked)} />
-              Mostrar assinatura
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={modelo.mostrar_instituicao} onChange={(e) => m("mostrar_instituicao", e.target.checked)} />
-              Mostrar instituição
-            </label>
           </div>
         </section>
 
-        <section className="rounded-2xl bg-background p-5 shadow-sm">
-          <p className="text-sm font-semibold">3. Enviar para o paciente</p>
-          <div className="mt-2 flex flex-wrap items-center gap-4">
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={pago} onChange={(e) => setPago(e.target.checked)} />
-              Paciente já pagou (libera na hora)
-            </label>
-            {!pago && (
-              <label className="text-sm">Valor a cobrar (R$)
-                <input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" className="ml-2 w-24 rounded-xl border border-border px-2 py-1" />
-              </label>
-            )}
-          </div>
+        <section className="rounded-2xl border-2 border-primary/30 bg-background p-5 shadow-sm">
+          <p className="text-sm font-semibold">3. Valor e envio da prévia</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Defina o valor <b>antes</b> de mandar. O paciente recebe a prévia no chat e, ao tocar em Pagar, gera o Pix
+            desse valor.
+          </p>
+
+          <label className="mt-3 block text-sm font-semibold">
+            Valor a cobrar (R$)
+            <input
+              value={valor}
+              onChange={(e) => setValor(e.target.value)}
+              inputMode="decimal"
+              placeholder="Ex: 89,90"
+              disabled={pago}
+              className={`${input} text-lg font-bold disabled:opacity-50`}
+            />
+          </label>
+
+          <label className="mt-3 flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={pago} onChange={(e) => setPago(e.target.checked)} />
+            Já pago / cortesia (libera sem Pix)
+          </label>
+
           <button
+            type="button"
             onClick={() => void enviar()}
-            disabled={enviando}
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            disabled={enviando || !previaPronta}
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3.5 text-sm font-bold text-primary-foreground disabled:opacity-50"
           >
             {enviando ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-            Enviar para a conta do paciente
+            {pago ? "Enviar documento liberado" : "Enviar prévia ao paciente (com Pagar)"}
           </button>
-          {msg && <p className="mt-2 text-sm font-semibold text-primary">{msg}</p>}
+          {!cliente && <p className="mt-2 text-xs text-amber-700">Selecione o paciente pela lupa.</p>}
+          {cliente && !pago && valorNum < 1 && (
+            <p className="mt-2 text-xs text-amber-700">Informe o valor para habilitar o envio.</p>
+          )}
+          {msg && <p className="mt-3 rounded-xl bg-primary/10 px-3 py-2 text-sm font-semibold text-primary">{msg}</p>}
         </section>
       </div>
 
       <div className="lg:sticky lg:top-4 lg:self-start">
-        <p className="mb-2 text-sm font-semibold">
-          {codigoCriado
-            ? `Atestado ${codigoCriado} criado — use "Baixar PDF válido" abaixo para salvar no computador`
-            : "Prévia (após enviar, o PDF do atestado criado fica disponível para baixar aqui)"}
-        </p>
-        <PreviaAtestado dados={dados} previa={false} validado modelo={modelo} />
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold">
+            {codigoCriado ? `Documento ${codigoCriado} — PDF abaixo` : "Prévia ao vivo"}
+          </p>
+          {!pago && valorNum >= 1 && (
+            <span className="rounded-full bg-gold/30 px-2.5 py-1 text-xs font-bold text-deep">
+              Cobrar R$ {valorNum.toFixed(2).replace(".", ",")}
+            </span>
+          )}
+        </div>
+        <PreviaAtestado dados={dados} previa={!codigoCriado} validado={!!codigoCriado} marcaDagua={!codigoCriado} modelo={modelo} />
+        {previaPronta && !codigoCriado && (
+          <button
+            type="button"
+            onClick={() => void enviar()}
+            disabled={enviando}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50"
+          >
+            {enviando ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+            Enviar esta prévia ao paciente
+          </button>
+        )}
       </div>
     </div>
   );
