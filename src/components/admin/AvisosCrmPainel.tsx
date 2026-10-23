@@ -151,6 +151,24 @@ export function AvisosCrmPainel() {
                 <div className="flex gap-2">
                   <button
                     type="button"
+                    title="Usar novamente — publica outra vez pro paciente"
+                    aria-label="Usar novamente"
+                    onClick={() =>
+                      void criarAvisoCrm({
+                        data: { titulo: a.titulo, descricao: a.descricao, imagem: a.imagem },
+                      })
+                        .then(() => {
+                          toast.success("Aviso publicado de novo — o sininho toca de novo pros pacientes.");
+                          carregar();
+                        })
+                        .catch((e: Error) => toast.error(e.message))
+                    }
+                    className="rounded-full border border-teal-600/40 bg-teal-50 px-2 py-1 text-teal-800"
+                  >
+                    <Bell className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() =>
                       void atualizarAvisoCrm({ data: { id: a.id, ativo: !a.ativo } })
                         .then(carregar)
