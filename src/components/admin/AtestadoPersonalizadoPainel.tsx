@@ -32,6 +32,29 @@ function montarTitulo(principal: string, adicionais: string[]) {
   return partes.join(" + ") || "ATESTADO MÉDICO";
 }
 
+/** Marca d'água da prévia acompanha o título (não fica preso em “ATESTADO”). */
+function marcaDaTitulo(titulo: string) {
+  const principal = (titulo.split(" + ")[0] ?? titulo).trim() || "ATESTADO MÉDICO";
+  const curto =
+    /declaração/i.test(principal)
+      ? "DECLARAÇÃO"
+      : /receita/i.test(principal)
+        ? "RECEITA"
+        : /exame/i.test(principal)
+          ? "EXAME"
+          : /laudo/i.test(principal)
+            ? "LAUDO"
+            : /relatório/i.test(principal)
+              ? "RELATÓRIO"
+              : /acompanhamento/i.test(principal)
+                ? "ATESTADO"
+                : /atestado/i.test(principal)
+                  ? "ATESTADO"
+                  : principal;
+  const artigo = /declaração|receita/i.test(curto) ? "DA SUA" : "DO SEU";
+  return `PRÉVIA ${artigo} ${curto}`.toUpperCase();
+}
+
 export function AtestadoPersonalizadoPainel() {
   const [bases, setBases] = useState<ModeloAtestado[]>([]);
   const [baseId, setBaseId] = useState("");
@@ -64,9 +87,10 @@ export function AtestadoPersonalizadoPainel() {
   const buscaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function aplicarTitulo(principal: string, extras: string[]) {
+    const titulo = montarTitulo(principal, extras);
     setTituloPrincipal(principal);
     setAdicionais(extras);
-    m("titulo", montarTitulo(principal, extras));
+    setModelo((x) => ({ ...x, titulo, marca_texto: marcaDaTitulo(titulo) }));
   }
 
   useEffect(() => {
@@ -84,9 +108,9 @@ export function AtestadoPersonalizadoPainel() {
         setBases(lista);
         if (lista[0]) {
           setBaseId(lista[0].id);
-          const base = { ...lista[0], titulo: lista[0].titulo?.trim() || "ATESTADO MÉDICO" };
-          setModelo(base);
-          setTituloPrincipal(base.titulo);
+          const titulo = lista[0].titulo?.trim() || "ATESTADO MÉDICO";
+          setModelo({ ...lista[0], titulo, marca_texto: marcaDaTitulo(titulo) });
+          setTituloPrincipal(titulo);
           setAdicionais([]);
         }
       });
@@ -97,7 +121,7 @@ export function AtestadoPersonalizadoPainel() {
     const b = bases.find((x) => x.id === id);
     if (b) {
       const titulo = b.titulo?.trim() || "ATESTADO MÉDICO";
-      setModelo({ ...b, titulo });
+      setModelo({ ...b, titulo, marca_texto: marcaDaTitulo(titulo) });
       setTituloPrincipal(titulo);
       setAdicionais([]);
       setNovoAdicional("");
