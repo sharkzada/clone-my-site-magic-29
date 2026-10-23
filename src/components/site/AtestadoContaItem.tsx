@@ -3,6 +3,7 @@ import { Check, Copy, CreditCard, Eye, Loader2, QrCode, ShieldCheck } from "luci
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { gerarPix, statusPagamento } from "@/lib/pagamentos.functions";
 import { meuAtestado } from "@/lib/clientes.functions";
+import { aplicarCupomPedido } from "@/lib/cupons.functions";
 import { PreviaAtestado } from "@/components/atestado/PreviaAtestado";
 import type { DadosAtestado } from "@/components/atestado/AtestadoDocumento";
 import type { ModeloAtestado } from "@/lib/modelos";
@@ -17,10 +18,18 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
   const [carregando, setCarregando] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [confirmado, setConfirmado] = useState(false);
+  const [cupom, setCupom] = useState("");
+  const [cupomOk, setCupomOk] = useState("");
 
   async function pagar() {
-    setAberto("pix"); setErro(""); setCarregando(true); setConfirmado(false); setPix(null);
+    setAberto("pix"); setErro(""); setCarregando(true); setConfirmado(false); setPix(null); setCupomOk("");
     try {
+      if (cupom.trim()) {
+        const d = await aplicarCupomPedido({
+          data: { pedidoCodigo: codigo, cupomCodigo: cupom.trim() },
+        });
+        setCupomOk(`−${d.percentual}% (−R$ ${d.desconto.toFixed(2).replace(".", ",")})`);
+      }
       const r = await gerarPix({ data: { codigo, origem: window.location.origin } });
       if (r.status === "pago") { onPago(); setAberto(null); return; }
       setPix({ qrCode: r.qrCode, qrCodeText: r.qrCodeText, valor: r.valor });
@@ -103,7 +112,17 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
           <Eye className="size-3.5" /> Ver / baixar atestado
         </button>
       ) : (
-        <button type="button" onClick={() => void pagar()} className="inline-flex items-center gap-1 rounded-full bg-gold px-3 py-1.5 text-xs font-semibold text-deep-foreground">
+        <button
+          type="button"
+          onClick={() => {
+            setAberto("pix");
+            setErro("");
+            setPix(null);
+            setConfirmado(false);
+            setCupomOk("");
+          }}
+          className="inline-flex items-center gap-1 rounded-full bg-gold px-3 py-1.5 text-xs font-semibold text-deep-foreground"
+        >
           <CreditCard className="size-3.5" /> Pagar agora
         </button>
       )}
@@ -129,18 +148,34 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
               </div>
 
               <div className="flex flex-col items-center gap-4 px-5 pb-6 pt-4 text-center">
+                {!pix && !carregando && (
+                  <div className="w-full space-y-3 text-left">
+                    <label className="block text-sm">
+                      <span className="font-semibold">Cupom (opcional)</span>
+                      <input
+                        value={cupom}
+                        onChange={(e) => setCupom(e.target.value.toUpperCase())}
+                        placeholder="Ex.: NATAL20"
+                        className="mt-1.5 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm uppercase outline-none focus:border-primary"
+                      />
+                    </label>
+                    {cupomOk && <p className="text-xs font-semibold text-primary">{cupomOk}</p>}
+                    {erro && (
+                      <p className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{erro}</p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void pagar()}
+                      className="h-11 w-full rounded-2xl bg-primary font-semibold text-primary-foreground"
+                    >
+                      {cupom.trim() ? "Aplicar cupom e gerar Pix" : "Gerar Pix"}
+                    </button>
+                  </div>
+                )}
                 {carregando && (
                   <div className="flex flex-col items-center gap-3 py-8">
                     <Loader2 className="size-8 animate-spin text-primary" />
                     <p className="text-sm text-muted-foreground">Gerando o seu Pix…</p>
-                  </div>
-                )}
-                {erro && !carregando && (
-                  <div className="w-full space-y-3 py-4">
-                    <p className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{erro}</p>
-                    <button type="button" onClick={() => void pagar()} className="h-11 w-full rounded-2xl bg-primary font-semibold text-primary-foreground">
-                      Tentar de novo
-                    </button>
                   </div>
                 )}
                 {pix && !carregando && !erro && (

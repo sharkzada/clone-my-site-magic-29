@@ -9,6 +9,7 @@ import {
   LogOut,
   MessageCircle,
   Stethoscope,
+  Ticket,
   UserRound,
   Wallet,
 } from "lucide-react";
@@ -35,6 +36,7 @@ import {
   marcarAvisoLido,
   type AvisoCrm,
 } from "@/lib/avisos-crm.functions";
+import { listarMeusCupons, resgatarCupom, type MeuCupom } from "@/lib/cupons.functions";
 import { OnboardingBoasVindas } from "@/components/site/OnboardingBoasVindas";
 import { BrandLogo, MARCA } from "@/components/site/BrandLogo";
 
@@ -82,7 +84,7 @@ const STATUS_SAQUE: Record<string, string> = {
   recusado: "Recusado (valor estornado)",
 };
 
-type Aba = "inicio" | "historico" | "solicitar" | "chat" | "avisos" | "saques" | "afiliado";
+type Aba = "inicio" | "historico" | "solicitar" | "chat" | "avisos" | "saques" | "afiliado" | "cupons";
 
 const NAV: { id: Aba; rotulo: string; Icon: typeof Home }[] = [
   { id: "inicio", rotulo: "Início", Icon: Home },
@@ -458,9 +460,18 @@ function Conta() {
               >
                 <Wallet className="size-4 text-teal-700" /> Saques
               </button>
+              <button
+                type="button"
+                onClick={() => setAba("cupons")}
+                className="flex flex-1 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-3 text-left text-sm font-semibold shadow-sm"
+              >
+                <Ticket className="size-4 text-teal-700" /> Cupons
+              </button>
             </div>
           </div>
         )}
+
+        {aba === "cupons" && <CuponsSecao />}
 
         {aba === "historico" && (
           <section className="rounded-2xl bg-white p-4 shadow-sm">
@@ -658,7 +669,8 @@ function Conta() {
         >
           <div className="grid grid-cols-5">
             {NAV.map(({ id, rotulo, Icon }) => {
-              const ativo = aba === id || (id === "inicio" && (aba === "saques" || aba === "afiliado"));
+              const ativo =
+                aba === id || (id === "inicio" && (aba === "saques" || aba === "afiliado" || aba === "cupons"));
               return (
                 <button
                   key={id}
@@ -680,6 +692,106 @@ function Conta() {
         </nav>
       )}
     </div>
+  );
+}
+
+function CuponsSecao() {
+  const [lista, setLista] = useState<MeuCupom[]>([]);
+  const [codigo, setCodigo] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  function carregar() {
+    void listarMeusCupons()
+      .then(setLista)
+      .catch(() => setLista([]));
+  }
+
+  useEffect(carregar, []);
+
+  async function resgatar(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setMsg("");
+    try {
+      const r = await resgatarCupom({ data: { codigo } });
+      toast.success(`Cupom ${r.codigo} resgatado: ${r.percentual}% OFF`);
+      setCodigo("");
+      setMsg(`Pronto! ${r.percentual}% de desconto guardado — use no pagamento do pedido.`);
+      carregar();
+    } catch (err) {
+      setMsg((err as Error).message);
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="space-y-3">
+      <div className="rounded-2xl bg-white p-4 shadow-sm">
+        <h2 className="flex items-center gap-2 text-base font-bold">
+          <Ticket className="size-5 text-teal-700" /> Resgatar cupom
+        </h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Digite o código que você recebeu (WhatsApp, aviso ou promoção) e ganhe % de desconto no
+          próximo pagamento.
+        </p>
+        <form onSubmit={(e) => void resgatar(e)} className="mt-3 flex gap-2">
+          <input
+            value={codigo}
+            onChange={(e) => setCodigo(e.target.value.toUpperCase())}
+            placeholder="Ex.: NATAL20"
+            className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm uppercase outline-none focus:border-teal-600"
+          />
+          <button
+            type="submit"
+            disabled={busy || !codigo.trim()}
+            className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {busy ? <Loader2 className="size-4 animate-spin" /> : "Resgatar"}
+          </button>
+        </form>
+        {msg && <p className="mt-2 text-xs text-teal-800">{msg}</p>}
+      </div>
+
+      <div className="rounded-2xl bg-white p-4 shadow-sm">
+        <h3 className="text-sm font-bold">Meus cupons</h3>
+        {lista.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-500">Nenhum cupom resgatado ainda.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-slate-100">
+            {lista.map((c) => (
+              <li key={c.id} className="flex items-center gap-3 py-2.5">
+                <div className="grid size-11 place-items-center rounded-xl bg-teal-50 text-sm font-extrabold text-teal-800">
+                  {c.percentual}%
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-mono text-xs font-bold tracking-wide">{c.codigo}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {c.titulo || "Desconto"}
+                    {c.disponivel
+                      ? " · disponível no pagamento"
+                      : c.usado_em
+                        ? ` · usado em ${c.pedido_codigo ?? "pedido"}`
+                        : " · indisponível"}
+                  </p>
+                </div>
+                {c.disponivel ? (
+                  <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                    Pronto
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">
+                    Usado
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
   );
 }
 

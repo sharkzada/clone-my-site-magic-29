@@ -28,6 +28,7 @@ import {
 } from "@/lib/atestados.functions";
 import { gerarPix, statusPagamento } from "@/lib/pagamentos.functions";
 import { aplicarCredito, minhaConta, vincularAtestado } from "@/lib/clientes.functions";
+import { aplicarCupomPedido } from "@/lib/cupons.functions";
 import { prepararContaCliente } from "@/lib/conta-cliente";
 import { rotuloCid, sugerirCid } from "@/lib/cid";
 import { useAdicionais, usePrecosDias, useSiteConfig } from "@/lib/site-config";
@@ -204,6 +205,8 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
   const [minimoConta, setMinimoConta] = useState(15);
   const [usarCredito, setUsarCredito] = useState(false);
   const [descontoAplicado, setDescontoAplicado] = useState(0);
+  const [cupomCodigo, setCupomCodigo] = useState("");
+  const [cupomMsg, setCupomMsg] = useState("");
 
   useEffect(() => {
     let ativo = true;
@@ -363,10 +366,24 @@ abrirChat({ mensagem: linhas.join("\n"), ...(operador?.codigo ? { operador: oper
       }
       if (configSite.pagamento_pix_ativo) {
         try {
+          if (logado && cupomCodigo.trim()) {
+            try {
+              const r = await aplicarCupomPedido({
+                data: { pedidoCodigo: codigoFinal, cupomCodigo: cupomCodigo.trim() },
+              });
+              setCupomMsg(`Cupom ${r.codigo}: −${r.percentual}% (−R$ ${r.desconto.toFixed(2).replace(".", ",")})`);
+              setDescontoAplicado((d) => d + r.desconto);
+            } catch (e) {
+              setCupomMsg((e as Error).message);
+              setErroEnvio((e as Error).message);
+              setEnviando(false);
+              return;
+            }
+          }
           if (logado && usarCredito && descontoAplicado === 0) {
             try {
               const r = await aplicarCredito({ data: { codigo: codigoFinal } });
-              setDescontoAplicado(r.desconto);
+              setDescontoAplicado((d) => d + r.desconto);
             } catch {
               /* segue sem desconto */
             }
@@ -942,6 +959,18 @@ abrirChat({ mensagem: linhas.join("\n"), ...(operador?.codigo ? { operador: oper
                 </p>
               </div>
 
+              {logado && !pix && (
+                <label className="block rounded-xl border border-border px-4 py-3 text-sm">
+                  <span className="font-semibold">Cupom de desconto</span>
+                  <input
+                    value={cupomCodigo}
+                    onChange={(e) => setCupomCodigo(e.target.value.toUpperCase())}
+                    placeholder="Ex.: NATAL20"
+                    className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-base uppercase outline-none focus:border-primary"
+                  />
+                  {cupomMsg && <p className="mt-1.5 text-xs text-primary">{cupomMsg}</p>}
+                </label>
+              )}
               {logado && !pix && saldoConta >= minimoConta && saldoConta > 0 && (
                 <label className="flex items-start gap-4 rounded-xl border border-primary bg-primary/10 px-4 py-4 text-base">
                   <input
@@ -958,7 +987,7 @@ abrirChat({ mensagem: linhas.join("\n"), ...(operador?.codigo ? { operador: oper
               )}
               {descontoAplicado > 0 && (
                 <p className="rounded-xl bg-primary/10 px-4 py-3 text-sm font-semibold text-primary">
-                  Desconto de R$ {descontoAplicado.toFixed(2).replace(".", ",")} aplicado com seu saldo.
+                  Desconto de R$ {descontoAplicado.toFixed(2).replace(".", ",")} aplicado.
                 </p>
               )}
 
