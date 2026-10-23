@@ -549,6 +549,7 @@ export type Database = {
           emitido_em: string | null
           endereco: string
           especialidade: string
+          hospital: string | null
           id: string
           medico_crm: string
           medico_nome: string
@@ -571,6 +572,7 @@ export type Database = {
           emitido_em?: string | null
           endereco?: string
           especialidade?: string
+          hospital?: string | null
           id?: string
           medico_crm?: string
           medico_nome?: string
@@ -593,6 +595,7 @@ export type Database = {
           emitido_em?: string | null
           endereco?: string
           especialidade?: string
+          hospital?: string | null
           id?: string
           medico_crm?: string
           medico_nome?: string

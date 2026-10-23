@@ -28,6 +28,8 @@ export type Encaminhamento = {
   medico_uf: string;
   especialidade: string;
   consultorio: string;
+  /** Hospital/unidade da logo de fundo (matriz HOSPITAIS). Opcional no banco. */
+  hospital?: string | null;
   endereco: string;
   telefone: string;
   cliente_id: string | null;

@@ -6,6 +6,7 @@ import {
   rotuloTipoDocumento,
   type Encaminhamento,
 } from "@/lib/encaminhamento-tipos";
+import { logoHospital } from "@/lib/hospitais";
 import icpBrasil from "@/assets/icp-brasil.png.asset.json";
 
 export type DadosRelatorio = Pick<
@@ -25,7 +26,10 @@ export type DadosRelatorio = Pick<
   | "endereco"
   | "telefone"
   | "emitido_em"
->;
+> & {
+  /** Nome do hospital para a logo de fundo (igual ao atestado). */
+  hospital?: string | null;
+};
 
 /**
  * Relatório Médico — layout fiel ao PDF/foto CFM.
@@ -112,6 +116,10 @@ export function RelatorioMedicoDocumento({
     padding: 0,
   } as const;
 
+  // Mesma regra do atestado: logo colorida, bem clarinha, no fundo.
+  const logoUrl =
+    logoHospital(dados.hospital) ?? logoHospital(dados.consultorio) ?? null;
+
   return (
     <div
       className="relatorio-medico-doc relative w-full overflow-hidden bg-white text-black"
@@ -124,6 +132,26 @@ export function RelatorioMedicoDocumento({
         color: "#000",
       }}
     >
+      {/* Logo do hospital de fundo (apagada) — final e prévia, igual ao atestado */}
+      {logoUrl && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden"
+        >
+          <img
+            src={logoUrl}
+            alt=""
+            crossOrigin="anonymous"
+            style={{
+              width: "72%",
+              maxHeight: "55%",
+              objectFit: "contain",
+              opacity: 0.09,
+            }}
+          />
+        </div>
+      )}
+
       {/* Marca d'água da prévia — grade diagonal cobrindo o documento inteiro (igual ao atestado) */}
       {marcaDagua && (
         <div

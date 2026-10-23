@@ -225,6 +225,7 @@ export const salvarEncaminhamento = createServerFn({ method: "POST" })
       medicoUf?: string;
       especialidade?: string;
       consultorio?: string;
+      hospital?: string;
       endereco?: string;
       telefone?: string;
       status?: string;
@@ -243,6 +244,7 @@ export const salvarEncaminhamento = createServerFn({ method: "POST" })
       medicoUf: input.medicoUf !== undefined ? limpar(input.medicoUf, 2) : undefined,
       especialidade: input.especialidade !== undefined ? limpar(input.especialidade, 120) : undefined,
       consultorio: input.consultorio !== undefined ? limpar(input.consultorio, 120) : undefined,
+      hospital: input.hospital !== undefined ? limpar(input.hospital, 120) : undefined,
       endereco: input.endereco !== undefined ? limpar(input.endereco, 240) : undefined,
       telefone: input.telefone !== undefined ? limpar(input.telefone, 40) : undefined,
       status: input.status !== undefined ? limpar(input.status, 20) : undefined,
@@ -264,16 +266,25 @@ export const salvarEncaminhamento = createServerFn({ method: "POST" })
     if (data.medicoUf !== undefined) patch.medico_uf = data.medicoUf;
     if (data.especialidade !== undefined) patch.especialidade = data.especialidade;
     if (data.consultorio !== undefined) patch.consultorio = data.consultorio;
+    if (data.hospital !== undefined) patch.hospital = data.hospital;
     if (data.endereco !== undefined) patch.endereco = data.endereco;
     if (data.telefone !== undefined) patch.telefone = data.telefone;
     if (data.status && ["pendente", "emitido", "cancelado"].includes(data.status)) {
       patch.status = data.status;
       if (data.status === "emitido") patch.emitido_em = new Date().toISOString();
     }
-    const { error } = await supabase
+    let { error } = await supabase
       .from("encaminhamentos")
       .update(patch as never)
       .eq("id", data.id);
+    // Coluna hospital = migration 0020; se ainda não rodou, salva o resto.
+    if (error && data.hospital !== undefined && /hospital/i.test(error.message)) {
+      const { hospital: _h, ...semHospital } = patch;
+      ({ error } = await supabase
+        .from("encaminhamentos")
+        .update(semHospital as never)
+        .eq("id", data.id));
+    }
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -302,7 +313,44 @@ export const consultarEncaminhamento = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (!linha) return null;
     const enc = comTipoNormalizado(linha as Encaminhamento)!;
-    return { encontrado: true as const, emitido: true as const, ...enc };
+
+    // Logo de fundo: hospital gravado no doc, senão o do atestado do mesmo CPF/cliente.
+    let hospital = String((linha as { hospital?: string | null }).hospital ?? "").trim();
+    if (!hospital) {
+      const cpfDigitos = enc.paciente_cpf?.replace(/\D/g, "") ?? "";
+      if (cpfDigitos.length >= 11) {
+        const cpfFmt = cpfDigitos.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+        const { data: ats } = await supabase
+          .from("atestados")
+          .select("hospital, cpf")
+          .or(`cpf.eq.${cpfDigitos},cpf.eq.${cpfFmt}`)
+          .not("hospital", "is", null)
+          .order("created_at", { ascending: false })
+          .limit(5);
+        const achado = (ats as { hospital?: string | null }[] | null)?.find((a) =>
+          String(a.hospital ?? "").trim(),
+        );
+        hospital = String(achado?.hospital ?? "").trim();
+      }
+      if (!hospital && enc.cliente_id) {
+        const { data: atCli } = await supabase
+          .from("atestados")
+          .select("hospital")
+          .eq("cliente_id", enc.cliente_id)
+          .not("hospital", "is", null)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        hospital = String((atCli as { hospital?: string | null } | null)?.hospital ?? "").trim();
+      }
+    }
+
+    return {
+      encontrado: true as const,
+      emitido: true as const,
+      ...enc,
+      hospital: hospital || enc.hospital || null,
+    };
   });
 
 /**

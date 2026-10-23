@@ -13,6 +13,7 @@ import {
   type Encaminhamento,
   type TipoDocumento,
 } from "@/lib/encaminhamento-tipos";
+import { HOSPITAIS } from "@/lib/hospitais";
 import { PreviaRelatorio } from "@/components/encaminhamento/PreviaRelatorio";
 import { formatarCpf } from "@/lib/formato";
 
@@ -96,6 +97,7 @@ export function EditorDocumentoEncaminhamento({
         medicoUf: sel.medico_uf,
         especialidade: sel.especialidade,
         consultorio: sel.consultorio,
+        hospital: sel.hospital ?? "",
         endereco: sel.endereco,
         telefone: sel.telefone,
       },
@@ -210,6 +212,37 @@ export function EditorDocumentoEncaminhamento({
             </label>
           );
         })}
+      </div>
+
+      <div className="rounded-xl border border-border bg-surface/60 p-3">
+        <p className="text-xs font-semibold">Logo de fundo (hospital)</p>
+        <p className="mt-0.5 text-[11px] text-muted-foreground">
+          Aparece clarinha no documento final e na consulta pública — igual ao atestado.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setSel({ ...sel, hospital: "" })}
+            className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold ${
+              !sel.hospital ? "border-primary ring-2 ring-primary/30" : "border-border"
+            }`}
+          >
+            Sem logo
+          </button>
+          {HOSPITAIS.map((h) => (
+            <button
+              key={h.nome}
+              type="button"
+              title={h.nome}
+              onClick={() => setSel({ ...sel, hospital: h.nome })}
+              className={`rounded-lg border bg-white p-1 ${
+                sel.hospital === h.nome ? "border-primary ring-2 ring-primary/30" : "border-border"
+              }`}
+            >
+              <img src={h.logo} alt={h.rotulo} className="h-8 w-auto max-w-[72px] object-contain" />
+            </button>
+          ))}
+        </div>
       </div>
 
       <label className="block text-xs font-semibold">
