@@ -60,5 +60,10 @@ User-agent: *
 Allow: /
 
 Disallow: /pipa
+Disallow: /minha-conta
+Disallow: /reset-password
 
 Sitemap: https://validqrcode.online/sitemap.xml
+
+# AI / AEO
+# https://validqrcode.online/llms.txt

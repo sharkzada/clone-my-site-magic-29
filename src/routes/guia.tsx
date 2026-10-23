@@ -29,8 +29,12 @@ export const Route = createFileRoute("/guia")({
         content: "Passo a passo completo para usar a ValidDoc: conta, atestado, pagamento Pix e indicação de amigos.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://validqrcode.online/guia" },
+      { property: "og:image", content: "https://validqrcode.online/icon-512.png" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://validqrcode.online/icon-512.png" },
     ],
+    links: [{ rel: "canonical", href: "https://validqrcode.online/guia" }],
   }),
   component: Guia,
 });

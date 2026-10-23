@@ -18,6 +18,17 @@ function limpar(v: unknown, max = 500) {
     .slice(0, max);
 }
 
+/** Só data URL de imagem raster ou https — bloqueia SVG/javascript. */
+function imagemSegura(v: unknown): string | null {
+  if (v == null || v === "") return null;
+  const s = String(v).trim();
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(s) && s.length <= 2_500_000) {
+    return s.slice(0, 2_500_000);
+  }
+  if (/^https:\/\/[^\s"'<>]+$/i.test(s) && s.length <= 2000) return s.slice(0, 2000);
+  throw new Error("Imagem inválida. Use PNG/JPEG/WebP/GIF ou URL https.");
+}
+
 const MSG_MIGRATION = "Rode a migration 0021_avisos_crm no Supabase.";
 
 function isMissing(err: { message?: string } | null) {
@@ -97,7 +108,7 @@ export const criarAvisoCrm = createServerFn({ method: "POST" })
   .inputValidator((input: { titulo: string; descricao?: string; imagem?: string | null }) => ({
     titulo: limpar(input?.titulo, 120),
     descricao: limpar(input?.descricao, 2000),
-    imagem: input?.imagem ? limpar(input.imagem, 2_500_000) : null,
+    imagem: imagemSegura(input?.imagem),
   }))
   .handler(async ({ data, context }) => {
     await exigirAdmin(context.supabase, context.userId);

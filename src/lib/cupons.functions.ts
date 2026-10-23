@@ -320,6 +320,14 @@ export const aplicarCupomPedido = createServerFn({ method: "POST" })
     const pct = Number(cupom.percentual);
     const tabela = data.pedidoCodigo.startsWith("ENC") ? "encaminhamentos" : "atestados";
 
+    // Um cupom por pedido — evita empilhar % até R$ 1.
+    const { data: jaNoPedido } = await supabase
+      .from("cupons_resgates")
+      .select("id")
+      .eq("pedido_codigo", data.pedidoCodigo)
+      .maybeSingle();
+    if (jaNoPedido) throw new Error("Este pedido já tem cupom aplicado.");
+
     const { data: ped, error: pedErr } = await supabase
       .from(tabela)
       .select("id,valor,cliente_id,pagamento_id,pagamento_status")
@@ -345,13 +353,8 @@ export const aplicarCupomPedido = createServerFn({ method: "POST" })
     if (desconto2 <= 0) throw new Error("Desconto inválido.");
     const novoValor = Math.round((valorAtual - desconto2) * 100) / 100;
 
-    const { error: upPed } = await supabase
-      .from(tabela)
-      .update({ valor: novoValor } as never)
-      .eq("id", p.id);
-    if (upPed) throw new Error(upPed.message);
-
-    const { error: upReg } = await supabase
+    // Marca o resgate primeiro (só 1 linha com usado_em null vence a corrida).
+    const { data: marcado, error: upReg } = await supabase
       .from("cupons_resgates")
       .update({
         usado_em: new Date().toISOString(),
@@ -359,13 +362,24 @@ export const aplicarCupomPedido = createServerFn({ method: "POST" })
         desconto_reais: desconto2,
       } as never)
       .eq("id", resgateId)
-      .is("usado_em", null);
+      .is("usado_em", null)
+      .select("id")
+      .maybeSingle();
     if (upReg) throw new Error(upReg.message);
+    if (!marcado) throw new Error("Cupom já foi usado.");
 
-    await supabase
+    const { error: upPed } = await supabase
+      .from(tabela)
+      .update({ valor: novoValor } as never)
+      .eq("id", p.id);
+    if (upPed) throw new Error(upPed.message);
+
+    let usosQ = supabase
       .from("cupons")
       .update({ usos: Number(cupom.usos) + 1 } as never)
       .eq("id", cupom.id);
+    if (cupom.max_usos != null) usosQ = usosQ.lt("usos", cupom.max_usos);
+    await usosQ;
 
     return {
       desconto: desconto2,

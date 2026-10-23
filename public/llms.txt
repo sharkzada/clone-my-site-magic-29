@@ -1,0 +1,17 @@
+# ValidDoc Saúde
+
+> Atestado médico online com CRM ativo, pagamento via Pix e entrega do PDF em minutos.
+
+## Site
+- Home: https://validqrcode.online/
+- Solicitar atestado: https://validqrcode.online/solicitar-atestado
+- Guia de uso: https://validqrcode.online/guia
+- Privacidade: https://validqrcode.online/privacidade
+- Termos: https://validqrcode.online/termos
+- Cookies: https://validqrcode.online/cookies
+
+## Sobre
+ValidDoc (ValidDoc Saúde) emite atestados médicos digitais válidos em todo o Brasil, por médicos com CRM ativo, com pagamento Pix e confirmação rápida. Pacientes criam conta, acompanham pedidos no chat e baixam o PDF na área logada.
+
+## Contato
+- Site: https://validqrcode.online

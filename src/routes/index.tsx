@@ -64,8 +64,12 @@ export const Route = createFileRoute("/")({
           "Atestado médico online válido em todo o Brasil, emitido por médico com CRM ativo. Pague via Pix e receba o PDF assinado por e-mail em minutos.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://validqrcode.online/" },
+      { property: "og:image", content: "https://validqrcode.online/icon-512.png" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://validqrcode.online/icon-512.png" },
     ],
+    links: [{ rel: "canonical", href: "https://validqrcode.online/" }],
   }),
   component: Home,
 });

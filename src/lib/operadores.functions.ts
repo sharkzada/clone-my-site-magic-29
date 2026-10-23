@@ -22,6 +22,27 @@ function gerarCodigo() {
   return s;
 }
 
+/** Nunca manda a chave inteira pro navegador — só máscara + últimos 4. */
+function mascararSegredo(v: string | null | undefined) {
+  const s = String(v ?? "").trim();
+  if (!s) return "";
+  if (s.length <= 4) return "••••";
+  return `${"•".repeat(Math.min(16, Math.max(4, s.length - 4)))}${s.slice(-4)}`;
+}
+
+function operadorSemSegredos(op: Operador): Operador {
+  return {
+    ...op,
+    gateway_api_key: mascararSegredo(op.gateway_api_key),
+    gateway_webhook_secret: mascararSegredo(op.gateway_webhook_secret),
+  };
+}
+
+function ehSegredoNovo(v: string) {
+  const s = v.trim();
+  return Boolean(s) && !s.includes("•");
+}
+
 /** Consulta pública: usada pelo link personalizado /consultar/<codigo>. */
 export const buscarOperador = createServerFn({ method: "GET" })
   .inputValidator((input: { codigo: string }) => ({
@@ -59,9 +80,9 @@ export const listarOperadores = createServerFn({ method: "POST" })
     const supabase = await clienteAdmin();
     const { data } = await supabase
       .from("operadores")
-      .select("*")
+      .select("id,nome,codigo,regiao,whatsapp,ativo,email,gateway_api_key,gateway_webhook_secret")
       .order("created_at", { ascending: true });
-    return (data ?? []) as unknown as Operador[];
+    return ((data ?? []) as unknown as Operador[]).map(operadorSemSegredos);
   });
 
 export const meuOperador = createServerFn({ method: "POST" })
@@ -75,10 +96,11 @@ export const meuOperador = createServerFn({ method: "POST" })
     const supabase = await clienteAdmin();
     const { data: linha } = await supabase
       .from("operadores")
-      .select("*")
+      .select("id,nome,codigo,regiao,whatsapp,ativo,email,gateway_api_key,gateway_webhook_secret")
       .eq("email" as any, email)
       .maybeSingle();
-    return (linha as unknown as Operador | null) ?? null;
+    const op = linha as unknown as Operador | null;
+    return op ? operadorSemSegredos(op) : null;
   });
 
 export const salvarOperador = createServerFn({ method: "POST" })
@@ -109,15 +131,18 @@ export const salvarOperador = createServerFn({ method: "POST" })
     exigirDono(context.claims as Record<string, unknown>);
     if (!data.nome) throw new Error("Informe o nome do operador.");
     const supabase = await clienteAdmin();
-    const campos = {
+    const campos: Record<string, unknown> = {
       nome: data.nome,
       regiao: data.regiao,
       whatsapp: data.whatsapp,
       email: data.email || null,
       ativo: data.ativo,
-      gateway_api_key: data.gateway_api_key,
-      gateway_webhook_secret: data.gateway_webhook_secret,
     };
+    // Só grava chave/segredo se veio valor novo (não a máscara ••••xxxx).
+    if (ehSegredoNovo(data.gateway_api_key)) campos["gateway_api_key"] = data.gateway_api_key;
+    if (ehSegredoNovo(data.gateway_webhook_secret)) {
+      campos["gateway_webhook_secret"] = data.gateway_webhook_secret;
+    }
     if (data.id) {
       const { error } = await supabase
         .from("operadores")

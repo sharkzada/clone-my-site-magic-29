@@ -18,8 +18,12 @@ export const Route = createFileRoute("/solicitar-atestado")({
           "Peça seu atestado médico online pelo chat, com emissão em minutos e validade em todo o Brasil.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://validqrcode.online/solicitar-atestado" },
+      { property: "og:image", content: "https://validqrcode.online/icon-512.png" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://validqrcode.online/icon-512.png" },
     ],
+    links: [{ rel: "canonical", href: "https://validqrcode.online/solicitar-atestado" }],
   }),
   component: Pagina,
 });

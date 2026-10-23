@@ -105,9 +105,23 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "Atestado médico online válido em todo o Brasil, emitido por médico com CRM ativo. Pague via Pix e receba o PDF assinado por e-mail em minutos.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://validqrcode.online/" },
+      { property: "og:site_name", content: "ValidDoc Saúde" },
+      { property: "og:locale", content: "pt_BR" },
+      { property: "og:image", content: "https://validqrcode.online/icon-512.png" },
+      { property: "og:image:width", content: "512" },
+      { property: "og:image:height", content: "512" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Atestado Médico Online com CRM Ativo em Minutos | ValidDoc" },
+      {
+        name: "twitter:description",
+        content:
+          "Atestado médico online válido em todo o Brasil, emitido por médico com CRM ativo. Pague via Pix e receba o PDF assinado por e-mail em minutos.",
+      },
+      { name: "twitter:image", content: "https://validqrcode.online/icon-512.png" },
     ],
     links: [
+      { rel: "canonical", href: "https://validqrcode.online/" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
@@ -121,6 +135,43 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", type: "image/png", href: "/favicon.png" },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/icon-192.png" },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "Organization",
+              name: "ValidDoc Saúde",
+              url: "https://validqrcode.online/",
+              logo: "https://validqrcode.online/icon-512.png",
+              description:
+                "Atestado médico online com CRM ativo, pagamento via Pix e entrega do PDF em minutos.",
+            },
+            {
+              "@type": "WebSite",
+              name: "ValidDoc Saúde",
+              url: "https://validqrcode.online/",
+              inLanguage: "pt-BR",
+              potentialAction: {
+                "@type": "SearchAction",
+                target: "https://validqrcode.online/solicitar-atestado",
+                "query-input": "required name=search_term_string",
+              },
+            },
+            {
+              "@type": "MedicalBusiness",
+              name: "ValidDoc Saúde",
+              url: "https://validqrcode.online/",
+              image: "https://validqrcode.online/icon-512.png",
+              areaServed: "BR",
+              availableLanguage: "Portuguese",
+            },
+          ],
+        }),
+      },
     ],
   }),
 
