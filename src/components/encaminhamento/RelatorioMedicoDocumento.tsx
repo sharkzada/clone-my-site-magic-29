@@ -119,6 +119,7 @@ export function RelatorioMedicoDocumento({
   // Mesma regra do atestado: logo colorida, bem clarinha, no fundo.
   const logoUrl =
     logoHospital(dados.hospital) ?? logoHospital(dados.consultorio) ?? null;
+  const logoExterna = /^https?:\/\//i.test(logoUrl ?? "");
 
   return (
     <div
@@ -132,7 +133,7 @@ export function RelatorioMedicoDocumento({
         color: "#000",
       }}
     >
-      {/* Logo do hospital de fundo (apagada) — final e prévia, igual ao atestado */}
+      {/* Logo do hospital de fundo (apagada) — final, prévia e PDF */}
       {logoUrl && (
         <div
           aria-hidden
@@ -141,12 +142,12 @@ export function RelatorioMedicoDocumento({
           <img
             src={logoUrl}
             alt=""
-            crossOrigin="anonymous"
+            {...(logoExterna ? { crossOrigin: "anonymous" as const } : {})}
             style={{
               width: "72%",
               maxHeight: "55%",
               objectFit: "contain",
-              opacity: 0.09,
+              opacity: 0.14,
             }}
           />
         </div>

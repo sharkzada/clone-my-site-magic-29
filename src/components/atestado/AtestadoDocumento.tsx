@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { formatarData, porExtenso } from "@/lib/atestado-tipos";
 import { formatarCpf } from "@/lib/formato";
 import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
+import { logoHospital } from "@/lib/hospitais";
 import { preencher, useModeloAtestado, type ModeloAtestado } from "@/lib/modelos";
 import icpBrasil from "@/assets/icp-brasil.png.asset.json";
 
@@ -137,7 +138,12 @@ export function AtestadoDocumento({
   // Atestado: endereço sempre o da ficha (rua/cidade/UF que a pessoa informou).
   const cidadeUf = [dados.cidade?.trim(), dados.estado?.trim()].filter(Boolean).join(" - ");
   const enderecoLinha = [dados.endereco?.trim(), cidadeUf].filter(Boolean).join(", ");
-  const logoUrl = modelo.logo_url?.trim() || null;
+  const logoUrl =
+    modelo.logo_url?.trim() ||
+    logoHospital(dados.hospital) ||
+    logoHospital(modelo.hospital_nome) ||
+    null;
+  const logoExterna = /^https?:\/\//i.test(logoUrl ?? "");
   const marcaTexto = (modelo.marca_texto?.trim() || "PRÉVIA DO SEU ATESTADO").toUpperCase();
 
   const valores: Record<string, string> = {
@@ -176,7 +182,7 @@ export function AtestadoDocumento({
         color: "#000",
       }}
     >
-      {/* Logo do hospital de fundo (apagada) — final e prévia */}
+      {/* Logo do hospital de fundo (apagada) — final, prévia e PDF */}
       {logoUrl && (
         <div
           aria-hidden
@@ -185,13 +191,14 @@ export function AtestadoDocumento({
           <img
             src={logoUrl}
             alt=""
-            crossOrigin="anonymous"
+            // crossOrigin só em URL externa — em asset local quebra o html-to-image/PDF.
+            {...(logoExterna ? { crossOrigin: "anonymous" as const } : {})}
             style={{
               width: "72%",
               maxHeight: "55%",
               objectFit: "contain",
-              // Cores originais da logo do hospital, bem clarinha (marca d'água).
-              opacity: 0.09,
+              // Cores originais, clarinha o bastante pra marcar no PDF sem tapar o texto.
+              opacity: 0.14,
             }}
           />
         </div>

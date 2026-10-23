@@ -367,21 +367,21 @@ const STATUS_CORES: Record<AtestadoStatus, string> = {
 };
 
 const ABAS = [
+  { chave: "chat", rotulo: "Chat CRM" },
   { chave: "atestados", rotulo: "Atestados" },
   { chave: "solicitados", rotulo: "Pendentes" },
-  { chave: "saques", rotulo: "💸 Saques de afiliados" },
-  { chave: "clarity", rotulo: "Clarity" },
-  { chave: "integracoes", rotulo: "Integrações" },
-  { chave: "logs", rotulo: "Logs" },
-  { chave: "informacoes", rotulo: "Informações" },
-  { chave: "site", rotulo: "Conteúdo do site" },
-  { chave: "personalizavel", rotulo: "Personalizável" },
+  { chave: "encaminhamentos", rotulo: "Documentos" },
+  { chave: "avisos", rotulo: "Avisos" },
+  { chave: "saques", rotulo: "Saques" },
   { chave: "atestado-rj", rotulo: "Atestado RJ" },
-  { chave: "personalizado", rotulo: "Atestado personalizado" },
-  { chave: "encaminhamentos", rotulo: "Documentos (editar)" },
+  { chave: "personalizado", rotulo: "Personalizado" },
   { chave: "operadores", rotulo: "Operadores" },
-  { chave: "chat", rotulo: "Chat" },
-  { chave: "avisos", rotulo: "Avisos CRM" },
+  { chave: "personalizavel", rotulo: "Modelos" },
+  { chave: "site", rotulo: "Site" },
+  { chave: "informacoes", rotulo: "Informações" },
+  { chave: "integracoes", rotulo: "Integrações" },
+  { chave: "clarity", rotulo: "Clarity" },
+  { chave: "logs", rotulo: "Logs" },
   { chave: "acessos", rotulo: "Acessos" },
 ] as const;
 
@@ -428,7 +428,7 @@ function Painel({
   const [copiarAoAbrir, setCopiarAoAbrir] = useState(false);
   const [criando, setCriando] = useState(false);
   const [aviso, setAviso] = useState("");
-  const [aba, setAba] = useState<AbaChave>("atestados");
+  const [aba, setAba] = useState<AbaChave>("chat");
   const nomesOperadores = useNomesOperadores();
   // Área de operadores guarda credenciais bancárias: só o dono do sistema enxerga.
   const podeVerOperadores = email.trim().toLowerCase() === DONO_OPERADORES;
@@ -617,28 +617,36 @@ function Painel({
   }
 
   return (
-    <div className="min-h-screen bg-surface">
-      <header className="border-b border-border bg-background">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <div>
-            <p className="text-base font-extrabold tracking-tight">ValidDoc · Painel</p>
-            <p className="text-xs text-muted-foreground">
-              {email} · {papeis.join(", ") || "sem papel"}
-            </p>
+    <div className="min-h-screen bg-[#e8f5f1]">
+      <header className="bg-gradient-to-br from-[#0f766e] to-[#115e59] text-white shadow-md">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
+          <div className="flex items-center gap-3">
+            <div className="grid size-11 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25">
+              <ShieldCheck className="size-5" />
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-teal-100/90">
+                ValidDoc · CRM
+              </p>
+              <p className="text-base font-bold leading-tight">Painel da equipe</p>
+              <p className="truncate text-[11px] text-teal-100/80">
+                {email} · {papeis.join(", ") || "sem papel"}
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             {permissaoNotificacao !== "indisponivel" && permissaoNotificacao !== "granted" && (
               <button
                 onClick={() => void ativarNotificacoes()}
                 title="Ativar alertas de novos pedidos"
-                className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm"
+                className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold ring-1 ring-white/20 hover:bg-white/15"
               >
                 <Bell className="size-4" /> Notificações
               </button>
             )}
             <button
               onClick={onSair}
-              className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm"
+              className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-teal-800"
             >
               <LogOut className="size-4" /> Sair
             </button>
@@ -648,10 +656,10 @@ function Painel({
 
       <Janela2fa />
       <main
-        className={`mx-auto px-5 py-6 ${aba === "chat" ? "max-w-[1600px]" : "max-w-[1200px] py-8"}`}
+        className={`mx-auto px-4 sm:px-5 ${aba === "chat" ? "max-w-[1600px] py-3" : "max-w-[1200px] py-5"}`}
       >
         {aba !== "chat" && (
-        <div className="grid gap-4 sm:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-4">
           <Cartao titulo="Solicitações" valor={String(resumo.total)} />
           <Cartao titulo="Pendentes" valor={String(resumo.pendentes)} />
           <Cartao titulo="Validados" valor={String(resumo.validados)} />
@@ -659,7 +667,10 @@ function Painel({
         </div>
         )}
 
-        <div className={`flex flex-wrap gap-2 ${aba === "chat" ? "mt-2" : "mt-8"}`}>
+        <div
+          className={`flex gap-1.5 overflow-x-auto pb-1 ${aba === "chat" ? "mt-2" : "mt-5"}`}
+          style={{ scrollbarWidth: "thin" }}
+        >
           {ABAS.filter(
             ({ chave }) =>
               (!ABAS_DONO.includes(chave) || podeVerOperadores) &&
@@ -669,25 +680,25 @@ function Painel({
             <button
               key={chave}
               onClick={() => void trocarAba(chave)}
-              className={`rounded-full px-5 py-2 text-sm font-semibold ${
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
                 aba === chave
-                  ? "bg-primary text-primary-foreground"
-                  : "border border-border bg-background text-muted-foreground"
+                  ? "bg-teal-700 text-white shadow-sm"
+                  : "border border-teal-900/10 bg-white text-slate-500 hover:text-teal-800"
               }`}
             >
               {rotulo}
               {chave === "solicitados" && aguardandoAtendimento > 0 && (
-                <span className="ml-2 inline-flex min-w-5 animate-pulse items-center justify-center rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                <span className="inline-flex min-w-5 animate-pulse items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] font-bold text-white">
                   {aguardandoAtendimento}
                 </span>
               )}
               {chave === "chat" && filaChat > 0 && (
-                <span className="ml-2 inline-flex min-w-5 animate-pulse items-center justify-center rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                <span className="inline-flex min-w-5 animate-pulse items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] font-bold text-white">
                   {filaChat}
                 </span>
               )}
               {chave === "acessos" && acessosPendentes > 0 && (
-                <span className="ml-2 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] text-white">
+                <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[11px] text-white">
                   {acessosPendentes}
                 </span>
               )}
@@ -1005,11 +1016,11 @@ function Painel({
 
 function Cartao({ titulo, valor }: { titulo: string; valor: string }) {
   return (
-    <div className="rounded-2xl bg-background p-5 shadow-sm">
-      <p className="text-[10px] font-bold tracking-widest text-muted-foreground">
+    <div className="rounded-2xl border border-teal-900/5 bg-white p-4 shadow-sm sm:p-5">
+      <p className="text-[10px] font-bold tracking-widest text-slate-400">
         {titulo.toUpperCase()}
       </p>
-      <p className="mt-2 text-2xl font-extrabold text-primary">{valor}</p>
+      <p className="mt-1.5 text-2xl font-extrabold text-teal-700">{valor}</p>
     </div>
   );
 }

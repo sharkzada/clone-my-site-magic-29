@@ -67,19 +67,50 @@ async function montarPdf(dataUrl: string, tipo: "PNG" | "JPEG") {
   return pdf.output("blob") as Blob;
 }
 
+/** Garante que logos/QR do documento já carregaram antes do html-to-image. */
+async function esperarImagens(alvo: HTMLElement) {
+  const imgs = Array.from(alvo.querySelectorAll("img"));
+  await Promise.all(
+    imgs.map(
+      (img) =>
+        new Promise<void>((resolve) => {
+          if (img.complete && img.naturalWidth > 0) {
+            resolve();
+            return;
+          }
+          const ok = () => resolve();
+          img.addEventListener("load", ok, { once: true });
+          img.addEventListener("error", ok, { once: true });
+          // Timeout curto: não trava o PDF se a imagem falhar.
+          window.setTimeout(ok, 2500);
+        }),
+    ),
+  );
+}
+
 export async function baixarComoPdf(alvo: HTMLElement | null, nomeArquivo: string) {
   if (!alvo) return;
   const fechar = mostrarOverlayPdf("Gerando seu PDF…");
   try {
+    await esperarImagens(alvo);
+    // Um frame a mais pra o browser pintar a logo de fundo.
+    await new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+    const opts = {
+      cacheBust: true,
+      backgroundColor: "#ffffff",
+      // Inclui imagens com opacity baixa (logo de fundo).
+      skipAutoScale: true,
+    } as const;
+
     let blob: Blob | null = null;
     for (const t of TENTATIVAS) {
       const dataUrl =
         t.tipo === "PNG"
-          ? await toPng(alvo, { pixelRatio: t.pixelRatio, cacheBust: true, backgroundColor: "#ffffff" })
+          ? await toPng(alvo, { ...opts, pixelRatio: t.pixelRatio })
           : await toJpeg(alvo, {
+              ...opts,
               pixelRatio: t.pixelRatio,
-              cacheBust: true,
-              backgroundColor: "#ffffff",
               quality: t.quality ?? 0.9,
             });
       blob = await montarPdf(dataUrl, t.tipo);

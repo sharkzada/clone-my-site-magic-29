@@ -76,17 +76,11 @@ type Aba = "inicio" | "historico" | "solicitar" | "chat" | "avisos" | "saques" |
 
 const NAV: { id: Aba; rotulo: string; Icon: typeof Home }[] = [
   { id: "inicio", rotulo: "Início", Icon: Home },
-  { id: "historico", rotulo: "Histórico", Icon: ClipboardList },
+  { id: "historico", rotulo: "Atestados", Icon: ClipboardList },
   { id: "solicitar", rotulo: "Solicitar", Icon: Stethoscope },
   { id: "chat", rotulo: "Chat", Icon: MessageCircle },
   { id: "avisos", rotulo: "Avisos", Icon: Bell },
 ];
-
-function rotuloCanalDoc(c: string) {
-  if (c === "encaminhamento") return "Encaminhamento";
-  if (c === "suporte") return "Suporte médico";
-  return "Atestado / documento";
-}
 
 function Conta() {
   const navigate = useNavigate();
@@ -340,87 +334,46 @@ function Conta() {
         )}
 
         {aba === "historico" && (
-          <div className="space-y-3">
-            <section className="rounded-2xl bg-white p-4 shadow-sm">
-              <h2 className="text-base font-bold">Atestados</h2>
-              {conta.atestados.length === 0 ? (
-                <div className="mt-3 rounded-xl bg-slate-50 p-4 text-center">
-                  <p className="text-sm text-slate-500">Nenhum atestado ainda.</p>
-                  <BotaoNovoAtestado
-                    onIniciar={novoAtestado}
-                    className="mt-3 inline-block rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white"
-                  >
-                    Solicitar agora
-                  </BotaoNovoAtestado>
-                </div>
-              ) : (
-                <ul className="mt-2 divide-y divide-slate-100">
-                  {conta.atestados.map((a) => (
-                    <li key={a.codigo} className="flex flex-wrap items-center gap-2 py-3 text-sm">
-                      <div className="mr-auto min-w-0">
-                        <p className="font-mono text-xs font-bold">{a.codigo}</p>
-                        <p className="text-[11px] text-slate-500">
-                          {new Date(a.created_at).toLocaleDateString("pt-BR")} · {a.dias} dia(s) · {brl(a.valor)}
-                        </p>
-                      </div>
-                      {a.pagamento_status === "pago" ? (
-                        <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
-                          Pago
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                          Aguardando Pix
-                        </span>
-                      )}
-                      <AtestadoAcoes codigo={a.codigo} pago={a.pagamento_status === "pago"} onPago={carregar} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section className="rounded-2xl bg-white p-4 shadow-sm">
-              <h2 className="text-base font-bold">Documentos finalizados</h2>
-              <p className="mt-0.5 text-xs text-slate-500">Receita, encaminhamento, PDF do médico…</p>
-              {(conta.documentos ?? []).length === 0 ? (
-                <p className="mt-4 text-sm text-slate-500">Nenhuma solicitação finalizada ainda.</p>
-              ) : (
-                <ul className="mt-3 space-y-2">
-                  {(conta.documentos ?? []).map((d) => (
-                    <li
-                      key={d.id}
-                      className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-3 text-sm"
-                    >
-                      <div className="mr-auto min-w-0">
-                        <p className="font-semibold">{d.titulo}</p>
-                        <p className="text-[11px] text-slate-500">
-                          {rotuloCanalDoc(d.canal)}
-                          {d.codigo_ref ? ` · ${d.codigo_ref}` : ""}
-                          {" · "}
-                          {new Date(d.finalizada_em).toLocaleString("pt-BR")}
-                        </p>
-                      </div>
-                      {d.tem_pdf && d.pdf_anexo ? (
-                        <a
-                          href={d.pdf_anexo}
-                          download="documento.pdf"
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-full bg-teal-700 px-4 py-2 text-xs font-bold text-white shadow-sm"
-                        >
-                          <FileText className="size-3.5" /> Baixar PDF
-                        </a>
-                      ) : (
-                        <span className="rounded-full bg-slate-200 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
-                          Sem PDF
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
+          <section className="rounded-2xl bg-white p-4 shadow-sm">
+            <h2 className="text-base font-bold">Meus atestados</h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Aqui só ficam os atestados para pagar ou baixar. Pedidos e documentos do chat ficam com o médico.
+            </p>
+            {conta.atestados.length === 0 ? (
+              <div className="mt-3 rounded-xl bg-slate-50 p-4 text-center">
+                <p className="text-sm text-slate-500">Nenhum atestado ainda.</p>
+                <BotaoNovoAtestado
+                  onIniciar={novoAtestado}
+                  className="mt-3 inline-block rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white"
+                >
+                  Solicitar agora
+                </BotaoNovoAtestado>
+              </div>
+            ) : (
+              <ul className="mt-2 divide-y divide-slate-100">
+                {conta.atestados.map((a) => (
+                  <li key={a.codigo} className="flex flex-wrap items-center gap-2 py-3 text-sm">
+                    <div className="mr-auto min-w-0">
+                      <p className="font-mono text-xs font-bold">{a.codigo}</p>
+                      <p className="text-[11px] text-slate-500">
+                        {new Date(a.created_at).toLocaleDateString("pt-BR")} · {a.dias} dia(s) · {brl(a.valor)}
+                      </p>
+                    </div>
+                    {a.pagamento_status === "pago" ? (
+                      <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                        Pago
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                        Aguardando Pix
+                      </span>
+                    )}
+                    <AtestadoAcoes codigo={a.codigo} pago={a.pagamento_status === "pago"} onPago={carregar} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         )}
 
         {aba === "solicitar" && (

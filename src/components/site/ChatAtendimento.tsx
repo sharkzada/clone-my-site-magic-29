@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Camera, ChevronLeft, ChevronRight, ClipboardList, FileText, Headset, Loader2, LogOut, MessageCircle, Paperclip, Send, Sparkles as Estrela, X } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, ClipboardList, FileText, Headset, Loader2, LogOut, MessageCircle, Moon, Paperclip, Send, Sparkles as Estrela, Sun, X } from "lucide-react";
 import { criarEncaminhamento } from "@/lib/encaminhamentos.functions";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { notificar } from "@/lib/notificar";
@@ -20,6 +20,83 @@ import { useCidades } from "@/lib/useCidades";
 const CHAVE_TOKEN = "validdoc_chat_token";
 const CHAVE_OP = "validdoc_op";
 const CHAVE_ATIVO = "validdoc_chat_ativo";
+/** Preferência só do chat (não afeta documentos / resto do app). */
+const CHAVE_TEMA_CHAT = "validdoc_chat_tema";
+
+type TemaChat = "claro" | "escuro";
+
+const TEMAS = {
+  escuro: {
+    shell: "bg-[#0b141a]",
+    header: "bg-[#075e54] text-white",
+    headerBtn: "hover:bg-white/10",
+    avatar: "bg-[#128c7e] ring-white/20",
+    sub: "text-white/80",
+    tabs: "border-white/5 bg-[#1f2c34]",
+    tabOn: "bg-[#00a884] text-white",
+    tabOff: "text-white/60",
+    seta: "text-white/50",
+    fundo: "#0b141a",
+    padrao:
+      "url(\"data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/svg%3E\")",
+    aviso: "bg-[#182229] text-[#8696a0]",
+    bolhaIn: "bg-[#202c33] text-[#e9edef]",
+    bolhaOut: "bg-[#005c4b] text-[#e9edef]",
+    divisor: "bg-[#00a884]/40",
+    divisorTxt: "bg-[#00a884]/20 text-[#00a884]",
+    nova: "bg-[#182229] text-[#8696a0]",
+    linha: "bg-white/10",
+    rodape: "border-white/5 bg-[#1f2c34]",
+    acaoBox: "border-white/5 bg-[#1f2c34]",
+    input: "bg-[#2a3942] text-[#e9edef] placeholder:text-[#8696a0]",
+    iconMuted: "text-[#8696a0]",
+    send: "bg-[#00a884] text-white",
+    checkLida: "text-[#53bdeb]",
+    hora: "text-white/45",
+    opcaoBox: "border-white/5 bg-[#1f2c34]",
+    btnPrim: "bg-[#00a884] text-white",
+    btnSec: "border-[#00a884]/50 bg-[#00a884]/10 text-[#00a884]",
+    btnTer: "border-white/15 text-[#e9edef]",
+    btnMuted: "text-[#8696a0]",
+    chipOff: "border-[#00a884]/40 text-[#00a884]",
+    chipOn: "border-[#00a884] bg-[#00a884] text-white",
+  },
+  claro: {
+    shell: "bg-[#efeae2]",
+    header: "bg-[#0f766e] text-white",
+    headerBtn: "hover:bg-white/10",
+    avatar: "bg-teal-600 ring-white/30",
+    sub: "text-white/85",
+    tabs: "border-teal-900/10 bg-white",
+    tabOn: "bg-teal-700 text-white",
+    tabOff: "text-slate-500",
+    seta: "text-slate-400",
+    fundo: "#efeae2",
+    padrao:
+      "url(\"data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23000000' fill-opacity='0.04'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/svg%3E\")",
+    aviso: "bg-white/90 text-slate-500",
+    bolhaIn: "bg-white text-slate-800",
+    bolhaOut: "bg-[#d9fdd3] text-slate-800",
+    divisor: "bg-teal-600/30",
+    divisorTxt: "bg-teal-100 text-teal-800",
+    nova: "bg-white/80 text-slate-500",
+    linha: "bg-slate-300/60",
+    rodape: "border-slate-200 bg-[#f0f2f5]",
+    acaoBox: "border-slate-200 bg-white",
+    input: "bg-white text-slate-800 placeholder:text-slate-400 border border-slate-200",
+    iconMuted: "text-slate-500",
+    send: "bg-teal-700 text-white",
+    checkLida: "text-sky-500",
+    hora: "text-slate-500/70",
+    opcaoBox: "border-slate-200 bg-white",
+    btnPrim: "bg-teal-700 text-white",
+    btnSec: "border-2 border-teal-600 bg-teal-50 text-teal-800",
+    btnTer: "border border-slate-200 text-slate-800",
+    btnMuted: "text-slate-500",
+    chipOff: "border-teal-600/40 text-teal-700",
+    chipOn: "border-teal-700 bg-teal-700 text-white",
+  },
+} as const;
 
 type Canal = "atestado" | "suporte" | "encaminhamento";
 type Bot = { id: string; texto: string; acao?: "formulario" | "atendente" };
@@ -87,6 +164,11 @@ export function ChatAtendimento({
 }) {
   const caminho = useRouterState({ select: (s) => s.location.pathname });
   const [aberto, setAberto] = useState(embutido);
+  const [tema, setTema] = useState<TemaChat>(() => {
+    if (typeof window === "undefined") return "claro";
+    return localStorage.getItem(CHAVE_TEMA_CHAT) === "escuro" ? "escuro" : "claro";
+  });
+  const t = TEMAS[tema];
   const [canal, setCanal] = useState<Canal>("atestado");
   const canalRef = useRef<Canal>("atestado");
   canalRef.current = canal;
@@ -98,6 +180,14 @@ export function ChatAtendimento({
   const [bot, setBot] = useState<Bot[]>([]);
   const [naoLidas, setNaoLidas] = useState(0);
   const [pedido, setPedido] = useState<{ codigo: string; pago: boolean } | null>(null);
+
+  function alternarTema() {
+    setTema((atual) => {
+      const prox: TemaChat = atual === "escuro" ? "claro" : "escuro";
+      localStorage.setItem(CHAVE_TEMA_CHAT, prox);
+      return prox;
+    });
+  }
   const [encaminhamento, setEncaminhamento] = useState<{
     codigo: string;
     pago: boolean;
@@ -614,64 +704,72 @@ export function ChatAtendimento({
     : "h-[min(680px,calc(100dvh-2rem))] w-[min(420px,calc(100vw-1rem))] rounded-3xl shadow-2xl";
 
   const painel = (
-    <div className={`flex flex-col overflow-hidden bg-[#0b141a] ${painelClasse}`}>
-      <div className="flex items-center gap-3 bg-[#075e54] px-3 py-2.5 pt-[max(0.65rem,env(safe-area-inset-top))] text-white shadow-md">
+    <div className={`flex flex-col overflow-hidden ${t.shell} ${painelClasse}`}>
+      <div className={`flex items-center gap-3 px-3 py-2.5 pt-[max(0.65rem,env(safe-area-inset-top))] shadow-md ${t.header}`}>
         {embutido && (
           <button
             type="button"
             onClick={fecharChat}
             aria-label="Voltar"
-            className="grid size-9 place-items-center rounded-full hover:bg-white/10"
+            className={`grid size-9 place-items-center rounded-full ${t.headerBtn}`}
           >
             <ChevronLeft className="size-6" />
           </button>
         )}
-        <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#128c7e] text-sm font-bold ring-2 ring-white/20">
+        <div className={`relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold ring-2 ${t.avatar}`}>
           <span aria-hidden>{(operador ?? "VD").slice(0, 2).toUpperCase()}</span>
         </div>
         <div className="mr-auto min-w-0 leading-tight">
           <p className="truncate font-semibold">{operador ?? "ValidDoc · Atendimento"}</p>
-          <p className="truncate text-[11px] text-white/80">
+          <p className={`truncate text-[11px] ${t.sub}`}>
             {aguardando ? "na fila · aguarde o atendente" : "online agora"}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={alternarTema}
+          aria-label={tema === "escuro" ? "Usar tema claro" : "Usar tema escuro"}
+          title={tema === "escuro" ? "Tema claro" : "Tema escuro"}
+          className={`grid size-9 place-items-center rounded-full ${t.headerBtn}`}
+        >
+          {tema === "escuro" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+        </button>
         {!embutido && (
           <button
             type="button"
             onClick={fecharChat}
             aria-label="Sair do chat"
-            className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
+            className={`flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold ${t.headerBtn}`}
           >
             <LogOut className="size-3.5" />
             Sair
           </button>
         )}
       </div>
-      <div className="relative grid grid-cols-2 gap-1 border-b border-white/5 bg-[#1f2c34] p-1.5">
+      <div className={`relative grid grid-cols-2 gap-1 border-b p-1.5 ${t.tabs}`}>
         {([["atestado", "Solicitar", FileText], ["suporte", "Suporte médico", Headset]] as const).map(([c, rot, Ic]) => (
           <button
             key={c}
             onClick={() => { marcarArraste(); trocarCanal(c); }}
-            className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${abaAtiva === c ? "bg-[#00a884] text-white" : "text-white/60"}`}
+            className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${abaAtiva === c ? t.tabOn : t.tabOff}`}
           >
             <Ic className="size-3.5" /> {rot}
           </button>
         ))}
         <ChevronLeft
           aria-hidden
-          className={`anim-setinha-esq pointer-events-none absolute left-1 top-1/2 size-4 text-white/50 transition-opacity ${abaAtiva === "suporte" ? "opacity-70" : "opacity-0"}`}
+          className={`anim-setinha-esq pointer-events-none absolute left-1 top-1/2 size-4 transition-opacity ${t.seta} ${abaAtiva === "suporte" ? "opacity-70" : "opacity-0"}`}
         />
         <ChevronRight
           aria-hidden
-          className={`anim-setinha-dir pointer-events-none absolute right-1 top-1/2 size-4 text-white/50 transition-opacity ${abaAtiva === "atestado" ? "opacity-70" : "opacity-0"}`}
+          className={`anim-setinha-dir pointer-events-none absolute right-1 top-1/2 size-4 transition-opacity ${t.seta} ${abaAtiva === "atestado" ? "opacity-70" : "opacity-0"}`}
         />
       </div>
       <div
         className="relative flex-1 overflow-hidden"
         style={{
-          backgroundColor: "#0b141a",
-          backgroundImage:
-            "url(\"data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/svg%3E\")",
+          backgroundColor: t.fundo,
+          backgroundImage: t.padrao,
         }}
       >
         <div
@@ -684,11 +782,11 @@ export function ChatAtendimento({
           className={`h-full touch-pan-y space-y-1.5 overflow-y-auto px-3 py-3 ${dicaArraste ? "pt-9" : ""}`}
           style={{ transform: `translateX(${dxArrasto(arrasto) * 0.45}px)`, transition: arrasto ? "none" : "transform 220ms ease" }}
         >
-        <div className="mx-auto w-fit rounded-lg bg-[#182229] px-3 py-1 text-center text-[11px] text-[#8696a0]">
+        <div className={`mx-auto w-fit rounded-lg px-3 py-1 text-center text-[11px] ${t.aviso}`}>
           Atendimento oficial ValidDoc · criptografia ponta a ponta
         </div>
         {mensagensVisiveis.length === 0 && !roteiro && bot.length === 0 && (
-          <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-[#202c33] px-3 py-2 text-sm text-[#e9edef] shadow-sm">
+          <div className={`max-w-[85%] rounded-2xl rounded-tl-sm px-3 py-2 text-sm shadow-sm ${t.bolhaIn}`}>
             {canal === "suporte"
               ? "Olá! 👋 Aqui é o suporte médico ValidDoc. Um atendente responde em instantes e, se precisar, encaminha você para o médico."
               : canal === "encaminhamento"
@@ -700,17 +798,15 @@ export function ChatAtendimento({
           <div key={m.id} className="contents">
           {m.id === divisorId && (
             <div className="flex items-center gap-2 py-1" aria-label="Mensagens novas">
-              <div className="h-px flex-1 bg-[#00a884]/40" />
-              <span className="rounded-full bg-[#00a884]/20 px-3 py-0.5 text-[11px] font-semibold text-[#00a884]">✨ Mensagens novas</span>
-              <div className="h-px flex-1 bg-[#00a884]/40" />
+              <div className={`h-px flex-1 ${t.divisor}`} />
+              <span className={`rounded-full px-3 py-0.5 text-[11px] font-semibold ${t.divisorTxt}`}>✨ Mensagens novas</span>
+              <div className={`h-px flex-1 ${t.divisor}`} />
             </div>
           )}
           <div className={`flex ${m.autor === "paciente" ? "justify-end" : "justify-start"}`}>
             <div
               className={`max-w-[82%] whitespace-pre-wrap rounded-2xl px-2.5 py-1.5 text-[14.5px] leading-snug shadow-sm ${
-                m.autor === "paciente"
-                  ? "rounded-tr-sm bg-[#005c4b] text-[#e9edef]"
-                  : "rounded-tl-sm bg-[#202c33] text-[#e9edef]"
+                m.autor === "paciente" ? `rounded-tr-sm ${t.bolhaOut}` : `rounded-tl-sm ${t.bolhaIn}`
               }`}
             >
               {m.imagem && (
@@ -722,12 +818,12 @@ export function ChatAtendimento({
                   />
                 </a>
               )}
-              {m.anexo && <AnexoPdfChat anexo={m.anexo} escuro />}
+              {m.anexo && <AnexoPdfChat anexo={m.anexo} escuro={tema === "escuro" || m.autor === "equipe"} />}
               {m.texto}
-              <span className="ml-2 inline-flex items-center gap-0.5 align-bottom text-[10px] text-white/45">
+              <span className={`ml-2 inline-flex items-center gap-0.5 align-bottom text-[10px] ${t.hora}`}>
                 {hora(m.created_at)}
                 {m.autor === "paciente" && (
-                  <svg viewBox="0 0 18 10" className={`h-2.5 w-4 ${m.lida ? "text-[#53bdeb]" : "text-current opacity-60"}`} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-label={m.lida ? "Visualizada" : "Entregue"}>
+                  <svg viewBox="0 0 18 10" className={`h-2.5 w-4 ${m.lida ? t.checkLida : "text-current opacity-60"}`} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-label={m.lida ? "Visualizada" : "Entregue"}>
                     <path d="M1 5.5 3.5 8 8 2.5" />
                     <path d="M7 5.5 9.5 8 14 2.5" />
                   </svg>
@@ -739,20 +835,20 @@ export function ChatAtendimento({
         ))}
         {(roteiro || !atendido) && bot.length > 0 && (mensagensVisiveis.length > 0 || inicioNovaConversa) && (
           <div className="my-6 flex items-center gap-2" aria-label="Nova conversa">
-            <div className="h-px flex-1 bg-white/10" />
-            <span className="rounded-full bg-[#182229] px-3 py-0.5 text-[11px] font-semibold text-[#8696a0]">🆕 Nova solicitação</span>
-            <div className="h-px flex-1 bg-white/10" />
+            <div className={`h-px flex-1 ${t.linha}`} />
+            <span className={`rounded-full px-3 py-0.5 text-[11px] font-semibold ${t.nova}`}>🆕 Nova solicitação</span>
+            <div className={`h-px flex-1 ${t.linha}`} />
           </div>
         )}
         {(roteiro || !atendido) && bot.map((b) =>
           b.texto.endsWith("\u0000") ? (
             <div key={b.id} className="flex justify-end">
-              <div className="max-w-[82%] rounded-2xl rounded-tr-sm bg-[#005c4b] px-2.5 py-1.5 text-[14.5px] text-[#e9edef] shadow-sm">
+              <div className={`max-w-[82%] rounded-2xl rounded-tr-sm px-2.5 py-1.5 text-[14.5px] shadow-sm ${t.bolhaOut}`}>
                 {b.texto.slice(0, -1)}
               </div>
             </div>
           ) : (
-            <div key={b.id} className="max-w-[85%] rounded-2xl rounded-tl-sm bg-[#202c33] px-2.5 py-1.5 text-[14.5px] text-[#e9edef] shadow-sm">
+            <div key={b.id} className={`max-w-[85%] rounded-2xl rounded-tl-sm px-2.5 py-1.5 text-[14.5px] shadow-sm ${t.bolhaIn}`}>
               {b.texto}
               {b.acao === "formulario" &&
                 (operador ? (
@@ -932,60 +1028,60 @@ export function ChatAtendimento({
                     ? setRoteiro({ ...roteiro!, selecionados: sel ? roteiro!.selecionados.filter((x) => x !== o) : [...roteiro!.selecionados, o] })
                     : void responder(o)
                 }
-                className={`rounded-full border px-4 py-2.5 text-sm font-semibold ${sel ? "border-primary bg-primary text-primary-foreground" : "border-primary/40 text-primary"}`}
+                className={`rounded-full border px-4 py-2.5 text-sm font-semibold ${sel ? t.chipOn : t.chipOff}`}
               >
                 {o}
               </button>
             );
           })}
           {pergunta.pular && (
-            <button onClick={() => void responder("—")} className="rounded-full border border-border px-4 py-2.5 text-sm text-muted-foreground">
+            <button onClick={() => void responder("—")} className={`rounded-full border px-4 py-2.5 text-sm ${t.btnTer} ${t.btnMuted}`}>
               Pular
             </button>
           )}
-          <button onClick={() => { setRoteiro(null); falar("Tudo bem, cancelei as perguntas. Escolha outra opção abaixo."); }} className="rounded-full border border-border px-4 py-2.5 text-sm text-muted-foreground">
+          <button onClick={() => { setRoteiro(null); falar("Tudo bem, cancelei as perguntas. Escolha outra opção abaixo."); }} className={`rounded-full border px-4 py-2.5 text-sm ${t.btnTer} ${t.btnMuted}`}>
             Cancelar
           </button>
         </div>
       )}
       {(canal === "atestado" || canal === "encaminhamento") && !roteiro && (
-        <div className="space-y-1.5 border-t border-border bg-background px-2 pt-2 pb-1">
+        <div className={`space-y-1.5 border-t px-2 pt-2 pb-1 ${t.acaoBox}`}>
           <button
             type="button"
             onClick={() => opcao("fazer")}
-            className="flex w-full items-center justify-center gap-1.5 rounded-full bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground"
+            className={`flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-semibold ${t.btnPrim}`}
           >
             <FileText className="size-4" /> Solicitar atestado
           </button>
           <button
             type="button"
             onClick={() => opcao("encaminhamento")}
-            className="flex w-full items-center justify-center gap-1.5 rounded-full border-2 border-primary bg-primary/5 px-3 py-2.5 text-sm font-semibold text-primary"
+            className={`flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-semibold ${t.btnSec}`}
           >
             <ClipboardList className="size-4" /> Solicitar encaminhamento
           </button>
           <button
             type="button"
             onClick={() => opcao("suporte_medico")}
-            className="flex w-full items-center justify-center gap-1.5 rounded-full border border-border px-3 py-2.5 text-sm font-semibold text-foreground"
+            className={`flex w-full items-center justify-center gap-1.5 rounded-full border px-3 py-2.5 text-sm font-semibold ${t.btnTer}`}
           >
             <Headset className="size-4" /> Falar com suporte médico
           </button>
           <button
             type="button"
             onClick={() => opcao("personalizado")}
-            className="flex w-full items-center justify-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary"
+            className={`flex w-full items-center justify-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium ${t.btnMuted}`}
           >
             <Estrela className="size-3.5" /> Atestado personalizado
           </button>
         </div>
       )}
       {canal === "suporte" && !roteiro && !aguardando && (
-        <div className="border-t border-border bg-background px-2 pt-2 pb-1">
+        <div className={`border-t px-2 pt-2 pb-1 ${t.acaoBox}`}>
           <button
             type="button"
             onClick={() => opcao("suporte_medico")}
-            className="flex w-full items-center justify-center gap-1.5 rounded-full bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground"
+            className={`flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-semibold ${t.btnPrim}`}
           >
             <Headset className="size-4" /> Entrar na fila do suporte médico
           </button>
@@ -1001,13 +1097,13 @@ export function ChatAtendimento({
             setTexto("");
           } else void enviar(texto);
         }}
-        className="flex items-center gap-1.5 border-t border-white/5 bg-[#1f2c34] p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        className={`flex items-center gap-1.5 border-t p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] ${t.rodape}`}
       >
         {pergunta?.multi ? (
           <button
             type="submit"
             disabled={enviando || quantidadeSelecionada === 0}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#00a884] px-5 text-base font-bold text-white shadow-sm disabled:opacity-40"
+            className={`flex h-12 w-full items-center justify-center gap-2 rounded-full px-5 text-base font-bold shadow-sm disabled:opacity-40 ${t.send}`}
           >
             Pronto ✓ {quantidadeSelecionada > 0 && `(${quantidadeSelecionada})`}
           </button>
@@ -1020,7 +1116,7 @@ export function ChatAtendimento({
           onClick={() => fotoRef.current?.click()}
           disabled={enviando}
           aria-label="Enviar foto"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full text-[#8696a0] disabled:opacity-40"
+          className={`flex size-10 shrink-0 items-center justify-center rounded-full disabled:opacity-40 ${t.iconMuted}`}
         >
           <Camera className="size-5" />
         </button>
@@ -1030,7 +1126,7 @@ export function ChatAtendimento({
           disabled={enviando}
           aria-label="Enviar PDF"
           title="Enviar PDF"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full text-[#8696a0] disabled:opacity-40"
+          className={`flex size-10 shrink-0 items-center justify-center rounded-full disabled:opacity-40 ${t.iconMuted}`}
         >
           <Paperclip className="size-5" />
         </button>
@@ -1039,7 +1135,7 @@ export function ChatAtendimento({
             type="date"
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
-            className="flex-1 rounded-full border-0 bg-[#2a3942] px-4 py-2.5 text-sm text-[#e9edef] outline-none placeholder:text-[#8696a0] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-60"
+            className={`flex-1 rounded-full border-0 px-4 py-2.5 text-sm outline-none ${t.input} ${tema === "escuro" ? "[&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-60" : ""}`}
           />
         ) : (
           <input
@@ -1047,13 +1143,13 @@ export function ChatAtendimento({
             onChange={(e) => setTexto(pergunta ? mascara(pergunta.chave, e.target.value) : e.target.value)}
             inputMode={pergunta && ["cpf", "telefone", "rg"].includes(pergunta.chave) ? "numeric" : undefined}
             placeholder={pergunta ? "Digite sua resposta" : "Digite uma mensagem"}
-            className="flex-1 rounded-full border-0 bg-[#2a3942] px-4 py-2.5 text-sm text-[#e9edef] outline-none placeholder:text-[#8696a0]"
+            className={`flex-1 rounded-full border-0 px-4 py-2.5 text-sm outline-none ${t.input}`}
           />
         )}
         <button
           disabled={enviando || !texto.trim()}
           aria-label="Enviar"
-          className="flex size-10 items-center justify-center rounded-full bg-[#00a884] text-white disabled:opacity-40"
+          className={`flex size-10 items-center justify-center rounded-full disabled:opacity-40 ${t.send}`}
         >
           <Send className="size-4" />
         </button>
