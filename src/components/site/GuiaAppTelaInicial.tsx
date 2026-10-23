@@ -8,7 +8,7 @@ import {
   Smartphone,
   X,
 } from "lucide-react";
-import { bip, pedirPermissao, permissaoNotificacao, TITULOS_NOTIF } from "@/lib/notificar";
+import { bip, bipAlarme, bipCash, pedirPermissao, permissaoNotificacao, TITULOS_NOTIF } from "@/lib/notificar";
 import {
   aoMudarPromptInstalar,
   appNaTelaInicial,
@@ -22,11 +22,11 @@ import { MARCA } from "@/components/site/BrandLogo";
 
 const CHAVE = "validdoc_guia_app_v1";
 
-const EXEMPLOS = [
-  { titulo: TITULOS_NOTIF.vendaLink, corpo: "Alguém comprou pelo seu link · +R$ 15,00 no saldo" },
-  { titulo: TITULOS_NOTIF.saqueSolicitado, corpo: "Seu pedido de Pix está em análise" },
-  { titulo: TITULOS_NOTIF.saquePago, corpo: "O valor já caiu na sua chave Pix" },
-  { titulo: TITULOS_NOTIF.indicadoCadastro, corpo: "Novo indicado criou conta com o seu convite" },
+const EXEMPLOS: { titulo: string; corpo: string; som: "alarme" | "cash" }[] = [
+  { titulo: TITULOS_NOTIF.vendaLink, corpo: "Alguém comprou pelo seu link · +R$ 15,00 no saldo", som: "cash" },
+  { titulo: TITULOS_NOTIF.saqueSolicitado, corpo: "Seu pedido de Pix está em análise", som: "alarme" },
+  { titulo: TITULOS_NOTIF.saquePago, corpo: "O valor já caiu na sua chave Pix", som: "cash" },
+  { titulo: TITULOS_NOTIF.indicadoCadastro, corpo: "Novo indicado criou conta com o seu convite", som: "alarme" },
 ];
 
 function jaFechou() {
@@ -184,9 +184,11 @@ export function GuiaAppTelaInicial({
                   Exemplos que você vai receber
                 </p>
                 {EXEMPLOS.map((ex) => (
-                  <div
+                  <button
                     key={ex.titulo}
-                    className="flex gap-2.5 rounded-2xl border border-slate-100 bg-slate-50 px-3 py-2.5"
+                    type="button"
+                    onClick={() => (ex.som === "cash" ? bipCash() : bipAlarme())}
+                    className="flex w-full gap-2.5 rounded-2xl border border-slate-100 bg-slate-50 px-3 py-2.5 text-left transition active:scale-[0.99]"
                   >
                     <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-[10px] font-bold text-white">
                       VD
@@ -194,8 +196,11 @@ export function GuiaAppTelaInicial({
                     <div className="min-w-0">
                       <p className="truncate text-[13px] font-bold text-slate-900">{ex.titulo}</p>
                       <p className="text-[11px] leading-snug text-slate-500">{ex.corpo}</p>
+                      <p className="mt-0.5 text-[10px] font-medium text-teal-700">
+                        Toque para ouvir o som {ex.som === "cash" ? "💰 cash" : "🔔 alarme"}
+                      </p>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
 

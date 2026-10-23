@@ -366,7 +366,12 @@ export function ChatAtendimento({
     setLogado(Boolean(data.session));
     setPedido(r.pedido ?? null);
     if (r.pedido) {
-      if (pagoAntes.current === false && r.pedido.pago) notificar("Pagamento confirmado!", "Seu atestado original já está no chat e fica salvo no Histórico de atestados da sua conta.");
+      if (pagoAntes.current === false && r.pedido.pago) {
+        notificar("Pagamento confirmado!", "Seu atestado original já está no chat e fica salvo no Histórico de atestados da sua conta.", {
+          tag: "pagamento-ok",
+          som: "cash",
+        });
+      }
       pagoAntes.current = r.pedido.pago;
     }
     setCobrancas(r.cobrancas ?? []);
