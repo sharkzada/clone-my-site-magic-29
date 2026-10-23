@@ -11,6 +11,7 @@ export const Route = createFileRoute("/consulta-documento/")({
         name: "description",
         content: "Consulte documentos médicos através do Código de Validação.",
       },
+      { name: "robots", content: "noindex, nofollow" },
     ],
   }),
   component: ConsultaDocumentoInicio,

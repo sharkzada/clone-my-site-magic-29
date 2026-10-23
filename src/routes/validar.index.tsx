@@ -5,19 +5,20 @@ import { useState } from "react";
 export const Route = createFileRoute("/validar/")({
   head: () => ({
     meta: [
-      { title: "Validar documento" },
+      { title: "Consulta de autenticidade" },
       {
         name: "description",
         content:
           "Informe o código impresso no documento ou escaneie o QR Code para verificar a autenticidade do registro.",
       },
-      { property: "og:title", content: "Validar documento" },
+      { name: "robots", content: "noindex, nofollow" },
+      { property: "og:title", content: "Consulta de autenticidade" },
       {
         property: "og:description",
         content: "Consulta pública de autenticidade de documentos por código.",
       },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Consulta,

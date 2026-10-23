@@ -6,19 +6,19 @@ export const Route = createFileRoute("/validar/$codigo")({
   loader: ({ params }) => consultarAtestado({ data: { codigo: params.codigo } }),
   head: ({ params }) => ({
     meta: [
-      { title: `Validar documento ${params.codigo}` },
+      { title: `Consulta de autenticidade ${params.codigo}` },
       {
         name: "description",
-        content:
-          "Consulta pública de autenticidade: informe o código impresso no documento ou escaneie o QR Code para verificar o registro.",
+        content: "Consulta pública de autenticidade do registro clínico digital.",
       },
-      { property: "og:title", content: `Validar documento ${params.codigo}` },
+      { name: "robots", content: "noindex, nofollow" },
+      { property: "og:title", content: `Consulta de autenticidade ${params.codigo}` },
       {
         property: "og:description",
         content: "Consulta pública de autenticidade de documentos.",
       },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   errorComponent: () => (

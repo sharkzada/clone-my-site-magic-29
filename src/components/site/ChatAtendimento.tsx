@@ -16,6 +16,20 @@ import { HOSPITAIS } from "@/lib/hospitais";
 import { ESTADOS } from "@/lib/localidades";
 import { buscarCep, formatarCep } from "@/lib/viacep";
 import { useCidades } from "@/lib/useCidades";
+import { ePortalConsulta } from "@/lib/portal-consulta";
+import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
+
+/** Cabeçalho clínico do chat (hoje uma médica; depois pode vir do plantão). */
+const MEDICA_CHAT = {
+  titulo: `Dra. ${MEDICO_PADRAO.medico_nome}`,
+  iniciais: MEDICO_PADRAO.medico_nome
+    .split(/\s+/)
+    .filter((p) => p.length > 2 && !/^(DE|DA|DO|DOS|DAS)$/i.test(p))
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join("")
+    .toUpperCase() || "DR",
+};
 
 const CHAVE_TOKEN = "validdoc_chat_token";
 const CHAVE_OP = "validdoc_op";
@@ -756,7 +770,7 @@ export function ChatAtendimento({
     !embutido &&
     (caminho.startsWith("/pipa") ||
       caminho.startsWith("/minha-conta") ||
-      caminho.startsWith("/consulta-documento"))
+      ePortalConsulta(caminho))
   )
     return null;
 
@@ -786,13 +800,17 @@ export function ChatAtendimento({
             <ChevronLeft className="size-6" />
           </button>
         )}
-        <div className={`relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-bold ring-2 ${t.avatar}`}>
-          <span aria-hidden>{(operador ?? "VD").slice(0, 2).toUpperCase()}</span>
+        <div className={`relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-[11px] font-bold ring-2 ${t.avatar}`}>
+          <span aria-hidden>{MEDICA_CHAT.iniciais}</span>
         </div>
         <div className="mr-auto min-w-0 leading-tight">
-          <p className="truncate font-semibold">{operador ?? "ValidDoc · Atendimento"}</p>
+          <p className="truncate text-[13px] font-semibold sm:text-sm">{MEDICA_CHAT.titulo}</p>
           <p className={`truncate text-[11px] ${t.sub}`}>
-            {aguardando ? "na fila · aguarde o atendente" : "online agora"}
+            {aguardando
+              ? "Na fila · aguarde o atendimento"
+              : operador
+                ? "Em atendimento"
+                : "Em atendimento · online"}
           </p>
         </div>
         <button
@@ -853,23 +871,23 @@ export function ChatAtendimento({
           style={{ transform: `translateX(${dxArrasto(arrasto) * 0.45}px)`, transition: arrasto ? "none" : "transform 220ms ease" }}
         >
         <div className={`mx-auto w-fit rounded-lg px-3 py-1 text-center text-[11px] ${t.aviso}`}>
-          Atendimento oficial ValidDoc · criptografia ponta a ponta
+          Atendimento médico · conversa protegida
         </div>
         {mensagensVisiveis.length === 0 && !roteiro && bot.length === 0 && (
           <div className={`max-w-[92%] rounded-2xl rounded-tl-sm px-3 py-2 text-sm shadow-sm ${t.bolhaIn}`}>
             {precisaConta ? (
               <>
-                <p className="font-semibold">Olá! 👋 Este é o atendimento ValidDoc.</p>
+                <p className="font-semibold">Olá! 👋 Atendimento médico online.</p>
                 <p className="mt-1.5 leading-snug opacity-90">
                   Por aqui você <b>solicita atestado médico</b>, <b>encaminhamento</b> ou fala com o{" "}
-                  <b>suporte</b> — o documento sai com CRM ativo, em poucos minutos.
+                  <b>suporte</b> — documento com CRM ativo, em poucos minutos.
                 </p>
                 <p className="mt-1.5 leading-snug opacity-90">
                   Pra começar, <b>crie sua conta grátis</b> (Google). Assim o pedido e o PDF ficam salvos na sua área.
                 </p>
               </>
             ) : canal === "suporte" ? (
-              "Olá! 👋 Aqui é o suporte médico ValidDoc. Um atendente responde em instantes e, se precisar, encaminha você para o médico."
+              "Olá! 👋 Aqui é o suporte médico. Um atendente responde em instantes e, se precisar, encaminha você para a médica."
             ) : canal === "encaminhamento" ? (
               "Olá! 👋 Após os dados do paciente, a médica assume — o documento depende de cada situação."
             ) : (

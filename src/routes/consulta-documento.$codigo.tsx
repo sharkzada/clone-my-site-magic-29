@@ -11,7 +11,10 @@ import icpBrasil from "@/assets/icp-brasil.png.asset.json";
 
 export const Route = createFileRoute("/consulta-documento/$codigo")({
   head: ({ params }) => ({
-    meta: [{ title: `Documento ${params.codigo}` }],
+    meta: [
+      { title: `Documento ${params.codigo}` },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
   }),
   component: ConsultaDocumentoCodigo,
 });

@@ -6,10 +6,11 @@ import {
   lerConsentimento,
   salvarConsentimento,
 } from "@/lib/consentimento";
+import { ePortalConsulta } from "@/lib/portal-consulta";
 
 export function CookieConsent() {
   const emConsultaClinica = useRouterState({
-    select: (state) => state.location.pathname.startsWith("/validar/"),
+    select: (state) => ePortalConsulta(state.location.pathname),
   });
   const [visivel, setVisivel] = useState(false);
   const [detalhes, setDetalhes] = useState(false);

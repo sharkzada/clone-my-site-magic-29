@@ -1,6 +1,8 @@
 import { useEffect } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { useSiteConfig, type SiteConfig } from "@/lib/site-config";
 import { useConsentimento } from "@/lib/consentimento";
+import { ePortalConsulta } from "@/lib/portal-consulta";
 
 declare global {
   interface Window {
@@ -50,9 +52,13 @@ export function conversaoGoogleAds(config: SiteConfig, valor: number) {
 export function Rastreamento() {
   const config = useSiteConfig();
   const { consentimento } = useConsentimento();
+  const portalConsulta = useRouterState({
+    select: (s) => ePortalConsulta(s.location.pathname),
+  });
 
   useEffect(() => {
-    if (!config.rastreamento_ativo || !consentimento) return;
+    // Estabelecimento lendo QR: sem ads/analytics do site comercial.
+    if (portalConsulta || !config.rastreamento_ativo || !consentimento) return;
 
     // Analytics e publicidade só carregam com o consentimento do visitante (LGPD).
     if (consentimento.analytics && config.gtm_id) {
@@ -92,7 +98,7 @@ export function Rastreamento() {
         "data-utmify-prevent-subids": "",
       });
     }
-  }, [config, consentimento]);
+  }, [config, consentimento, portalConsulta]);
 
   return null;
 }
