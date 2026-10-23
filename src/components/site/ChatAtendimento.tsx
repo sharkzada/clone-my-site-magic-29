@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Camera, ChevronLeft, ChevronRight, ClipboardList, FileText, Headset, Loader2, LogOut, MessageCircle, Moon, Paperclip, Send, Sparkles as Estrela, Sun, UserPlus, X } from "lucide-react";
+import { Camera, ChevronLeft, ClipboardList, FileText, Headset, Loader2, LogOut, MessageCircle, Moon, Paperclip, Send, Sparkles as Estrela, Sun, UserPlus, X } from "lucide-react";
 import { criarEncaminhamento } from "@/lib/encaminhamentos.functions";
-import type { PointerEvent as ReactPointerEvent } from "react";
 import { notificar } from "@/lib/notificar";
 import { comprimirImagem, lerPdfComoDataUrl } from "@/lib/imagem-chat";
 import { AvisoNotificacoes } from "./AvisoNotificacoes";
@@ -43,7 +42,6 @@ const TEMAS = {
     tabs: "border-white/5 bg-[#1f2c34]",
     tabOn: "bg-[#00a884] text-white",
     tabOff: "text-white/60",
-    seta: "text-white/50",
     fundo: "#0b141a",
     padrao:
       "url(\"data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/svg%3E\")",
@@ -78,7 +76,6 @@ const TEMAS = {
     tabs: "border-teal-900/10 bg-white",
     tabOn: "bg-teal-700 text-white",
     tabOff: "text-slate-500",
-    seta: "text-slate-400",
     fundo: "#efeae2",
     padrao:
       "url(\"data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23000000' fill-opacity='0.04'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/svg%3E\")",
@@ -242,54 +239,8 @@ export function ChatAtendimento({
   const divisorPronto = useRef(false);
   const vistoEm = useRef<string>(typeof window !== "undefined" ? localStorage.getItem("validdoc_visto_" + canalRef.current) ?? "" : "");
 
-  // Arraste pro lado troca o chat (Solicitar atestado ⇄ Suporte), com setinhas de dica.
-  const [arrasto, setArrasto] = useState(0);
-  const arrastoInfo = useRef<{ x: number; y: number; travado: "" | "x" | "y"; id: number } | null>(null);
-  const [dicaArraste, setDicaArraste] = useState(false);
-  useEffect(() => {
-    if (!localStorage.getItem("validdoc_arrastou")) setDicaArraste(true);
-  }, []);
-  function marcarArraste() {
-    if (!localStorage.getItem("validdoc_arrastou")) {
-      localStorage.setItem("validdoc_arrastou", "1");
-      setDicaArraste(false);
-    }
-  }
+  // Troca de conversa só por clique nas abas (Solicitar ⇄ Suporte) — sem arraste.
   const abaAtiva: "atestado" | "suporte" = canal === "suporte" ? "suporte" : "atestado";
-  const dxArrasto = (dx: number) =>
-    abaAtiva === "atestado" ? (dx < 0 ? dx : dx * 0.2) : dx > 0 ? dx : dx * 0.2;
-  function arrastoInicio(e: ReactPointerEvent) {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    // Evita seleção de texto/arrasto nativo atrapalharem o gesto lateral.
-    e.preventDefault();
-    arrastoInfo.current = { x: e.clientX, y: e.clientY, travado: "", id: e.pointerId };
-  }
-  function arrastoMover(e: ReactPointerEvent) {
-    const info = arrastoInfo.current;
-    if (!info) return;
-    const dx = e.clientX - info.x;
-    const dy = e.clientY - info.y;
-    if (!info.travado) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      info.travado = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
-      if (info.travado === "x") {
-        marcarArraste();
-        // Captura o ponteiro apenas durante o arraste lateral real,
-        // para cliques normais (botões, chips) continuarem funcionando.
-        conversaRef.current?.setPointerCapture(info.id);
-      }
-    }
-    if (info.travado !== "x") return;
-    setArrasto(dx);
-  }
-  function arrastoFim() {
-    const info = arrastoInfo.current;
-    arrastoInfo.current = null;
-    if (info?.travado === "x" && Math.abs(dxArrasto(arrasto)) > 55) {
-      trocarCanal(abaAtiva === "atestado" ? "suporte" : "atestado");
-    }
-    setArrasto(0);
-  }
 
   async function aoDigitarCep(valor: string) {
     const formatado = formatarCep(valor);
@@ -852,24 +803,17 @@ export function ChatAtendimento({
           </button>
         )}
       </div>
-      <div className={`relative grid grid-cols-2 gap-1 border-b p-1.5 ${t.tabs}`}>
+      <div className={`grid grid-cols-2 gap-1 border-b p-1.5 ${t.tabs}`}>
         {([["atestado", "Solicitar", FileText], ["suporte", "Suporte médico", Headset]] as const).map(([c, rot, Ic]) => (
           <button
             key={c}
-            onClick={() => { marcarArraste(); trocarCanal(c); }}
+            type="button"
+            onClick={() => trocarCanal(c)}
             className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${abaAtiva === c ? t.tabOn : t.tabOff}`}
           >
             <Ic className="size-3.5" /> {rot}
           </button>
         ))}
-        <ChevronLeft
-          aria-hidden
-          className={`anim-setinha-esq pointer-events-none absolute left-1 top-1/2 size-4 transition-opacity ${t.seta} ${abaAtiva === "suporte" ? "opacity-70" : "opacity-0"}`}
-        />
-        <ChevronRight
-          aria-hidden
-          className={`anim-setinha-dir pointer-events-none absolute right-1 top-1/2 size-4 transition-opacity ${t.seta} ${abaAtiva === "atestado" ? "opacity-70" : "opacity-0"}`}
-        />
       </div>
       <div
         className="relative flex-1 overflow-hidden"
@@ -880,13 +824,7 @@ export function ChatAtendimento({
       >
         <div
           ref={conversaRef}
-          onPointerDown={arrastoInicio}
-          onPointerMove={arrastoMover}
-          onPointerUp={arrastoFim}
-          onPointerCancel={arrastoFim}
-          onDragStart={(e) => e.preventDefault()}
-          className={`h-full touch-pan-y space-y-1.5 overflow-y-auto px-3 py-3 ${dicaArraste ? "pt-9" : ""}`}
-          style={{ transform: `translateX(${dxArrasto(arrasto) * 0.45}px)`, transition: arrasto ? "none" : "transform 220ms ease" }}
+          className="h-full touch-pan-y space-y-1.5 overflow-y-auto px-3 py-3"
         >
         <div className={`mx-auto w-fit rounded-lg px-3 py-1 text-center text-[11px] ${t.aviso}`}>
           {MARCA.nome} · conversa protegida
@@ -1056,15 +994,6 @@ export function ChatAtendimento({
         )}
         <div ref={fim} />
         </div>
-        {dicaArraste && (
-          <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center">
-            <div className="flex items-center gap-1 rounded-full bg-background/95 px-3 py-1 text-[11px] text-muted-foreground shadow-sm">
-              <ChevronLeft className="anim-setinha-esq size-3" />
-              arraste pro lado para trocar o chat
-              <ChevronRight className="anim-setinha-dir size-3" />
-            </div>
-          </div>
-        )}
       </div>
       {pergunta && (
         <div className="flex max-h-[42dvh] flex-wrap content-start gap-2 overflow-y-auto border-t border-border bg-background px-3 py-3">
