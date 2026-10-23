@@ -208,9 +208,9 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
   useEffect(() => {
     let ativo = true;
     void (async () => {
-      const ok = await prepararContaCliente();
+      const r = await prepararContaCliente();
       if (!ativo) return;
-      if (!ok) {
+      if (!r.ok) {
         setEscolhaConta("pendente");
         return;
       }

@@ -15,6 +15,7 @@ import { Rastreamento } from "@/components/site/Rastreamento";
 import { CookieConsent } from "@/components/site/CookieConsent";
 import { Toaster } from "@/components/ui/sonner";
 import { ChatAtendimento } from "@/components/site/ChatAtendimento";
+import { capturarRef } from "@/lib/conta-cliente";
 
 
 function NotFoundComponent() {
@@ -145,6 +146,11 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  // Qualquer página com ?ref=: trava a PRIMEIRA indicação no cookie (não sobrescreve).
+  useEffect(() => {
+    capturarRef();
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -20,13 +20,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { minhaConta, solicitarSaque, type MinhaConta, type Saque } from "@/lib/clientes.functions";
 import { AtestadoAcoes } from "@/components/site/AtestadoContaItem";
 import { ChatAtendimento } from "@/components/site/ChatAtendimento";
-import { linkIndicacao, prepararContaCliente } from "@/lib/conta-cliente";
+import { linkIndicacao, onboardingJaFeito, prepararContaCliente } from "@/lib/conta-cliente";
 import { MIN_DEBITO_SAQUE, MIN_SAQUE_PIX, TAXA_SAQUE_PIX, valorLiquidoSaque } from "@/lib/saque";
 import {
   listarAvisosPaciente,
   marcarAvisoLido,
   type AvisoCrm,
 } from "@/lib/avisos-crm.functions";
+import { OnboardingBoasVindas } from "@/components/site/OnboardingBoasVindas";
 
 export const Route = createFileRoute("/_authenticated/minha-conta")({
   head: () => ({
@@ -91,6 +92,8 @@ function Conta() {
   // Cada clique abre o chat e o robô já começa as perguntas.
   const [iniciarChatTick, setIniciarChatTick] = useState(0);
   const [iniciarChatTipo, setIniciarChatTipo] = useState<"padrao" | "encaminhamento" | "suporte_medico">("padrao");
+  const [onboardingAberto, setOnboardingAberto] = useState(false);
+  const pendenteNovoAposOnboarding = useRef(false);
 
   function novoAtestado() {
     setIniciarChatTipo("padrao");
@@ -122,13 +125,31 @@ function Conta() {
 
   useEffect(carregar, []);
 
-  // Vindo de "Solicitar atestado": abre o chat e o robô já começa.
+  // Boas-vindas (confetes + modais) e/ou já abrir solicitação.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("novo") === "1") {
+    const q = new URLSearchParams(window.location.search);
+    const bemvindo = q.get("bemvindo") === "1";
+    const novo = q.get("novo") === "1";
+    if (bemvindo) {
+      setOnboardingAberto(true);
+      if (novo) pendenteNovoAposOnboarding.current = true;
+      window.history.replaceState(null, "", "/minha-conta");
+      return;
+    }
+    if (novo) {
       novoAtestado();
       window.history.replaceState(null, "", "/minha-conta");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function fecharOnboarding() {
+    setOnboardingAberto(false);
+    if (pendenteNovoAposOnboarding.current) {
+      pendenteNovoAposOnboarding.current = false;
+      novoAtestado();
+    }
+  }
 
   // Avisa (som + notificação) quando chega atestado novo ou é liberado.
   const assinatura = useRef<string | null>(null);
@@ -181,6 +202,11 @@ function Conta() {
 
   return (
     <div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col bg-[#e8f5f1] font-sans text-slate-900">
+      <OnboardingBoasVindas
+        nome={conta.nome}
+        aberto={onboardingAberto}
+        onFechar={fecharOnboarding}
+      />
       {!chatAberto && (
         <header className="shrink-0 bg-gradient-to-br from-[#0f766e] to-[#115e59] px-4 pb-4 pt-[max(0.75rem,env(safe-area-inset-top))] text-white shadow-md">
           <div className="flex items-center gap-3">

@@ -300,7 +300,7 @@ export const garantirCliente = createServerFn({ method: "POST" })
       .eq("user_id", context.userId)
       .maybeSingle();
     if (existente) {
-      // Conta já existe sem indicador: vincula ao último afiliado rastreado (vínculo permanente).
+      // Conta já existe sem indicador: vincula à ref do cookie (sempre a PRIMEIRA). Depois não troca.
       const ex = existente as { user_id: string; indicado_por: string | null };
       if (!ex.indicado_por && data.ref) {
         const { data: ind } = await supabase
@@ -317,12 +317,12 @@ export const garantirCliente = createServerFn({ method: "POST" })
             .is("indicado_por", null);
         }
       }
-      return { ok: true };
+      return { ok: true, criado: false };
     }
 
     // Membros da equipe não viram clientes.
     const { data: papeis } = await supabase.from("user_roles").select("role").eq("user_id", context.userId);
-    if ((papeis ?? []).length) return { ok: false };
+    if ((papeis ?? []).length) return { ok: false, criado: false };
 
     const { data: u } = await supabase.auth.admin.getUserById(context.userId);
     const meta = (u.user?.user_metadata ?? {}) as { full_name?: string; name?: string; nome?: string };
@@ -345,10 +345,10 @@ export const garantirCliente = createServerFn({ method: "POST" })
         codigo_indicacao: novoCodigo(),
         indicado_por: indicadoPor,
       } as never);
-      if (!error) return { ok: true };
+      if (!error) return { ok: true, criado: true };
       if (!String(error.message).includes("codigo_indicacao")) break;
     }
-    return { ok: false };
+    return { ok: false, criado: false };
   });
 
 /** Liga um pedido recém-criado à conta do paciente logado. */
