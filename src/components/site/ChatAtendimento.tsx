@@ -615,6 +615,13 @@ export function ChatAtendimento({
     void iniciar(tipo === "fazer" ? "padrao" : "personalizado");
   }
 
+  /** Após envio: 3 puxadas rápidas pra pegar resposta/status sem F5. */
+  function puxarEmRajada() {
+    for (const ms of [1500, 3500, 7000]) {
+      window.setTimeout(() => void chamar().catch(() => {}), ms);
+    }
+  }
+
   const enviar = useCallback(
     async (t: string) => {
       if (!t.trim()) return;
@@ -631,6 +638,7 @@ export function ChatAtendimento({
       try {
         await chamar(t, canalRef.current === "suporte" && !aguardando);
         setTexto("");
+        puxarEmRajada();
       } finally {
         setEnviando(false);
       }
@@ -650,6 +658,7 @@ export function ChatAtendimento({
     try {
       await chamar(texto.trim() || undefined, false, await comprimirImagem(f));
       setTexto("");
+      puxarEmRajada();
     } catch (e) {
       alert(e instanceof Error ? e.message : "Não foi possível enviar a foto.");
     } finally {
@@ -668,6 +677,7 @@ export function ChatAtendimento({
       const anexo = await lerPdfComoDataUrl(f);
       await chamar(texto.trim() || "📄 Documento PDF", false, undefined, false, undefined, anexo);
       setTexto("");
+      puxarEmRajada();
     } catch (e) {
       alert(e instanceof Error ? e.message : "Não foi possível enviar o PDF.");
     } finally {
@@ -716,8 +726,19 @@ export function ChatAtendimento({
       return;
     }
     void chamar().catch(() => {});
-    const id = setInterval(() => void chamar().catch(() => {}), aberto ? 4000 : 15000);
-    return () => clearInterval(id);
+    // Aberto/embutido: 2,5s; em segundo plano: 8s — sem precisar F5 pra ver resposta.
+    const ms = aberto || embutido ? 2500 : 8000;
+    const id = setInterval(() => void chamar().catch(() => {}), ms);
+    const aoFocar = () => {
+      if (document.visibilityState === "visible") void chamar().catch(() => {});
+    };
+    window.addEventListener("focus", aoFocar);
+    document.addEventListener("visibilitychange", aoFocar);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", aoFocar);
+      document.removeEventListener("visibilitychange", aoFocar);
+    };
   }, [aberto, embutido, chamar, logado]);
 
   // Mantém a pergunta atual visível sem mover a página inteira para baixo.

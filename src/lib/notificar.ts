@@ -51,6 +51,7 @@ export const TITULOS_NOTIF = {
   atestadoPronto: "📄 Atestado disponível",
   pagamentoOk: "💳 Pagamento confirmado",
   chatNovaMsg: "💬 Nova mensagem no atendimento",
+  avisoCrm: "🔔 Novo aviso",
 } as const;
 
 /** Apita e mostra notificação do navegador / app na tela inicial. */

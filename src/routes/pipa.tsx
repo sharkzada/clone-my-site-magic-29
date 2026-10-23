@@ -450,8 +450,17 @@ function Painel({
         })
         .catch(() => {});
     void verificar();
-    const id = setInterval(verificar, 8000);
-    return () => clearInterval(id);
+    const id = setInterval(verificar, 3000);
+    const aoFocar = () => {
+      if (document.visibilityState === "visible") void verificar();
+    };
+    window.addEventListener("focus", aoFocar);
+    document.addEventListener("visibilitychange", aoFocar);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", aoFocar);
+      document.removeEventListener("visibilitychange", aoFocar);
+    };
   }, []);
   const [permissaoNotificacao, setPermissaoNotificacao] = useState<NotificationPermission | "indisponivel">(
     () => (typeof Notification === "undefined" ? "indisponivel" : Notification.permission),

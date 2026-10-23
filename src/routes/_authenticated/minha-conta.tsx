@@ -122,17 +122,134 @@ function Conta() {
     setIniciarChatTick((t) => t + 1);
   }
 
+  // Baselines pra detectar mudança sem depender de setState no efeito (evita reiniciar o poll).
+  const baseAtRef = useRef<string | null>(null);
+  const baseGanhosRef = useRef<number | null>(null);
+  const baseSaquesRef = useRef<string | null>(null);
+  const baseAvisosRef = useRef<string | null>(null);
+  const syncBusy = useRef(false);
+  const burstTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const chaveAt = (c: MinhaConta) => c.atestados.map((a) => `${a.codigo}:${a.pagamento_status}`).join("|");
+  const chaveSaq = (c: MinhaConta) => c.saques.map((s) => `${s.id}:${s.status}`).join("|");
+  const chaveAvisos = (lista: AvisoCrm[]) => lista.map((a) => `${a.id}:${a.lido ? 1 : 0}`).join("|");
+
+  function aplicarConta(nova: MinhaConta, avisar: boolean) {
+    const kAt = chaveAt(nova);
+    const kSaq = chaveSaq(nova);
+    if (avisar && baseAtRef.current !== null && kAt !== baseAtRef.current) {
+      notificar(TITULOS_NOTIF.atestadoPronto, 'Abra a aba "Atestados" para ver e baixar o PDF.', {
+        tag: "atestado",
+      });
+    }
+    if (avisar && baseGanhosRef.current !== null && nova.ganhos.length > baseGanhosRef.current) {
+      const n = nova.ganhos.length - baseGanhosRef.current;
+      notificarVendaLink(nova.ganhos[0]?.valor, n > 1 ? `${n} vendas` : undefined);
+    }
+    if (avisar && baseSaquesRef.current !== null && kSaq !== baseSaquesRef.current) {
+      const mapaAntes = new Map(
+        (baseSaquesRef.current || "")
+          .split("|")
+          .filter(Boolean)
+          .map((p) => {
+            const [id, st] = p.split(":");
+            return [id!, st!] as const;
+          }),
+      );
+      for (const s of nova.saques) {
+        const era = mapaAntes.get(s.id);
+        if (era && era !== s.status) {
+          if (s.status === "pago") notificarSaquePago(s.valor);
+          else if (s.status === "recusado") notificarSaqueRecusado(s.valor);
+        }
+      }
+    }
+    baseAtRef.current = kAt;
+    baseGanhosRef.current = nova.ganhos.length;
+    baseSaquesRef.current = kSaq;
+    setConta(nova);
+  }
+
+  function aplicarAvisos(lista: AvisoCrm[], avisar: boolean) {
+    const k = chaveAvisos(lista);
+    if (avisar && baseAvisosRef.current !== null) {
+      const idsAntes = new Set(
+        (baseAvisosRef.current || "")
+          .split("|")
+          .filter(Boolean)
+          .map((p) => p.split(":")[0]),
+      );
+      const novos = lista.filter((a) => !idsAntes.has(a.id) && !a.lido);
+      if (novos[0]) {
+        notificar(TITULOS_NOTIF.avisoCrm, novos[0].titulo.slice(0, 120), { tag: `aviso-${novos[0].id}` });
+      }
+    }
+    baseAvisosRef.current = k;
+    setAvisos(lista);
+  }
+
+  const syncPending = useRef(false);
+  const syncAvisar = useRef(false);
+
+  /** Uma rodada de sync (conta + avisos CRM). */
+  async function sincronizar(avisar: boolean) {
+    if (avisar) syncAvisar.current = true;
+    if (syncBusy.current) {
+      syncPending.current = true;
+      return;
+    }
+    syncBusy.current = true;
+    try {
+      do {
+        syncPending.current = false;
+        const avisarAgora = syncAvisar.current;
+        syncAvisar.current = false;
+        const [nova, lista] = await Promise.all([
+          minhaConta().catch(() => null),
+          listarAvisosPaciente().catch(() => null),
+        ]);
+        if (nova) aplicarConta(nova, avisarAgora);
+        if (lista) aplicarAvisos(lista, avisarAgora);
+      } while (syncPending.current);
+    } finally {
+      syncBusy.current = false;
+    }
+  }
+
+  /** Após saque / envio: 3 atualizações rápidas (0s, 2s, 5s) + continua o poll. */
+  function sincronizarEmRajada() {
+    for (const t of burstTimers.current) clearTimeout(t);
+    burstTimers.current = [];
+    void sincronizar(true);
+    for (const ms of [2000, 5000, 10000]) {
+      burstTimers.current.push(setTimeout(() => void sincronizar(true), ms));
+    }
+  }
+
   function carregar() {
     void prepararContaCliente()
-      .then(() => minhaConta())
-      .then(setConta)
+      .then(() => sincronizar(false))
       .catch(() => setConta(null));
-    void listarAvisosPaciente()
-      .then(setAvisos)
-      .catch(() => setAvisos([]));
   }
 
   useEffect(carregar, []);
+
+  // Poll estável a cada 3s + ao focar a aba (sem precisar F5).
+  useEffect(() => {
+    const id = setInterval(() => void sincronizar(true), 3000);
+    const aoFocar = () => {
+      if (document.visibilityState === "visible") void sincronizar(true);
+    };
+    window.addEventListener("focus", aoFocar);
+    document.addEventListener("visibilitychange", aoFocar);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", aoFocar);
+      document.removeEventListener("visibilitychange", aoFocar);
+      for (const t of burstTimers.current) clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Boas-vindas (confetes + modais) e/ou já abrir solicitação.
   useEffect(() => {
@@ -159,52 +276,6 @@ function Conta() {
       novoAtestado();
     }
   }
-
-  // Avisa na bandeja do celular: atestado, venda pelo link, saque pago/recusado.
-  const assinatura = useRef<string | null>(null);
-  const ganhosRef = useRef<number | null>(null);
-  const saquesRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!conta) return;
-    const chaveAt = (c: MinhaConta) => c.atestados.map((a) => `${a.codigo}:${a.pagamento_status}`).join("|");
-    const chaveSaq = (c: MinhaConta) => c.saques.map((s) => `${s.id}:${s.status}`).join("|");
-    if (assinatura.current === null) assinatura.current = chaveAt(conta);
-    if (ganhosRef.current === null) ganhosRef.current = conta.ganhos.length;
-    if (saquesRef.current === null) saquesRef.current = chaveSaq(conta);
-
-    const id = setInterval(() => {
-      void minhaConta()
-        .then((nova) => {
-          if (!nova) return;
-          const kAt = chaveAt(nova);
-          if (assinatura.current !== null && kAt !== assinatura.current) {
-            notificar(TITULOS_NOTIF.atestadoPronto, 'Abra a aba "Atestados" para ver e baixar o PDF.');
-            assinatura.current = kAt;
-          }
-          if (ganhosRef.current !== null && nova.ganhos.length > ganhosRef.current) {
-            const novos = nova.ganhos.length - ganhosRef.current;
-            const ultimo = nova.ganhos[0];
-            notificarVendaLink(ultimo?.valor, novos > 1 ? `${novos} vendas` : undefined);
-            ganhosRef.current = nova.ganhos.length;
-          }
-          const kSaq = chaveSaq(nova);
-          if (saquesRef.current !== null && kSaq !== saquesRef.current) {
-            for (const s of nova.saques) {
-              const antes = (saquesRef.current ?? "").includes(`${s.id}:`);
-              const era = (saquesRef.current ?? "").match(new RegExp(`${s.id}:([a-z]+)`))?.[1];
-              if (antes && era && era !== s.status) {
-                if (s.status === "pago") notificarSaquePago(s.valor);
-                else if (s.status === "recusado") notificarSaqueRecusado(s.valor);
-              }
-            }
-            saquesRef.current = kSaq;
-          }
-          setConta(nova);
-        })
-        .catch(() => {});
-    }, 20000);
-    return () => clearInterval(id);
-  }, [conta]);
 
   async function sair() {
     await supabase.auth.signOut();
@@ -475,7 +546,7 @@ function Conta() {
               iniciarTipo={iniciarChatTipo}
               onSair={() => {
                 setAba("inicio");
-                carregar();
+                sincronizarEmRajada();
               }}
             />
           </div>
@@ -531,7 +602,7 @@ function Conta() {
           </section>
         )}
 
-        {aba === "saques" && <SaqueSecao conta={conta} onAtualizado={carregar} />}
+        {aba === "saques" && <SaqueSecao conta={conta} onAtualizado={sincronizarEmRajada} />}
 
         {aba === "afiliado" && (
           <section className="rounded-2xl bg-white p-4 shadow-sm">
