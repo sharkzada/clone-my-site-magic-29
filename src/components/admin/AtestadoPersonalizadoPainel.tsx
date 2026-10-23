@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Search, Send, Trash2, Upload, Wand2 } from "lucide-react";
+import { Loader2, Plus, Search, Send, Trash2, Upload, Wand2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PreviaAtestado } from "@/components/atestado/PreviaAtestado";
 import { CampoCid } from "@/components/CampoCid";
@@ -15,7 +15,22 @@ function agora() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+const TITULOS_PRONTOS = [
+  "ATESTADO MÉDICO",
+  "DECLARAÇÃO DE COMPARECIMENTO",
+  "ATESTADO DE ACOMPANHAMENTO",
+  "RECEITA MÉDICA",
+  "PEDIDO DE EXAME",
+  "LAUDO MÉDICO",
+  "RELATÓRIO MÉDICO",
+] as const;
+
 const input = "mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm";
+
+function montarTitulo(principal: string, adicionais: string[]) {
+  const partes = [principal.trim(), ...adicionais.map((a) => a.trim()).filter(Boolean)].filter(Boolean);
+  return partes.join(" + ") || "ATESTADO MÉDICO";
+}
 
 export function AtestadoPersonalizadoPainel() {
   const [bases, setBases] = useState<ModeloAtestado[]>([]);
@@ -42,8 +57,17 @@ export function AtestadoPersonalizadoPainel() {
   const [enviando, setEnviando] = useState(false);
   const [msg, setMsg] = useState("");
   const [codigoCriado, setCodigoCriado] = useState("");
+  const [tituloPrincipal, setTituloPrincipal] = useState<string>("ATESTADO MÉDICO");
+  const [adicionais, setAdicionais] = useState<string[]>([]);
+  const [novoAdicional, setNovoAdicional] = useState("");
   const inputLogo = useRef<HTMLInputElement>(null);
   const buscaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function aplicarTitulo(principal: string, extras: string[]) {
+    setTituloPrincipal(principal);
+    setAdicionais(extras);
+    m("titulo", montarTitulo(principal, extras));
+  }
 
   useEffect(() => {
     void supabase
@@ -60,7 +84,10 @@ export function AtestadoPersonalizadoPainel() {
         setBases(lista);
         if (lista[0]) {
           setBaseId(lista[0].id);
-          setModelo({ ...lista[0] });
+          const base = { ...lista[0], titulo: lista[0].titulo?.trim() || "ATESTADO MÉDICO" };
+          setModelo(base);
+          setTituloPrincipal(base.titulo);
+          setAdicionais([]);
         }
       });
   }, []);
@@ -68,11 +95,29 @@ export function AtestadoPersonalizadoPainel() {
   function escolherBase(id: string) {
     setBaseId(id);
     const b = bases.find((x) => x.id === id);
-    if (b) setModelo({ ...b });
+    if (b) {
+      const titulo = b.titulo?.trim() || "ATESTADO MÉDICO";
+      setModelo({ ...b, titulo });
+      setTituloPrincipal(titulo);
+      setAdicionais([]);
+      setNovoAdicional("");
+    }
   }
 
   function m<K extends keyof ModeloAtestado>(k: K, v: ModeloAtestado[K]) {
     setModelo((x) => ({ ...x, [k]: v }));
+  }
+
+  function adicionarExtra() {
+    const t = novoAdicional.trim().toUpperCase();
+    if (!t) return;
+    if (t === tituloPrincipal.trim().toUpperCase() || adicionais.some((a) => a.toUpperCase() === t)) {
+      setNovoAdicional("");
+      return;
+    }
+    const extras = [...adicionais, t];
+    setNovoAdicional("");
+    aplicarTitulo(tituloPrincipal, extras);
   }
 
   async function buscar(texto = termo) {
@@ -338,7 +383,84 @@ export function AtestadoPersonalizadoPainel() {
 
           <div className="mt-4 grid gap-3">
             {texto("hospital_nome", "Instituição")}
-            {texto("titulo", "Título (atestado, exame, laudo…)")}
+
+            <div>
+              <span className="text-sm font-semibold">Título do documento</span>
+              <select
+                value={
+                  TITULOS_PRONTOS.includes(tituloPrincipal as (typeof TITULOS_PRONTOS)[number])
+                    ? tituloPrincipal
+                    : "__outro__"
+                }
+                onChange={(e) => {
+                  if (e.target.value === "__outro__") return;
+                  const v = e.target.value;
+                  aplicarTitulo(
+                    v,
+                    adicionais.filter((a) => a.toUpperCase() !== v.toUpperCase()),
+                  );
+                }}
+                className={input}
+              >
+                {TITULOS_PRONTOS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+                {!TITULOS_PRONTOS.includes(tituloPrincipal as (typeof TITULOS_PRONTOS)[number]) && (
+                  <option value="__outro__">{tituloPrincipal}</option>
+                )}
+              </select>
+
+              {adicionais.length > 0 && (
+                <ul className="mt-2 flex flex-wrap gap-1.5">
+                  {adicionais.map((a, i) => (
+                    <li
+                      key={`${a}-${i}`}
+                      className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
+                    >
+                      + {a}
+                      <button
+                        type="button"
+                        aria-label={`Remover ${a}`}
+                        onClick={() => aplicarTitulo(tituloPrincipal, adicionais.filter((_, j) => j !== i))}
+                        className="rounded-full p-0.5 hover:bg-primary/20"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div className="mt-2 flex gap-2">
+                <select
+                  value={novoAdicional}
+                  onChange={(e) => setNovoAdicional(e.target.value)}
+                  className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm"
+                >
+                  <option value="">Adicional (exame, receita…)</option>
+                  {TITULOS_PRONTOS.filter((t) => t !== tituloPrincipal && !adicionais.includes(t)).map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => adicionarExtra()}
+                  disabled={!novoAdicional.trim()}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40"
+                  title="Adicionar ao título"
+                >
+                  <Plus className="size-4" />
+                </button>
+              </div>
+              <p className="mt-1.5 text-[11px] text-muted-foreground">
+                No documento: <b>{modelo.titulo || "ATESTADO MÉDICO"}</b>
+              </p>
+            </div>
+
             {texto("texto_corpo", "Texto principal (use {paciente}, {dias}, {inicio}, {cid}…)", true)}
             {texto("rotulo_cid", "Rótulo do CID")}
             {texto("texto_local", "Texto de local/data")}

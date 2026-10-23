@@ -51,6 +51,111 @@ export type ConversaResumo = {
   atestado_id: string | null;
 };
 
+/** Dados que o paciente preencheu antes da médica entrar (CPF etc.). */
+export type DadosPacienteChat = {
+  codigo: string | null;
+  nome: string;
+  cpf: string | null;
+  telefone: string | null;
+  nascimento: string | null;
+  cidade: string | null;
+  estado: string | null;
+  cep: string | null;
+  endereco: string | null;
+  dias: number | null;
+  hospital: string | null;
+  problema: string | null;
+  sintomas: string[];
+  origem: "atestado" | "encaminhamento" | null;
+};
+
+async function dadosPacienteDaConversa(
+  db: Awaited<ReturnType<typeof clienteAdmin>>,
+  conversa: { atestado_id?: string | null; encaminhamento_id?: string | null; nome?: string | null },
+): Promise<DadosPacienteChat | null> {
+  const vazio = (nome: string): DadosPacienteChat => ({
+    codigo: null,
+    nome,
+    cpf: null,
+    telefone: null,
+    nascimento: null,
+    cidade: null,
+    estado: null,
+    cep: null,
+    endereco: null,
+    dias: null,
+    hospital: null,
+    problema: null,
+    sintomas: [],
+    origem: null,
+  });
+
+  if (conversa.atestado_id) {
+    const { data } = await db
+      .from("atestados")
+      .select(
+        "codigo,paciente_nome,cpf,telefone,nascimento,cidade,estado,cep,endereco,dias,hospital,problema,sintomas",
+      )
+      .eq("id", conversa.atestado_id)
+      .maybeSingle();
+    if (data) {
+      const sintomas = Array.isArray(data.sintomas)
+        ? (data.sintomas as string[])
+        : typeof data.sintomas === "string"
+          ? String(data.sintomas)
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [];
+      return {
+        codigo: (data.codigo as string) ?? null,
+        nome: (data.paciente_nome as string) || conversa.nome || "Paciente",
+        cpf: (data.cpf as string) || null,
+        telefone: (data.telefone as string) || null,
+        nascimento: (data.nascimento as string) || null,
+        cidade: (data.cidade as string) || null,
+        estado: (data.estado as string) || null,
+        cep: (data.cep as string) || null,
+        endereco: (data.endereco as string) || null,
+        dias: data.dias != null ? Number(data.dias) : null,
+        hospital: (data.hospital as string) || null,
+        problema: (data.problema as string) || null,
+        sintomas,
+        origem: "atestado",
+      };
+    }
+  }
+
+  if (conversa.encaminhamento_id) {
+    const { data } = await db
+      .from("encaminhamentos")
+      .select("codigo,paciente_nome,paciente_cpf,telefone,endereco,hospital")
+      .eq("id", conversa.encaminhamento_id)
+      .maybeSingle();
+    if (data) {
+      return {
+        codigo: (data.codigo as string) ?? null,
+        nome: (data.paciente_nome as string) || conversa.nome || "Paciente",
+        cpf: (data.paciente_cpf as string) || null,
+        telefone: (data.telefone as string) || null,
+        nascimento: null,
+        cidade: null,
+        estado: null,
+        cep: null,
+        endereco: (data.endereco as string) || null,
+        dias: null,
+        hospital: (data.hospital as string) || null,
+        problema: null,
+        sintomas: [],
+        origem: "encaminhamento",
+      };
+    }
+  }
+
+  if (conversa.nome) return vazio(String(conversa.nome));
+  return null;
+}
+
 /** Urgência visual da fila (UraDisk): quanto mais tempo esperando, mais vermelho. */
 export function urgenciaFila(atendentePedidoEm: string | null | undefined): "ok" | "atencao" | "urgente" {
   if (!atendentePedidoEm) return "ok";
@@ -668,9 +773,11 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
         .limit(500);
     }
     const msgs = msgsQuery.data;
+    const dadosPaciente = await dadosPacienteDaConversa(db, conversa);
     return {
       nome: conversa.nome as string,
       operador_codigo: (conversa.operador_codigo as string) ?? null,
       mensagens: (msgs ?? []) as unknown as MensagemChat[],
+      dadosPaciente,
     };
   });

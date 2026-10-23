@@ -1,6 +1,6 @@
 import { comprimirImagem, lerPdfComoDataUrl } from "@/lib/imagem-chat";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, CheckCheck, CreditCard, FileText, MessageCircle, Paperclip, Send } from "lucide-react";
+import { Camera, CheckCheck, Copy, CreditCard, Eye, EyeOff, FileText, MessageCircle, Paperclip, Send } from "lucide-react";
 import { AvisoNotificacoes } from "@/components/site/AvisoNotificacoes";
 import { AnexoPdfChat } from "@/components/site/AnexoPdfChat";
 import { EditorDocumentoEncaminhamento } from "@/components/admin/EditorDocumentoEncaminhamento";
@@ -11,11 +11,13 @@ import {
   mensagensEquipe,
   urgenciaFila,
   type ConversaResumo,
+  type DadosPacienteChat,
   type MensagemChat,
 } from "@/lib/chat.functions";
 import { criarCobrancaChat } from "@/lib/cobrancas-chat.functions";
 import { encaminhamentoDaConversa } from "@/lib/encaminhamentos.functions";
 import type { Encaminhamento } from "@/lib/encaminhamento-tipos";
+import { formatarCpf, formatarTelefone } from "@/lib/formato";
 
 const horaCurta = (d: string) =>
   new Date(d).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -44,16 +46,16 @@ function tempoEspera(iso: string | null) {
 }
 
 function classeLinhaFila(c: ConversaResumo, ativa: boolean) {
-  if (ativa) return "bg-[#2a3942]";
-  if (c.finalizada_em) return "opacity-55 hover:bg-[#202c33]";
+  if (ativa) return "bg-teal-50";
+  if (c.finalizada_em) return "opacity-55 hover:bg-slate-50";
   if (c.aguardando) {
     const u = urgenciaFila(c.atendente_pedido_em);
-    if (u === "urgente") return "bg-red-500/15 hover:bg-red-500/25";
-    if (u === "atencao") return "bg-amber-500/15 hover:bg-amber-500/25";
-    return "bg-[#00a884]/10 hover:bg-[#00a884]/20";
+    if (u === "urgente") return "bg-red-50 hover:bg-red-100";
+    if (u === "atencao") return "bg-amber-50 hover:bg-amber-100";
+    return "bg-emerald-50 hover:bg-emerald-100";
   }
-  if (c.nao_lidas > 0) return "bg-[#00a884]/10 hover:bg-[#202c33]";
-  return "hover:bg-[#202c33]";
+  if (c.nao_lidas > 0) return "bg-emerald-50 hover:bg-slate-50";
+  return "hover:bg-slate-50";
 }
 
 type FiltroFila = "ativas" | "fila" | "minhas" | "finalizadas";
@@ -74,6 +76,9 @@ export function ChatEquipe() {
   const [cobrarValor, setCobrarValor] = useState("");
   const [cobrarDesc, setCobrarDesc] = useState("Documento médico");
   const [cobrando, setCobrando] = useState(false);
+  const [dadosPaciente, setDadosPaciente] = useState<DadosPacienteChat | null>(null);
+  const [verDados, setVerDados] = useState(false);
+  const [copiado, setCopiado] = useState("");
   const fim = useRef<HTMLDivElement>(null);
   const fotoRef = useRef<HTMLInputElement>(null);
   const pdfRef = useRef<HTMLInputElement>(null);
@@ -95,9 +100,16 @@ export function ChatEquipe() {
   }, [filtro]);
 
   useEffect(() => {
-    if (!ativa) return;
+    if (!ativa) {
+      setDadosPaciente(null);
+      setVerDados(false);
+      return;
+    }
     const carregar = () =>
-      mensagensEquipe({ data: { conversaId: ativa } }).then((r) => setMsgs(r.mensagens));
+      mensagensEquipe({ data: { conversaId: ativa } }).then((r) => {
+        setMsgs(r.mensagens);
+        setDadosPaciente(r.dadosPaciente ?? null);
+      });
     void carregar();
     const id = setInterval(carregar, 4000);
     return () => clearInterval(id);
@@ -106,6 +118,16 @@ export function ChatEquipe() {
   useEffect(() => {
     fim.current?.scrollIntoView({ block: "end" });
   }, [msgs.length]);
+
+  async function copiarCampo(rotulo: string, valor: string) {
+    try {
+      await navigator.clipboard.writeText(valor);
+      setCopiado(rotulo);
+      setTimeout(() => setCopiado(""), 1500);
+    } catch {
+      /* ignore */
+    }
+  }
 
   const listaFiltrada = useMemo(() => {
     if (filtro === "fila") return conversas.filter((c) => c.aguardando && !c.finalizada_em);
@@ -269,61 +291,61 @@ export function ChatEquipe() {
         </div>
       </div>
 
-      <div className="grid h-[calc(100dvh-10rem)] min-h-[560px] overflow-hidden rounded-2xl border border-[#1f2c34] bg-[#111b21] shadow-lg md:grid-cols-[340px_1fr]">
-        <aside className={`flex min-h-0 flex-col border-r border-[#222d34] ${ativa ? "hidden md:flex" : "flex"}`}>
-          <div className="shrink-0 border-b border-[#222d34] bg-[#202c33] px-4 py-3 text-[#e9edef]">
+      <div className="grid h-[calc(100dvh-10rem)] min-h-[560px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:grid-cols-[340px_1fr]">
+        <aside className={`flex min-h-0 flex-col border-r border-slate-200 ${ativa ? "hidden md:flex" : "flex"}`}>
+          <div className="shrink-0 border-b border-slate-200 bg-white px-4 py-3 text-slate-800">
             <p className="font-bold">Conversas</p>
-            <p className="text-[11px] text-[#8696a0]">
-              {listaFiltrada.length} · {naFila} na fila · igual ao app do paciente
+            <p className="text-[11px] text-slate-500">
+              {listaFiltrada.length} · {naFila} na fila
             </p>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto bg-[#111b21]">
-            {erro && <p className="p-4 text-sm text-red-400">{erro}</p>}
+          <div className="min-h-0 flex-1 overflow-y-auto bg-white">
+            {erro && <p className="p-4 text-sm text-red-600">{erro}</p>}
             {!erro && listaFiltrada.length === 0 && (
-              <p className="p-4 text-sm text-[#8696a0]">Nenhuma conversa neste filtro.</p>
+              <p className="p-4 text-sm text-slate-500">Nenhuma conversa neste filtro.</p>
             )}
             {listaFiltrada.map((c) => (
               <button
                 key={c.id}
                 type="button"
                 onClick={() => setAtiva(c.id)}
-                className={`flex w-full items-center gap-3 border-b border-[#222d34] px-3 py-3 text-left transition-colors ${classeLinhaFila(
+                className={`flex w-full items-center gap-3 border-b border-slate-100 px-3 py-3 text-left transition-colors ${classeLinhaFila(
                   c,
                   ativa === c.id,
                 )}`}
               >
-                <div className="relative flex size-12 shrink-0 items-center justify-center rounded-full bg-[#00a884] text-base font-bold text-white">
+                <div className="relative flex size-12 shrink-0 items-center justify-center rounded-full bg-teal-600 text-base font-bold text-white">
                   {c.nome.slice(0, 1).toUpperCase()}
                   {c.aguardando && (
                     <span
-                      className={`absolute -right-0.5 -top-0.5 size-3 rounded-full ring-2 ring-[#111b21] ${
+                      className={`absolute -right-0.5 -top-0.5 size-3 rounded-full ring-2 ring-white ${
                         urgenciaFila(c.atendente_pedido_em) === "urgente"
                           ? "animate-pulse bg-red-500"
                           : urgenciaFila(c.atendente_pedido_em) === "atencao"
                             ? "bg-amber-500"
-                            : "bg-[#00a884]"
+                            : "bg-emerald-500"
                       }`}
                     />
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2">
-                    <span className="truncate font-semibold text-[#e9edef]">{c.nome}</span>
-                    <span className="ml-auto shrink-0 text-[10px] text-[#8696a0]">
+                    <span className="truncate font-semibold text-slate-800">{c.nome}</span>
+                    <span className="ml-auto shrink-0 text-[10px] text-slate-400">
                       {c.aguardando
                         ? tempoEspera(c.atendente_pedido_em)
                         : horaCurta(c.ultima_mensagem_em)}
                     </span>
                   </div>
                   <div className="mt-0.5 flex items-center gap-1.5">
-                    <span className="truncate text-[12px] text-[#8696a0]">{c.ultima || "—"}</span>
+                    <span className="truncate text-[12px] text-slate-500">{c.ultima || "—"}</span>
                     {c.nao_lidas > 0 && (
-                      <span className="ml-auto shrink-0 rounded-full bg-[#00a884] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      <span className="ml-auto shrink-0 rounded-full bg-teal-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
                         {c.nao_lidas}
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 truncate text-[10px] text-[#667781]">
+                  <p className="mt-0.5 truncate text-[10px] text-slate-400">
                     {rotuloCanal(c.canal)}
                     {c.personalizado ? " · Personalizado" : ""}
                     {c.finalizada_em
@@ -340,34 +362,27 @@ export function ChatEquipe() {
           </div>
         </aside>
 
-        <section
-          className={`flex min-h-0 flex-col ${ativa ? "flex" : "hidden md:flex"}`}
-          style={{
-            backgroundColor: "#0b141a",
-            backgroundImage:
-              "url(\"data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/svg%3E\")",
-          }}
-        >
+        <section className={`flex min-h-0 flex-col bg-[#f0f2f5] ${ativa ? "flex" : "hidden md:flex"}`}>
           {!atual ? (
-            <div className="m-auto max-w-sm px-6 text-center text-sm text-[#8696a0]">
+            <div className="m-auto max-w-sm px-6 text-center text-sm text-slate-500">
               <MessageCircle className="mx-auto mb-3 size-12 opacity-40" />
-              <p className="font-semibold text-[#e9edef]">Fila de atendimento</p>
+              <p className="font-semibold text-slate-800">Fila de atendimento</p>
               <p className="mt-1">
                 Paciente entra na fila → você pega → some para os outros → finalize ao concluir.
               </p>
             </div>
           ) : (
             <>
-              <div className="flex shrink-0 items-center gap-3 bg-[#075e54] px-3 py-2.5 text-white shadow-md">
+              <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3 py-2.5 text-slate-800 shadow-sm">
                 <button type="button" className="md:hidden" onClick={() => setAtiva(null)} aria-label="Voltar">
                   ←
                 </button>
-                <div className="flex size-10 items-center justify-center rounded-full bg-[#128c7e] text-sm font-bold ring-2 ring-white/20">
+                <div className="flex size-10 items-center justify-center rounded-full bg-teal-600 text-sm font-bold text-white">
                   {atual.nome.slice(0, 1).toUpperCase()}
                 </div>
                 <div className="mr-auto min-w-0 leading-tight">
                   <p className="truncate font-semibold">{atual.nome}</p>
-                  <p className="truncate text-[11px] text-white/80">
+                  <p className="truncate text-[11px] text-slate-500">
                     {rotuloCanal(atual.canal)}
                     {atual.operador_codigo ? ` · ${atual.operador_codigo}` : " · sem operador"}
                     {atual.aguardando
@@ -376,11 +391,24 @@ export function ChatEquipe() {
                     {atual.finalizada_em ? " · finalizada" : ""}
                   </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setVerDados((v) => !v)}
+                  title="Ver dados do paciente (CPF)"
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-bold ${
+                    verDados
+                      ? "bg-teal-600 text-white"
+                      : "border border-slate-300 text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  {verDados ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                  Dados
+                </button>
                 {!atual.operador_codigo && !atual.finalizada_em && (
                   <button
                     type="button"
                     onClick={() => void pegar()}
-                    className="rounded-full bg-[#00a884] px-3 py-1.5 text-xs font-bold text-white"
+                    className="rounded-full bg-teal-600 px-3 py-1.5 text-xs font-bold text-white"
                   >
                     Pegar chat
                   </button>
@@ -390,7 +418,7 @@ export function ChatEquipe() {
                     <button
                       type="button"
                       onClick={() => setCobrarAberto(true)}
-                      className="inline-flex items-center gap-1 rounded-full bg-[#00a884] px-3 py-1.5 text-xs font-bold text-white"
+                      className="inline-flex items-center gap-1 rounded-full bg-teal-600 px-3 py-1.5 text-xs font-bold text-white"
                     >
                       <CreditCard className="size-3.5" /> Cobrar
                     </button>
@@ -398,7 +426,7 @@ export function ChatEquipe() {
                       type="button"
                       disabled={finalizando}
                       onClick={() => void finalizar()}
-                      className="inline-flex items-center gap-1 rounded-full border border-white/30 px-3 py-1.5 text-xs font-bold disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-50"
                     >
                       <CheckCheck className="size-3.5" /> Finalizar
                     </button>
@@ -406,22 +434,98 @@ export function ChatEquipe() {
                 )}
               </div>
 
+              {verDados && (
+                <div className="shrink-0 border-b border-slate-200 bg-white px-3 py-3">
+                  <p className="mb-2 text-xs font-semibold text-slate-800">
+                    Dados do paciente
+                    {dadosPaciente?.codigo ? (
+                      <span className="ml-1 font-normal text-slate-500">· pedido {dadosPaciente.codigo}</span>
+                    ) : null}
+                  </p>
+                  {!dadosPaciente || (!dadosPaciente.cpf && !dadosPaciente.telefone && !dadosPaciente.origem) ? (
+                    <p className="text-xs text-slate-500">
+                      Ainda não há pedido com CPF ligado a esta conversa. No canal atestado, os dados
+                      aparecem depois que o paciente termina o formulário.
+                    </p>
+                  ) : (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {(
+                        [
+                          ["Nome", dadosPaciente.nome],
+                          ["CPF", dadosPaciente.cpf ? formatarCpf(dadosPaciente.cpf) : ""],
+                          ["Telefone", dadosPaciente.telefone ? formatarTelefone(dadosPaciente.telefone) : ""],
+                          [
+                            "Nascimento",
+                            dadosPaciente.nascimento
+                              ? (() => {
+                                  const m = String(dadosPaciente.nascimento).match(/^(\d{4})-(\d{2})-(\d{2})/);
+                                  return m ? `${m[3]}/${m[2]}/${m[1]}` : dadosPaciente.nascimento;
+                                })()
+                              : "",
+                          ],
+                          [
+                            "Cidade",
+                            [dadosPaciente.cidade, dadosPaciente.estado].filter(Boolean).join(" - "),
+                          ],
+                          ["CEP", dadosPaciente.cep ?? ""],
+                          ["Endereço", dadosPaciente.endereco ?? ""],
+                          ["Hospital", dadosPaciente.hospital ?? ""],
+                          ["Dias", dadosPaciente.dias != null ? String(dadosPaciente.dias) : ""],
+                          ["Problema", dadosPaciente.problema ?? ""],
+                          ["Sintomas", dadosPaciente.sintomas.join(", ")],
+                        ] as [string, string][]
+                      )
+                        .filter(([, v]) => Boolean(v && String(v).trim() && v !== "-"))
+                        .map(([rotulo, valor]) => (
+                          <div
+                            key={rotulo}
+                            className="flex items-start justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                {rotulo}
+                              </p>
+                              <p className="truncate text-sm font-semibold text-slate-800">{valor}</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void copiarCampo(
+                                  rotulo,
+                                  rotulo === "CPF" ? String(dadosPaciente.cpf ?? "").replace(/\D/g, "") || valor : valor,
+                                )
+                              }
+                              className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-white hover:text-teal-700"
+                              title={`Copiar ${rotulo}`}
+                            >
+                              <Copy className="size-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                  {copiado && (
+                    <p className="mt-2 text-[11px] font-semibold text-teal-700">{copiado} copiado</p>
+                  )}
+                </div>
+              )}
+
               {cobrarAberto && (
-                <div className="shrink-0 space-y-2 border-b border-white/5 bg-[#1f2c34] p-3">
-                  <p className="text-xs font-semibold text-[#e9edef]">Cobrar via HubPay (Pix)</p>
+                <div className="shrink-0 space-y-2 border-b border-slate-200 bg-white p-3">
+                  <p className="text-xs font-semibold text-slate-800">Cobrar via HubPay (Pix)</p>
                   <div className="flex flex-wrap gap-2">
                     <input
                       value={cobrarValor}
                       onChange={(e) => setCobrarValor(e.target.value)}
                       placeholder="Valor R$ (ex: 49,90)"
                       inputMode="decimal"
-                      className="min-w-[8rem] flex-1 rounded-xl border-0 bg-[#2a3942] px-3 py-2 text-sm text-[#e9edef] outline-none"
+                      className="min-w-[8rem] flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-teal-500"
                     />
                     <input
                       value={cobrarDesc}
                       onChange={(e) => setCobrarDesc(e.target.value)}
                       placeholder="Descrição (receita, laudo…)"
-                      className="min-w-[10rem] flex-[2] rounded-xl border-0 bg-[#2a3942] px-3 py-2 text-sm text-[#e9edef] outline-none"
+                      className="min-w-[10rem] flex-[2] rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-teal-500"
                     />
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -429,14 +533,14 @@ export function ChatEquipe() {
                       type="button"
                       disabled={cobrando || !cobrarValor.trim()}
                       onClick={() => void enviarCobranca()}
-                      className="rounded-full bg-[#00a884] px-4 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                      className="rounded-full bg-teal-600 px-4 py-1.5 text-xs font-bold text-white disabled:opacity-50"
                     >
                       {cobrando ? "Enviando…" : "Enviar cobrança ao paciente"}
                     </button>
                     <button
                       type="button"
                       onClick={() => setCobrarAberto(false)}
-                      className="rounded-full border border-white/20 px-4 py-1.5 text-xs font-semibold text-[#e9edef]"
+                      className="rounded-full border border-slate-300 px-4 py-1.5 text-xs font-semibold text-slate-600"
                     >
                       Cancelar
                     </button>
@@ -445,12 +549,12 @@ export function ChatEquipe() {
               )}
 
               {ehEncaminhamento && (
-                <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-white/5 bg-[#1f2c34] p-1.5">
+                <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-slate-200 bg-white p-1.5">
                   <button
                     type="button"
                     onClick={() => setAbaPainel("chat")}
                     className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold ${
-                      abaPainel === "chat" ? "bg-[#00a884] text-white" : "text-[#8696a0]"
+                      abaPainel === "chat" ? "bg-teal-600 text-white" : "text-slate-500"
                     }`}
                   >
                     <MessageCircle className="size-3.5" /> Chat
@@ -459,7 +563,7 @@ export function ChatEquipe() {
                     type="button"
                     onClick={() => setAbaPainel("documento")}
                     className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold ${
-                      abaPainel === "documento" ? "bg-[#00a884] text-white" : "text-[#8696a0]"
+                      abaPainel === "documento" ? "bg-teal-600 text-white" : "text-slate-500"
                     }`}
                   >
                     <FileText className="size-3.5" /> Editar documento
@@ -493,8 +597,8 @@ export function ChatEquipe() {
                         <div
                           className={`max-w-[min(85%,42rem)] whitespace-pre-wrap rounded-2xl px-2.5 py-1.5 text-[14.5px] leading-snug shadow-sm ${
                             m.autor === "equipe"
-                              ? "rounded-tr-sm bg-[#005c4b] text-[#e9edef]"
-                              : "rounded-tl-sm bg-[#202c33] text-[#e9edef]"
+                              ? "rounded-tr-sm bg-[#d9fdd3] text-slate-800"
+                              : "rounded-tl-sm bg-white text-slate-800"
                           }`}
                         >
                           {m.imagem && (
@@ -506,14 +610,14 @@ export function ChatEquipe() {
                               />
                             </a>
                           )}
-                          {m.anexo && <AnexoPdfChat anexo={m.anexo} escuro />}
+                          {m.anexo && <AnexoPdfChat anexo={m.anexo} />}
                           {m.texto}
-                          <span className="ml-2 inline-flex items-center gap-0.5 align-bottom text-[10px] text-white/45">
+                          <span className="ml-2 inline-flex items-center gap-0.5 align-bottom text-[10px] text-slate-400">
                             {diaHora(m.created_at)}
                             {m.autor === "equipe" && (
                               <svg
                                 viewBox="0 0 18 10"
-                                className={`h-2.5 w-4 ${m.lida_paciente ? "text-[#53bdeb]" : "text-current opacity-60"}`}
+                                className={`h-2.5 w-4 ${m.lida_paciente ? "text-sky-500" : "text-current opacity-60"}`}
                                 fill="none"
                                 stroke="currentColor"
                                 strokeWidth="1.6"
@@ -533,18 +637,18 @@ export function ChatEquipe() {
                   </div>
 
                   {atual.finalizada_em ? (
-                    <div className="shrink-0 border-t border-white/5 bg-[#1f2c34] p-4 text-center text-sm text-[#8696a0]">
+                    <div className="shrink-0 border-t border-slate-200 bg-white p-4 text-center text-sm text-slate-500">
                       Atendimento finalizado. Se o paciente pedir de novo na conta, volta para a fila.
                     </div>
                   ) : !atual.operador_codigo ? (
-                    <div className="shrink-0 border-t border-white/5 bg-[#1f2c34] p-4 text-center">
-                      <p className="mb-3 text-sm text-[#8696a0]">
+                    <div className="shrink-0 border-t border-slate-200 bg-white p-4 text-center">
+                      <p className="mb-3 text-sm text-slate-500">
                         Na fila. Ao pegar, some da lista dos outros operadores.
                       </p>
                       <button
                         type="button"
                         onClick={() => void pegar()}
-                        className="rounded-full bg-[#00a884] px-6 py-2.5 text-sm font-bold text-white"
+                        className="rounded-full bg-teal-600 px-6 py-2.5 text-sm font-bold text-white"
                       >
                         Pegar chat
                       </button>
@@ -552,7 +656,7 @@ export function ChatEquipe() {
                   ) : (
                     <form
                       onSubmit={(e) => void enviar(e)}
-                      className="flex shrink-0 items-center gap-1.5 border-t border-white/5 bg-[#1f2c34] px-2 py-2"
+                      className="flex shrink-0 items-center gap-1.5 border-t border-slate-200 bg-white px-2 py-2"
                     >
                       <input
                         ref={fotoRef}
@@ -572,7 +676,7 @@ export function ChatEquipe() {
                         type="button"
                         onClick={() => fotoRef.current?.click()}
                         aria-label="Enviar foto"
-                        className="flex size-11 shrink-0 items-center justify-center rounded-full text-[#8696a0]"
+                        className="flex size-11 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
                       >
                         <Camera className="size-5" />
                       </button>
@@ -581,7 +685,7 @@ export function ChatEquipe() {
                         onClick={() => pdfRef.current?.click()}
                         aria-label="Enviar PDF"
                         title="Enviar PDF"
-                        className="flex size-11 shrink-0 items-center justify-center rounded-full text-[#8696a0]"
+                        className="flex size-11 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
                       >
                         <Paperclip className="size-5" />
                       </button>
@@ -589,12 +693,12 @@ export function ChatEquipe() {
                         value={texto}
                         onChange={(e) => setTexto(e.target.value)}
                         placeholder="Digite uma mensagem"
-                        className="min-h-11 flex-1 rounded-full border-0 bg-[#2a3942] px-4 py-2.5 text-[15px] text-[#e9edef] outline-none placeholder:text-[#8696a0]"
+                        className="min-h-11 flex-1 rounded-full border border-slate-200 bg-[#f0f2f5] px-4 py-2.5 text-[15px] text-slate-800 outline-none placeholder:text-slate-400 focus:border-teal-500 focus:bg-white"
                       />
                       <button
                         type="submit"
                         aria-label="Enviar"
-                        className="flex size-11 items-center justify-center rounded-full bg-[#00a884] text-white"
+                        className="flex size-11 items-center justify-center rounded-full bg-teal-600 text-white"
                       >
                         <Send className="size-5" />
                       </button>
