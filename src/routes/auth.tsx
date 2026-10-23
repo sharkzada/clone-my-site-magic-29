@@ -6,7 +6,6 @@ import {
   Gift,
   MessageCircle,
   ShieldCheck,
-  Sparkles,
   UserPlus,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,6 +15,7 @@ import {
   onboardingJaFeito,
   prepararContaCliente,
 } from "@/lib/conta-cliente";
+import { BrandLogo } from "@/components/site/BrandLogo";
 
 type Busca = { voltar?: string | undefined };
 
@@ -147,11 +147,8 @@ function Auth() {
       />
 
       <div className="relative mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-10">
-        <div className="mb-6 text-center">
-          <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-lg shadow-teal-700/25">
-            <Sparkles className="size-7" />
-          </div>
-          <p className="mt-3 text-sm font-semibold tracking-wide text-teal-800">ValidDoc</p>
+        <div className="mb-6 flex justify-center">
+          <BrandLogo variante="completo" />
         </div>
 
         <div className="rounded-3xl bg-white p-6 shadow-xl shadow-teal-900/5 ring-1 ring-teal-900/5 sm:p-8">

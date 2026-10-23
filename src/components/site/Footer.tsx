@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Phone, Mail, MapPin } from "lucide-react";
 import { useSiteConfig } from "@/lib/site-config";
 import { abrirPreferenciasCookies } from "@/lib/consentimento";
+import { BrandLogo, MARCA } from "@/components/site/BrandLogo";
 
 export function Footer() {
   const config = useSiteConfig();
@@ -11,17 +12,10 @@ export function Footer() {
       <div className="mx-auto max-w-[1200px] px-6 py-16">
         <div className="grid gap-12 md:grid-cols-2">
           <div>
-            <span className="flex size-11 items-center justify-center rounded-full bg-primary/20 ring-1 ring-primary/30">
-              <svg viewBox="0 0 24 24" className="size-6 text-primary" aria-hidden="true">
-                <path fill="currentColor" d="M9 2h6v5h5v6h-5v5H9v-5H4V7h5V2Z" opacity=".9" />
-                <circle cx="15.5" cy="15.5" r="5" fill="var(--deep)" />
-                <circle cx="15" cy="15" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
-                <path d="m17.4 17.4 2.4 2.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-              </svg>
-            </span>
+            <BrandLogo variante="completo" claro />
             <p className="mt-5 max-w-sm text-[15px] leading-relaxed text-deep-foreground/70">
-              Plataforma de telemedicina para emissão de atestados médicos online com validade
-              nacional.
+              {MARCA.tagline}: telemedicina para emissão de atestados médicos online com validade
+              nacional e suporte clínico.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <span className="rounded-md border border-deep-foreground/20 px-3 py-1.5 text-xs text-deep-foreground/70">

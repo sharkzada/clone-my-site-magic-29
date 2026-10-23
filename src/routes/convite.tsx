@@ -13,6 +13,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { capturarRef, lerRef } from "@/lib/conta-cliente";
 import { buscarAfiliado } from "@/lib/convite.functions";
+import { BrandLogo } from "@/components/site/BrandLogo";
 
 type Busca = { ref?: string | undefined };
 
@@ -114,6 +115,9 @@ function Convite() {
 
       <div className="relative mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-10">
         <div className="rounded-3xl bg-white p-6 shadow-xl shadow-teal-900/5 ring-1 ring-teal-900/5 sm:p-8">
+          <div className="mb-5 flex justify-center">
+            <BrandLogo variante="completo" />
+          </div>
           <div className="flex justify-center">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3.5 py-1.5 text-[12px] font-bold text-amber-900">
               <Sparkles className="size-3.5" />

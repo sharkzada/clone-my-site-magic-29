@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { capturarRef } from "@/lib/conta-cliente";
+import { BrandLogo } from "@/components/site/BrandLogo";
 
 const links = [
   { label: "Como funciona", href: "/#como-funciona" },
@@ -11,23 +12,6 @@ const links = [
   { label: "Dúvidas", href: "/#duvidas" },
   { label: "Sobre", href: "/#sobre" },
 ];
-
-function Logo() {
-  return (
-    <span className="flex size-11 items-center justify-center rounded-full bg-primary/10 ring-1 ring-primary/25">
-      <svg viewBox="0 0 24 24" className="size-6 text-primary" aria-hidden="true">
-        <path
-          fill="currentColor"
-          d="M9 2h6v5h5v6h-5v5H9v-5H4V7h5V2Z"
-          opacity=".9"
-        />
-        <circle cx="15.5" cy="15.5" r="5" fill="var(--background)" />
-        <circle cx="15" cy="15" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.6" />
-        <path d="m17.4 17.4 2.4 2.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
-    </span>
-  );
-}
 
 export function Header() {
   const [open, setOpen] = useState(false);
@@ -55,8 +39,8 @@ export function Header() {
       }`}
     >
       <div className="mx-auto flex h-[86px] max-w-[1200px] items-center justify-between px-6">
-        <Link to="/" aria-label="ValidDoc - início">
-          <Logo />
+        <Link to="/" aria-label="ValidDoc Saúde — início" className="min-w-0 shrink">
+          <BrandLogo variante="compacto" claro={!solid} />
         </Link>
 
         <nav className="hidden items-center gap-8 lg:flex">

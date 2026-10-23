@@ -3,11 +3,9 @@ export function bip() {
   try {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new Ctx();
-    // Padrão "din-don" do WhatsApp: nota alta caindo para nota grave, repetido 2x
     const padrao: Array<[number, number, number]> = [
-      // [tempo inicial (s), frequência (Hz), duração (s)]
-      [0.0, 1318.5, 0.16],   // E6
-      [0.14, 987.77, 0.28],  // B5
+      [0.0, 1318.5, 0.16],
+      [0.14, 987.77, 0.28],
       [0.55, 1318.5, 0.16],
       [0.69, 987.77, 0.32],
     ];
@@ -18,7 +16,7 @@ export function bip() {
       o.frequency.value = freq;
       const inicio = ctx.currentTime + t;
       g.gain.setValueAtTime(0.0001, inicio);
-      g.gain.exponentialRampToValueAtTime(0.7, inicio + 0.015); // volume alto
+      g.gain.exponentialRampToValueAtTime(0.7, inicio + 0.015);
       g.gain.exponentialRampToValueAtTime(0.0001, inicio + dur);
       o.connect(g).connect(ctx.destination);
       o.start(inicio);
@@ -43,14 +41,66 @@ export async function pedirPermissao() {
   return Notification.requestPermission();
 }
 
-/** Apita e mostra notificação do navegador (quando permitido). */
-export function notificar(titulo: string, corpo: string) {
+/** Títulos prontos — aparecem na aba de notificação do celular como app. */
+export const TITULOS_NOTIF = {
+  vendaLink: "💰 Nova venda pelo seu link!",
+  indicadoCadastro: "🎉 Alguém entrou pelo seu convite",
+  saqueSolicitado: "📤 Saque solicitado",
+  saquePago: "✅ Saque realizado",
+  saqueRecusado: "⚠️ Saque recusado",
+  atestadoPronto: "📄 Atestado disponível",
+  pagamentoOk: "💳 Pagamento confirmado",
+  chatNovaMsg: "💬 Nova mensagem no atendimento",
+} as const;
+
+/** Apita e mostra notificação do navegador / app na tela inicial. */
+export function notificar(titulo: string, corpo: string, opts?: { tag?: string }) {
   bip();
   if (notificacoesSuportadas() && Notification.permission === "granted") {
     try {
-      new Notification(titulo, { body: corpo, icon: "/favicon.png" });
+      new Notification(titulo, {
+        body: corpo,
+        icon: "/icon-192.png",
+        badge: "/favicon.png",
+        tag: opts?.tag,
+        renotify: Boolean(opts?.tag),
+      });
     } catch {
       /* alguns celulares só permitem via service worker */
     }
   }
+}
+
+export function notificarVendaLink(valor?: number, quem?: string) {
+  const brl = valor != null ? ` R$ ${valor.toFixed(2).replace(".", ",")}` : "";
+  const nome = quem ? ` (${quem})` : "";
+  notificar(
+    TITULOS_NOTIF.vendaLink,
+    `Uma pessoa comprou pelo seu link${nome}${brl}. O crédito já entra no seu saldo.`,
+    { tag: "venda-link" },
+  );
+}
+
+export function notificarSaqueSolicitado(valor: number) {
+  notificar(
+    TITULOS_NOTIF.saqueSolicitado,
+    `Pedimos o Pix de R$ ${valor.toFixed(2).replace(".", ",")}. Acompanhe o status em Saques.`,
+    { tag: "saque" },
+  );
+}
+
+export function notificarSaquePago(valor: number) {
+  notificar(
+    TITULOS_NOTIF.saquePago,
+    `Seu Pix de R$ ${valor.toFixed(2).replace(".", ",")} foi enviado. Confira na sua chave.`,
+    { tag: "saque-pago" },
+  );
+}
+
+export function notificarSaqueRecusado(valor: number) {
+  notificar(
+    TITULOS_NOTIF.saqueRecusado,
+    `O saque de R$ ${valor.toFixed(2).replace(".", ",")} foi recusado e o valor voltou pro saldo.`,
+    { tag: "saque-recusado" },
+  );
 }

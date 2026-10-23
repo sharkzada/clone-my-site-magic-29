@@ -12,9 +12,17 @@ import {
   UserRound,
   Wallet,
 } from "lucide-react";
-import { notificar } from "@/lib/notificar";
+import {
+  notificar,
+  notificarSaquePago,
+  notificarSaqueRecusado,
+  notificarSaqueSolicitado,
+  notificarVendaLink,
+  TITULOS_NOTIF,
+} from "@/lib/notificar";
 import { toast } from "sonner";
 import { AvisoNotificacoes } from "@/components/site/AvisoNotificacoes";
+import { BotaoGuiaApp, GuiaAppTelaInicial } from "@/components/site/GuiaAppTelaInicial";
 import { formatarCpf } from "@/lib/formato";
 import { supabase } from "@/integrations/supabase/client";
 import { minhaConta, solicitarSaque, type MinhaConta, type Saque } from "@/lib/clientes.functions";
@@ -28,6 +36,7 @@ import {
   type AvisoCrm,
 } from "@/lib/avisos-crm.functions";
 import { OnboardingBoasVindas } from "@/components/site/OnboardingBoasVindas";
+import { BrandLogo, MARCA } from "@/components/site/BrandLogo";
 
 export const Route = createFileRoute("/_authenticated/minha-conta")({
   head: () => ({
@@ -151,22 +160,46 @@ function Conta() {
     }
   }
 
-  // Avisa (som + notificação) quando chega atestado novo ou é liberado.
+  // Avisa na bandeja do celular: atestado, venda pelo link, saque pago/recusado.
   const assinatura = useRef<string | null>(null);
+  const ganhosRef = useRef<number | null>(null);
+  const saquesRef = useRef<string | null>(null);
   useEffect(() => {
     if (!conta) return;
-    const chave = (c: MinhaConta) => c.atestados.map((a) => `${a.codigo}:${a.pagamento_status}`).join("|");
-    if (assinatura.current === null) assinatura.current = chave(conta);
+    const chaveAt = (c: MinhaConta) => c.atestados.map((a) => `${a.codigo}:${a.pagamento_status}`).join("|");
+    const chaveSaq = (c: MinhaConta) => c.saques.map((s) => `${s.id}:${s.status}`).join("|");
+    if (assinatura.current === null) assinatura.current = chaveAt(conta);
+    if (ganhosRef.current === null) ganhosRef.current = conta.ganhos.length;
+    if (saquesRef.current === null) saquesRef.current = chaveSaq(conta);
+
     const id = setInterval(() => {
       void minhaConta()
         .then((nova) => {
           if (!nova) return;
-          const k = chave(nova);
-          if (assinatura.current !== null && k !== assinatura.current) {
-            notificar("Seu atestado está disponível", 'Abra a aba "Histórico" para ver e baixar o PDF.');
-            setConta(nova);
+          const kAt = chaveAt(nova);
+          if (assinatura.current !== null && kAt !== assinatura.current) {
+            notificar(TITULOS_NOTIF.atestadoPronto, 'Abra a aba "Atestados" para ver e baixar o PDF.');
+            assinatura.current = kAt;
           }
-          assinatura.current = k;
+          if (ganhosRef.current !== null && nova.ganhos.length > ganhosRef.current) {
+            const novos = nova.ganhos.length - ganhosRef.current;
+            const ultimo = nova.ganhos[0];
+            notificarVendaLink(ultimo?.valor, novos > 1 ? `${novos} vendas` : undefined);
+            ganhosRef.current = nova.ganhos.length;
+          }
+          const kSaq = chaveSaq(nova);
+          if (saquesRef.current !== null && kSaq !== saquesRef.current) {
+            for (const s of nova.saques) {
+              const antes = (saquesRef.current ?? "").includes(`${s.id}:`);
+              const era = (saquesRef.current ?? "").match(new RegExp(`${s.id}:([a-z]+)`))?.[1];
+              if (antes && era && era !== s.status) {
+                if (s.status === "pago") notificarSaquePago(s.valor);
+                else if (s.status === "recusado") notificarSaqueRecusado(s.valor);
+              }
+            }
+            saquesRef.current = kSaq;
+          }
+          setConta(nova);
         })
         .catch(() => {});
     }, 20000);
@@ -210,12 +243,10 @@ function Conta() {
       {!chatAberto && (
         <header className="shrink-0 bg-gradient-to-br from-[#0f766e] to-[#115e59] px-4 pb-4 pt-[max(0.75rem,env(safe-area-inset-top))] text-white shadow-md">
           <div className="flex items-center gap-3">
-            <div className="grid size-11 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25">
-              <Stethoscope className="size-5" />
-            </div>
+            <BrandLogo variante="icone" className="size-11 ring-2 ring-white/25" />
             <div className="mr-auto min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-teal-100/90">
-                ValidDoc · App
+                {MARCA.nome}
               </p>
               <h1 className="truncate text-lg font-bold leading-tight">
                 Olá{conta.nome ? `, ${conta.nome.split(" ")[0]}` : ""}
@@ -265,8 +296,9 @@ function Conta() {
         className={`min-h-0 flex-1 ${chatAberto ? "overflow-hidden" : "overflow-y-auto px-3 pb-24 pt-3"}`}
       >
         {!chatAberto && (
-          <div className="mb-3">
-            <AvisoNotificacoes />
+          <div className="mb-3 space-y-3">
+            <AvisoNotificacoes texto="Ative as notificações pra ser avisado de vendas pelo link, saque solicitado/realizado e quando o atestado ficar pronto." />
+            {(aba === "inicio" || aba === "afiliado") && <GuiaAppTelaInicial />}
           </div>
         )}
 
@@ -508,6 +540,9 @@ function Conta() {
               Você ganha {brl(conta.valorIndicacao)} a cada atestado pago por quem se cadastrar pelo seu link. Use o
               saldo como desconto a partir de {brl(conta.minimo)} ou saque via Pix a partir de {brl(MIN_SAQUE)}.
             </p>
+            <p className="mt-2">
+              <BotaoGuiaApp />
+            </p>
             <div className="mt-4 flex gap-2">
               <input
                 readOnly
@@ -645,6 +680,7 @@ function SaqueSecao({ conta, onAtualizado }: { conta: MinhaConta; onAtualizado: 
           `Valor líquido esperado no Pix: ${brl(valorAReceber)}.`;
         toast.success(confirmacao, { duration: 8000 });
         setMsg(confirmacao);
+        notificarSaqueSolicitado(totalDebito);
       }
       setValor("");
       setChavePix("");

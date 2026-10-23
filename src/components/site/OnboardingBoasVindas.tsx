@@ -4,11 +4,13 @@ import {
   Gift,
   MessageCircle,
   PartyPopper,
+  Smartphone,
   Stethoscope,
   Wallet,
   X,
 } from "lucide-react";
 import { marcarOnboardingFeito } from "@/lib/conta-cliente";
+import { TITULOS_NOTIF } from "@/lib/notificar";
 
 type Passo = {
   icone: typeof PartyPopper;
@@ -50,7 +52,13 @@ const PASSOS: Passo[] = [
     titulo: "Indique amigos e ganhe créditos",
     texto:
       "Seu link de indicação está na conta. Quando alguém solicitar por ele, você acumula saldo pra usar ou sacar via Pix.",
-    destaque: "Pronto — agora é só começar.",
+  },
+  {
+    icone: Smartphone,
+    titulo: "App na tela inicial + notificações",
+    texto:
+      "Adicione o app na tela inicial do celular e ative as notificações. Assim você vê na bandeja avisos como venda pelo link, saque solicitado e saque realizado — gerando mais vendas porque você acompanha na hora.",
+    destaque: `${TITULOS_NOTIF.vendaLink} · ${TITULOS_NOTIF.saquePago}`,
   },
 ];
 
