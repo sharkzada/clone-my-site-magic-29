@@ -46,8 +46,141 @@ export const gerarPix = createServerFn({ method: "POST" })
     if (!data.codigo) throw new Error("Código do pedido inválido.");
     const supabase = await clienteAdmin();
 
-    if (data.codigo.startsWith("COB-") || data.codigo.startsWith("CFMP-")) {
-      throw new Error("Pagamento indisponível para este recurso.");
+    // Cobrança avulsa do chat (COB-…) — valor definido pelo médico.
+    const ehCob = data.codigo.startsWith("COB-");
+    if (ehCob) {
+      const { data: linha } = await supabase
+        .from("cobrancas_chat")
+        .select(
+          "id,codigo,valor,descricao,pagamento_id,pagamento_status,pix_qrcode,pix_copia_cola,pix_expira_em,operador_codigo,conversa_id",
+        )
+        .eq("codigo", data.codigo)
+        .maybeSingle();
+      const registro = linha as Record<string, unknown> | null;
+      if (!registro) throw new Error("Cobrança não encontrada.");
+      if (registro["pagamento_status"] === "pago") {
+        return {
+          status: "pago",
+          qrCode: (registro["pix_qrcode"] as string) ?? null,
+          qrCodeText: (registro["pix_copia_cola"] as string) ?? null,
+          expiresAt: (registro["pix_expira_em"] as string) ?? null,
+          valor: Number(registro["valor"]),
+        };
+      }
+      const centavos = Math.round(Number(registro["valor"]) * 100);
+      if (centavos < 100) throw new Error("Valor inválido para pagamento.");
+      let base = (data.origem || process.env["SITE_URL"] || "").replace(/\/$/, "");
+      if (!base.startsWith("https://")) {
+        base = (process.env["SITE_URL"] || "https://validqrcode.online").replace(/\/$/, "");
+      }
+      const { criarCobrancaPix, situacaoLocal, buscarPorExternalId } = await import("./pagamentos.server");
+      const apiKey = await chaveDoOperador(supabase, (registro["operador_codigo"] as string) ?? null);
+      const externalId = `${registro["codigo"]}-${Date.now().toString(36)}`;
+      let cobranca;
+      try {
+        cobranca = await criarCobrancaPix({
+          apiKey,
+          amount: centavos,
+          externalId,
+          descricao: `${String(registro["descricao"] || "Documento médico")} - ${registro["codigo"]}`,
+          postbackUrl: `${base}/api/public/webhooks/hubpay`,
+          cliente: { nome: "Cliente", email: "", telefone: "", cpf: "" },
+        });
+      } catch (erro) {
+        const existente = await buscarPorExternalId(externalId, apiKey);
+        if (!existente?.qrCodeText) throw erro;
+        cobranca = existente;
+      }
+      const status = situacaoLocal(cobranca.status);
+      await supabase
+        .from("cobrancas_chat")
+        .update({
+          pagamento_id: cobranca.id,
+          pagamento_txid: cobranca.txId,
+          pagamento_status: status,
+          pix_qrcode: cobranca.qrCode,
+          pix_copia_cola: cobranca.qrCodeText,
+          pix_expira_em: cobranca.expiresAt,
+        } as never)
+        .eq("id", registro["id"]);
+      return {
+        status,
+        qrCode: cobranca.qrCode,
+        qrCodeText: cobranca.qrCodeText,
+        expiresAt: cobranca.expiresAt,
+        valor: Number(registro["valor"]),
+      };
+    }
+
+    // Encaminhamento (CFMP-…) ou atestado
+    const ehEnc = data.codigo.startsWith("CFMP-");
+    if (ehEnc) {
+      const { data: linha } = await supabase
+        .from("encaminhamentos")
+        .select(
+          "id,codigo,paciente_nome,email,telefone,paciente_cpf,telefone_contato,valor,pagamento_id,pagamento_status,pix_qrcode,pix_copia_cola,pix_expira_em,operador_codigo",
+        )
+        .eq("codigo", data.codigo)
+        .maybeSingle();
+      const registro = linha as Record<string, unknown> | null;
+      if (!registro) throw new Error("Pedido de encaminhamento não encontrado.");
+      if (registro["pagamento_status"] === "pago") {
+        return {
+          status: "pago",
+          qrCode: (registro["pix_qrcode"] as string) ?? null,
+          qrCodeText: (registro["pix_copia_cola"] as string) ?? null,
+          expiresAt: (registro["pix_expira_em"] as string) ?? null,
+          valor: Number(registro["valor"]),
+        };
+      }
+      const centavos = Math.round(Number(registro["valor"]) * 100);
+      if (centavos < 100) throw new Error("Valor do pedido inválido para pagamento.");
+      let base = (data.origem || process.env["SITE_URL"] || "").replace(/\/$/, "");
+      if (!base.startsWith("https://")) {
+        base = (process.env["SITE_URL"] || "https://validqrcode.online").replace(/\/$/, "");
+      }
+      const { criarCobrancaPix, situacaoLocal, buscarPorExternalId } = await import("./pagamentos.server");
+      const apiKey = await chaveDoOperador(supabase, (registro["operador_codigo"] as string) ?? null);
+      const externalId = `${registro["codigo"]}-${Date.now().toString(36)}`;
+      let cobranca;
+      try {
+        cobranca = await criarCobrancaPix({
+          apiKey,
+          amount: centavos,
+          externalId,
+          descricao: `Encaminhamento / relatório médico - ${registro["codigo"]}`,
+          postbackUrl: `${base}/api/public/webhooks/hubpay`,
+          cliente: {
+            nome: String(registro["paciente_nome"] ?? ""),
+            email: String(registro["email"] ?? ""),
+            telefone: String(registro["telefone_contato"] || registro["telefone"] || ""),
+            cpf: String(registro["paciente_cpf"] ?? ""),
+          },
+        });
+      } catch (erro) {
+        const existente = await buscarPorExternalId(externalId, apiKey);
+        if (!existente?.qrCodeText) throw erro;
+        cobranca = existente;
+      }
+      const status = situacaoLocal(cobranca.status);
+      await supabase
+        .from("encaminhamentos")
+        .update({
+          pagamento_id: cobranca.id,
+          pagamento_txid: cobranca.txId,
+          pagamento_status: status,
+          pix_qrcode: cobranca.qrCode,
+          pix_copia_cola: cobranca.qrCodeText,
+          pix_expira_em: cobranca.expiresAt,
+        } as never)
+        .eq("id", registro["id"]);
+      return {
+        status,
+        qrCode: cobranca.qrCode,
+        qrCodeText: cobranca.qrCodeText,
+        expiresAt: cobranca.expiresAt,
+        valor: Number(registro["valor"]),
+      };
     }
 
     const { data: linha } = await supabase
@@ -148,8 +281,11 @@ export const statusPagamento = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     if (!data.codigo) return { status: "nao_iniciado" };
     const supabase = await clienteAdmin();
-    if (data.codigo.startsWith("COB-") || data.codigo.startsWith("CFMP-")) return { status: "nao_iniciado" };
-    const tabela = "atestados";
+    const tabela = data.codigo.startsWith("COB-")
+      ? "cobrancas_chat"
+      : data.codigo.startsWith("CFMP-")
+        ? "encaminhamentos"
+        : "atestados";
     const { data: linha } = await supabase
       .from(tabela)
       .select("id,pagamento_id,pagamento_status,operador_codigo")
@@ -176,8 +312,31 @@ export const statusPagamento = createServerFn({ method: "POST" })
           pagamento_status: remoto,
           pago_em: remoto === "pago" ? new Date().toISOString() : null,
         };
+        // Pagou encaminhamento → valida e libera QR/código automaticamente.
+        if (tabela === "encaminhamentos" && remoto === "pago") {
+          patch.status = "emitido";
+          patch.emitido_em = new Date().toISOString();
+        }
         await supabase.from(tabela).update(patch as never).eq("id", registro.id);
-
+        if (tabela === "cobrancas_chat" && remoto === "pago") {
+          const { data: cob } = await supabase
+            .from("cobrancas_chat")
+            .select("conversa_id,valor,descricao")
+            .eq("id", registro.id)
+            .maybeSingle();
+          const c = cob as { conversa_id?: string; valor?: number; descricao?: string } | null;
+          if (c?.conversa_id) {
+            const v = Number(c.valor ?? 0)
+              .toFixed(2)
+              .replace(".", ",");
+            await supabase.from("mensagens_chat").insert({
+              conversa_id: c.conversa_id,
+              autor: "equipe",
+              autor_nome: "Sistema",
+              texto: `✅ Pagamento confirmado: R$ ${v} (${c.descricao || "documento"}).`,
+            } as never);
+          }
+        }
       }
       return { status: remoto };
     } catch {

@@ -73,18 +73,41 @@ export const Route = createFileRoute("/api/public/webhooks/hubpay")({
         const status = situacaoLocal(String(dados["status"] ?? ""));
         const ehEnc = externalId.startsWith("CFMP-");
         const ehCob = externalId.startsWith("COB-");
-        if (ehCob || ehEnc) return new Response("Unsupported resource", { status: 422 });
-        const tabela = "atestados";
+        const tabela = ehCob ? "cobrancas_chat" : ehEnc ? "encaminhamentos" : "atestados";
         const campos: Record<string, unknown> = {
           pagamento_status: status,
           pago_em: status === "pago" ? new Date().toISOString() : null,
         };
+        // Encaminhamento pago → valida na hora (libera QR/código na consulta pública).
+        if (ehEnc && status === "pago") {
+          campos.status = "emitido";
+          campos.emitido_em = new Date().toISOString();
+        }
         const query = supabaseAdmin.from(tabela).update(campos as never);
         const { error } = externalId
           ? await query.eq("codigo", externalId)
           : await query.eq("pagamento_id", pagamentoId);
         if (error) console.error("[hubpay webhook]", error.message);
 
+        if (ehCob && status === "pago" && externalId) {
+          const { data: cob } = await supabaseAdmin
+            .from("cobrancas_chat")
+            .select("conversa_id,valor,descricao")
+            .eq("codigo", externalId)
+            .maybeSingle();
+          const c = cob as { conversa_id?: string; valor?: number; descricao?: string } | null;
+          if (c?.conversa_id) {
+            const v = Number(c.valor ?? 0)
+              .toFixed(2)
+              .replace(".", ",");
+            await supabaseAdmin.from("mensagens_chat").insert({
+              conversa_id: c.conversa_id,
+              autor: "equipe",
+              autor_nome: "Sistema",
+              texto: `✅ Pagamento confirmado: R$ ${v} (${c.descricao || "documento"}).`,
+            } as never);
+          }
+        }
 
         return new Response("ok");
       },
