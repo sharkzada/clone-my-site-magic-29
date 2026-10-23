@@ -82,6 +82,7 @@ import { OperadoresPainel } from "@/components/admin/OperadoresPainel";
 import { ChatEquipe } from "@/components/admin/ChatEquipe";
 import { SaquesPainel } from "@/components/admin/SaquesPainel";
 import { EncaminhamentosPainel } from "@/components/admin/EncaminhamentosPainel";
+import { AvisosCrmPainel } from "@/components/admin/AvisosCrmPainel";
 import { useModeloPorId, MODELO_PADRAO, PLACEHOLDERS } from "@/lib/modelos";
 import { useNomesOperadores } from "@/lib/operadores";
 
@@ -380,6 +381,7 @@ const ABAS = [
   { chave: "encaminhamentos", rotulo: "Documentos (editar)" },
   { chave: "operadores", rotulo: "Operadores" },
   { chave: "chat", rotulo: "Chat" },
+  { chave: "avisos", rotulo: "Avisos CRM" },
   { chave: "acessos", rotulo: "Acessos" },
 ] as const;
 
@@ -661,7 +663,8 @@ function Painel({
           {ABAS.filter(
             ({ chave }) =>
               (!ABAS_DONO.includes(chave) || podeVerOperadores) &&
-              (chave !== "operadores" || podeVerOperadores || ehOperador),
+              (chave !== "operadores" || podeVerOperadores || ehOperador) &&
+              (chave !== "avisos" || ehAdmin),
           ).map(({ chave, rotulo }) => (
             <button
               key={chave}
@@ -713,6 +716,7 @@ function Painel({
           <OperadoresPainel restrito={!podeVerOperadores} />
         )}
         {aba === "chat" && <ChatEquipe />}
+        {aba === "avisos" && ehAdmin && <AvisosCrmPainel />}
         {aba === "saques" && ehAdmin && podeVerOperadores && <SaquesPainel />}
         {aba === "acessos" && ehAdmin && podeVerOperadores && <Acessos />}
 

@@ -592,22 +592,6 @@ export function ChatAtendimento({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [iniciarTick, iniciarTipo]);
 
-  // Modal no celular: trava o scroll da página atrás.
-  useEffect(() => {
-    if (!embutido) return;
-    const mq = window.matchMedia("(max-width: 639px)");
-    const aplicar = () => {
-      if (mq.matches) document.body.style.overflow = "hidden";
-      else document.body.style.overflow = "";
-    };
-    aplicar();
-    mq.addEventListener("change", aplicar);
-    return () => {
-      mq.removeEventListener("change", aplicar);
-      document.body.style.overflow = "";
-    };
-  }, [embutido]);
-
   if (
     !embutido &&
     (caminho.startsWith("/pipa") ||
@@ -624,51 +608,72 @@ export function ChatAtendimento({
     setAberto(false);
   }
 
-  // No celular (embutido na conta): modal tela cheia. No desktop embutido: card alto.
+  // Embutido na conta (app): ocupa a área acima da nav inferior. Flutuante: card WhatsApp.
   const painelClasse = embutido
-    ? "h-[100dvh] w-full rounded-none sm:h-[min(720px,85dvh)] sm:max-h-[820px] sm:rounded-3xl sm:shadow-sm"
+    ? "h-full min-h-0 w-full rounded-none"
     : "h-[min(680px,calc(100dvh-2rem))] w-[min(420px,calc(100vw-1rem))] rounded-3xl shadow-2xl";
 
   const painel = (
-    <div className={`flex flex-col overflow-hidden bg-background ${painelClasse}`}>
-      <div className="flex items-center gap-3 bg-deep px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-deep-foreground">
-        <div className="flex size-10 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
-          {(operador ?? "A").slice(0, 1).toUpperCase()}
+    <div className={`flex flex-col overflow-hidden bg-[#0b141a] ${painelClasse}`}>
+      <div className="flex items-center gap-3 bg-[#075e54] px-3 py-2.5 pt-[max(0.65rem,env(safe-area-inset-top))] text-white shadow-md">
+        {embutido && (
+          <button
+            type="button"
+            onClick={fecharChat}
+            aria-label="Voltar"
+            className="grid size-9 place-items-center rounded-full hover:bg-white/10"
+          >
+            <ChevronLeft className="size-6" />
+          </button>
+        )}
+        <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#128c7e] text-sm font-bold ring-2 ring-white/20">
+          <span aria-hidden>{(operador ?? "VD").slice(0, 2).toUpperCase()}</span>
         </div>
-        <div className="mr-auto leading-tight">
-          <p className="font-semibold">{operador ?? "Atendimento ValidDoc"}</p>
-          <p className="text-xs opacity-80">{aguardando ? "você está na fila · aguarde o atendente" : "online · responde em minutos"}</p>
+        <div className="mr-auto min-w-0 leading-tight">
+          <p className="truncate font-semibold">{operador ?? "ValidDoc · Atendimento"}</p>
+          <p className="truncate text-[11px] text-white/80">
+            {aguardando ? "na fila · aguarde o atendente" : "online agora"}
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={fecharChat}
-          aria-label="Sair do chat"
-          className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
-        >
-          <LogOut className="size-3.5" />
-          Sair
-        </button>
+        {!embutido && (
+          <button
+            type="button"
+            onClick={fecharChat}
+            aria-label="Sair do chat"
+            className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
+          >
+            <LogOut className="size-3.5" />
+            Sair
+          </button>
+        )}
       </div>
-      <div className="relative grid grid-cols-2 gap-1 border-b border-border bg-background p-1.5">
+      <div className="relative grid grid-cols-2 gap-1 border-b border-white/5 bg-[#1f2c34] p-1.5">
         {([["atestado", "Solicitar", FileText], ["suporte", "Suporte médico", Headset]] as const).map(([c, rot, Ic]) => (
           <button
             key={c}
             onClick={() => { marcarArraste(); trocarCanal(c); }}
-            className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${abaAtiva === c ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+            className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${abaAtiva === c ? "bg-[#00a884] text-white" : "text-white/60"}`}
           >
             <Ic className="size-3.5" /> {rot}
           </button>
         ))}
         <ChevronLeft
           aria-hidden
-          className={`anim-setinha-esq pointer-events-none absolute left-1 top-1/2 size-4 text-muted-foreground transition-opacity ${abaAtiva === "suporte" ? "opacity-70" : "opacity-0"}`}
+          className={`anim-setinha-esq pointer-events-none absolute left-1 top-1/2 size-4 text-white/50 transition-opacity ${abaAtiva === "suporte" ? "opacity-70" : "opacity-0"}`}
         />
         <ChevronRight
           aria-hidden
-          className={`anim-setinha-dir pointer-events-none absolute right-1 top-1/2 size-4 text-muted-foreground transition-opacity ${abaAtiva === "atestado" ? "opacity-70" : "opacity-0"}`}
+          className={`anim-setinha-dir pointer-events-none absolute right-1 top-1/2 size-4 text-white/50 transition-opacity ${abaAtiva === "atestado" ? "opacity-70" : "opacity-0"}`}
         />
       </div>
-      <div className="relative flex-1 overflow-hidden bg-surface">
+      <div
+        className="relative flex-1 overflow-hidden"
+        style={{
+          backgroundColor: "#0b141a",
+          backgroundImage:
+            "url(\"data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/svg%3E\")",
+        }}
+      >
         <div
           ref={conversaRef}
           onPointerDown={arrastoInicio}
@@ -676,14 +681,14 @@ export function ChatAtendimento({
           onPointerUp={arrastoFim}
           onPointerCancel={arrastoFim}
           onDragStart={(e) => e.preventDefault()}
-          className={`h-full touch-pan-y space-y-2 overflow-y-auto px-3 py-4 ${dicaArraste ? "pt-9" : ""}`}
+          className={`h-full touch-pan-y space-y-1.5 overflow-y-auto px-3 py-3 ${dicaArraste ? "pt-9" : ""}`}
           style={{ transform: `translateX(${dxArrasto(arrasto) * 0.45}px)`, transition: arrasto ? "none" : "transform 220ms ease" }}
         >
-        <div className="mx-auto w-fit rounded-lg bg-gold/20 px-3 py-1 text-center text-[11px] text-foreground">
-          Mensagens do atendimento oficial ValidDoc
+        <div className="mx-auto w-fit rounded-lg bg-[#182229] px-3 py-1 text-center text-[11px] text-[#8696a0]">
+          Atendimento oficial ValidDoc · criptografia ponta a ponta
         </div>
         {mensagensVisiveis.length === 0 && !roteiro && bot.length === 0 && (
-          <div className="max-w-[80%] rounded-2xl rounded-tl-sm bg-background px-3 py-2 text-sm shadow-sm">
+          <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-[#202c33] px-3 py-2 text-sm text-[#e9edef] shadow-sm">
             {canal === "suporte"
               ? "Olá! 👋 Aqui é o suporte médico ValidDoc. Um atendente responde em instantes e, se precisar, encaminha você para o médico."
               : canal === "encaminhamento"
@@ -695,30 +700,34 @@ export function ChatAtendimento({
           <div key={m.id} className="contents">
           {m.id === divisorId && (
             <div className="flex items-center gap-2 py-1" aria-label="Mensagens novas">
-              <div className="h-px flex-1 bg-primary/30" />
-              <span className="rounded-full bg-primary/10 px-3 py-0.5 text-[11px] font-semibold text-primary">✨ Mensagens novas</span>
-              <div className="h-px flex-1 bg-primary/30" />
+              <div className="h-px flex-1 bg-[#00a884]/40" />
+              <span className="rounded-full bg-[#00a884]/20 px-3 py-0.5 text-[11px] font-semibold text-[#00a884]">✨ Mensagens novas</span>
+              <div className="h-px flex-1 bg-[#00a884]/40" />
             </div>
           )}
           <div className={`flex ${m.autor === "paciente" ? "justify-end" : "justify-start"}`}>
             <div
-              className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm shadow-sm ${
+              className={`max-w-[82%] whitespace-pre-wrap rounded-2xl px-2.5 py-1.5 text-[14.5px] leading-snug shadow-sm ${
                 m.autor === "paciente"
-                  ? "rounded-tr-sm bg-primary text-primary-foreground"
-                  : "rounded-tl-sm bg-background text-foreground"
+                  ? "rounded-tr-sm bg-[#005c4b] text-[#e9edef]"
+                  : "rounded-tl-sm bg-[#202c33] text-[#e9edef]"
               }`}
             >
-{m.imagem && (
+              {m.imagem && (
                 <a href={m.imagem} target="_blank" rel="noreferrer" className="mb-1 block">
-                  <img src={m.imagem} alt="Foto enviada" className="max-h-64 w-full rounded-xl object-cover" />
+                  <img
+                    src={m.imagem}
+                    alt="Foto enviada"
+                    className="max-h-72 w-full rounded-xl object-cover"
+                  />
                 </a>
               )}
-              {m.anexo && <AnexoPdfChat anexo={m.anexo} escuro={m.autor === "equipe"} />}
+              {m.anexo && <AnexoPdfChat anexo={m.anexo} escuro />}
               {m.texto}
-              <span className="ml-2 inline-flex items-center gap-0.5 align-bottom text-[10px] opacity-70">
+              <span className="ml-2 inline-flex items-center gap-0.5 align-bottom text-[10px] text-white/45">
                 {hora(m.created_at)}
                 {m.autor === "paciente" && (
-                  <svg viewBox="0 0 18 10" className={`h-2.5 w-4 ${m.lida ? "text-sky-300" : "text-current opacity-60"}`} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-label={m.lida ? "Visualizada" : "Entregue"}>
+                  <svg viewBox="0 0 18 10" className={`h-2.5 w-4 ${m.lida ? "text-[#53bdeb]" : "text-current opacity-60"}`} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-label={m.lida ? "Visualizada" : "Entregue"}>
                     <path d="M1 5.5 3.5 8 8 2.5" />
                     <path d="M7 5.5 9.5 8 14 2.5" />
                   </svg>
@@ -730,20 +739,20 @@ export function ChatAtendimento({
         ))}
         {(roteiro || !atendido) && bot.length > 0 && (mensagensVisiveis.length > 0 || inicioNovaConversa) && (
           <div className="my-6 flex items-center gap-2" aria-label="Nova conversa">
-            <div className="h-px flex-1 bg-border" />
-            <span className="rounded-full bg-muted px-3 py-0.5 text-[11px] font-semibold text-muted-foreground">🆕 Nova solicitação</span>
-            <div className="h-px flex-1 bg-border" />
+            <div className="h-px flex-1 bg-white/10" />
+            <span className="rounded-full bg-[#182229] px-3 py-0.5 text-[11px] font-semibold text-[#8696a0]">🆕 Nova solicitação</span>
+            <div className="h-px flex-1 bg-white/10" />
           </div>
         )}
         {(roteiro || !atendido) && bot.map((b) =>
           b.texto.endsWith("\u0000") ? (
             <div key={b.id} className="flex justify-end">
-              <div className="max-w-[80%] rounded-2xl rounded-tr-sm bg-primary px-3 py-2 text-sm text-primary-foreground shadow-sm">
+              <div className="max-w-[82%] rounded-2xl rounded-tr-sm bg-[#005c4b] px-2.5 py-1.5 text-[14.5px] text-[#e9edef] shadow-sm">
                 {b.texto.slice(0, -1)}
               </div>
             </div>
           ) : (
-            <div key={b.id} className="max-w-[85%] rounded-2xl rounded-tl-sm bg-background px-3 py-2 text-sm shadow-sm">
+            <div key={b.id} className="max-w-[85%] rounded-2xl rounded-tl-sm bg-[#202c33] px-2.5 py-1.5 text-[14.5px] text-[#e9edef] shadow-sm">
               {b.texto}
               {b.acao === "formulario" &&
                 (operador ? (
@@ -992,13 +1001,13 @@ export function ChatAtendimento({
             setTexto("");
           } else void enviar(texto);
         }}
-        className="flex gap-2 border-t border-border bg-background p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]"
+        className="flex items-center gap-1.5 border-t border-white/5 bg-[#1f2c34] p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       >
         {pergunta?.multi ? (
           <button
             type="submit"
             disabled={enviando || quantidadeSelecionada === 0}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-base font-bold text-primary-foreground shadow-sm disabled:opacity-40"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#00a884] px-5 text-base font-bold text-white shadow-sm disabled:opacity-40"
           >
             Pronto ✓ {quantidadeSelecionada > 0 && `(${quantidadeSelecionada})`}
           </button>
@@ -1011,9 +1020,9 @@ export function ChatAtendimento({
           onClick={() => fotoRef.current?.click()}
           disabled={enviando}
           aria-label="Enviar foto"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border text-primary disabled:opacity-40"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full text-[#8696a0] disabled:opacity-40"
         >
-          <Camera className="size-4" />
+          <Camera className="size-5" />
         </button>
         <button
           type="button"
@@ -1021,16 +1030,16 @@ export function ChatAtendimento({
           disabled={enviando}
           aria-label="Enviar PDF"
           title="Enviar PDF"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border text-primary disabled:opacity-40"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full text-[#8696a0] disabled:opacity-40"
         >
-          <Paperclip className="size-4" />
+          <Paperclip className="size-5" />
         </button>
         {pergunta?.chave === "nascimento" ? (
           <input
             type="date"
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
-            className="flex-1 rounded-full border border-border bg-surface px-4 py-2 text-sm outline-none focus:border-primary [&::-webkit-calendar-picker-indicator]:opacity-60"
+            className="flex-1 rounded-full border-0 bg-[#2a3942] px-4 py-2.5 text-sm text-[#e9edef] outline-none placeholder:text-[#8696a0] [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-60"
           />
         ) : (
           <input
@@ -1038,13 +1047,13 @@ export function ChatAtendimento({
             onChange={(e) => setTexto(pergunta ? mascara(pergunta.chave, e.target.value) : e.target.value)}
             inputMode={pergunta && ["cpf", "telefone", "rg"].includes(pergunta.chave) ? "numeric" : undefined}
             placeholder={pergunta ? "Digite sua resposta" : "Digite uma mensagem"}
-            className="flex-1 rounded-full border border-border bg-surface px-4 py-2 text-sm outline-none focus:border-primary"
+            className="flex-1 rounded-full border-0 bg-[#2a3942] px-4 py-2.5 text-sm text-[#e9edef] outline-none placeholder:text-[#8696a0]"
           />
         )}
         <button
           disabled={enviando || !texto.trim()}
           aria-label="Enviar"
-          className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-40"
+          className="flex size-10 items-center justify-center rounded-full bg-[#00a884] text-white disabled:opacity-40"
         >
           <Send className="size-4" />
         </button>
@@ -1056,15 +1065,7 @@ export function ChatAtendimento({
 
   if (embutido)
     return (
-      <div
-        className="fixed inset-0 z-[90] flex flex-col bg-background sm:relative sm:inset-auto sm:z-auto sm:space-y-3 sm:bg-transparent"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Chat de atendimento"
-      >
-        <div className="hidden sm:block">
-          <AvisoNotificacoes />
-        </div>
+      <div className="flex h-full min-h-0 flex-col" role="region" aria-label="Chat de atendimento">
         {painel}
       </div>
     );

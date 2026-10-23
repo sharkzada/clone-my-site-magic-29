@@ -148,6 +148,13 @@
       "when": 1791008000000,
       "tag": "0020_encaminhamento_hospital",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1791009000000,
+      "tag": "0021_avisos_crm",
+      "breakpoints": true
     }
   ]
 }

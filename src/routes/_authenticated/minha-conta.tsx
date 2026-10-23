@@ -1,5 +1,17 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import {
+  Bell,
+  ClipboardList,
+  FileText,
+  Home,
+  Loader2,
+  LogOut,
+  MessageCircle,
+  Stethoscope,
+  UserRound,
+  Wallet,
+} from "lucide-react";
 import { notificar } from "@/lib/notificar";
 import { toast } from "sonner";
 import { AvisoNotificacoes } from "@/components/site/AvisoNotificacoes";
@@ -10,6 +22,11 @@ import { AtestadoAcoes } from "@/components/site/AtestadoContaItem";
 import { ChatAtendimento } from "@/components/site/ChatAtendimento";
 import { linkIndicacao, prepararContaCliente } from "@/lib/conta-cliente";
 import { MIN_DEBITO_SAQUE, MIN_SAQUE_PIX, TAXA_SAQUE_PIX, valorLiquidoSaque } from "@/lib/saque";
+import {
+  listarAvisosPaciente,
+  marcarAvisoLido,
+  type AvisoCrm,
+} from "@/lib/avisos-crm.functions";
 
 export const Route = createFileRoute("/_authenticated/minha-conta")({
   head: () => ({
@@ -55,15 +72,14 @@ const STATUS_SAQUE: Record<string, string> = {
   recusado: "Recusado (valor estornado)",
 };
 
-type Aba = "atestados" | "documentos" | "solicitar" | "chat" | "saques" | "afiliado";
+type Aba = "inicio" | "historico" | "solicitar" | "chat" | "avisos" | "saques" | "afiliado";
 
-const ABAS: { id: Aba; rotulo: string }[] = [
-  { id: "atestados", rotulo: "Histórico de atestados" },
-  { id: "documentos", rotulo: "Histórico de documentos" },
-  { id: "solicitar", rotulo: "Solicitar atestado" },
-  { id: "chat", rotulo: "Chat" },
-  { id: "saques", rotulo: "Saques" },
-  { id: "afiliado", rotulo: "Área do afiliado" },
+const NAV: { id: Aba; rotulo: string; Icon: typeof Home }[] = [
+  { id: "inicio", rotulo: "Início", Icon: Home },
+  { id: "historico", rotulo: "Histórico", Icon: ClipboardList },
+  { id: "solicitar", rotulo: "Solicitar", Icon: Stethoscope },
+  { id: "chat", rotulo: "Chat", Icon: MessageCircle },
+  { id: "avisos", rotulo: "Avisos", Icon: Bell },
 ];
 
 function rotuloCanalDoc(c: string) {
@@ -76,7 +92,8 @@ function Conta() {
   const navigate = useNavigate();
   const [conta, setConta] = useState<MinhaConta | null | undefined>(undefined);
   const [copiado, setCopiado] = useState(false);
-  const [aba, setAba] = useState<Aba>("atestados");
+  const [aba, setAba] = useState<Aba>("inicio");
+  const [avisos, setAvisos] = useState<AvisoCrm[]>([]);
   // Cada clique abre o chat e o robô já começa as perguntas.
   const [iniciarChatTick, setIniciarChatTick] = useState(0);
   const [iniciarChatTipo, setIniciarChatTipo] = useState<"padrao" | "encaminhamento" | "suporte_medico">("padrao");
@@ -104,6 +121,9 @@ function Conta() {
       .then(() => minhaConta())
       .then(setConta)
       .catch(() => setConta(null));
+    void listarAvisosPaciente()
+      .then(setAvisos)
+      .catch(() => setAvisos([]));
   }
 
   useEffect(carregar, []);
@@ -128,7 +148,7 @@ function Conta() {
           if (!nova) return;
           const k = chave(nova);
           if (assinatura.current !== null && k !== assinatura.current) {
-            notificar("Seu atestado está disponível", 'Abra a aba "Histórico de atestados" para ver.');
+            notificar("Seu atestado está disponível", 'Abra a aba "Histórico" para ver e baixar o PDF.');
             setConta(nova);
           }
           assinatura.current = k;
@@ -143,7 +163,15 @@ function Conta() {
     navigate({ to: "/auth", replace: true });
   }
 
-  if (conta === undefined) return <p className="p-10 text-center">Carregando…</p>;
+  const avisosNovos = avisos.filter((a) => !a.lido).length;
+
+  if (conta === undefined) {
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center bg-[#e8f5f1]">
+        <Loader2 className="size-8 animate-spin text-[#0d9488]" />
+      </div>
+    );
+  }
   if (conta === null)
     return (
       <p className="p-10 text-center">
@@ -155,202 +183,357 @@ function Conta() {
     );
 
   const link = linkIndicacao(conta.codigo);
+  const chatAberto = aba === "chat";
+
   return (
-    <main className="min-h-screen bg-surface px-4 py-8">
-      <div className="mx-auto max-w-3xl space-y-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <Link to="/" className="text-sm text-primary underline">
-            ← Início
-          </Link>
-          <h1 className="mr-auto text-2xl font-extrabold">Olá{conta.nome ? `, ${conta.nome}` : ""}</h1>
-          <button onClick={() => void sair()} className="rounded-xl border border-border px-4 py-2 text-sm">
-            Sair
-          </button>
-        </div>
-
-        <div className="flex items-center justify-between rounded-3xl bg-background p-5 shadow-sm">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Saldo disponível</p>
-            <p className="text-2xl font-extrabold text-primary">{brl(conta.saldo)}</p>
-          </div>
-          <div className="text-right text-xs text-muted-foreground">
-            <p>Total ganho</p>
-            <p className="text-base font-bold text-foreground">{brl(conta.ganhos.reduce((a, g) => a + g.valor, 0))}</p>
-          </div>
-        </div>
-
-        <AvisoNotificacoes />
-
-        <nav aria-label="Seções da conta" className="flex gap-2 overflow-x-auto pb-1">
-          {ABAS.map((t) => (
+    <div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col bg-[#e8f5f1] font-sans text-slate-900">
+      {!chatAberto && (
+        <header className="shrink-0 bg-gradient-to-br from-[#0f766e] to-[#115e59] px-4 pb-4 pt-[max(0.75rem,env(safe-area-inset-top))] text-white shadow-md">
+          <div className="flex items-center gap-3">
+            <div className="grid size-11 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25">
+              <Stethoscope className="size-5" />
+            </div>
+            <div className="mr-auto min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-teal-100/90">
+                ValidDoc · App
+              </p>
+              <h1 className="truncate text-lg font-bold leading-tight">
+                Olá{conta.nome ? `, ${conta.nome.split(" ")[0]}` : ""}
+              </h1>
+            </div>
             <button
-              key={t.id}
-              onClick={() => setAba(t.id)}
-              aria-current={aba === t.id ? "page" : undefined}
-              className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-                aba === t.id
-                  ? "bg-primary text-primary-foreground"
-                  : "border border-border bg-background text-muted-foreground hover:text-foreground"
-              }`}
+              type="button"
+              onClick={() => setAba("avisos")}
+              className="relative grid size-10 place-items-center rounded-full bg-white/10"
+              aria-label="Avisos"
             >
-              {t.rotulo}
+              <Bell className="size-5" />
+              {avisosNovos > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-slate-900">
+                  {avisosNovos}
+                </span>
+              )}
             </button>
-          ))}
-        </nav>
-
-        {aba === "atestados" && (
-          <section className="rounded-3xl bg-background p-6 shadow-sm">
-            <h2 className="text-lg font-bold">Meus atestados</h2>
-            {conta.atestados.length === 0 ? (
-              <div className="mt-4 rounded-2xl bg-surface p-5 text-center">
-                <p className="text-sm text-muted-foreground">Nenhum atestado ainda.</p>
-                <BotaoNovoAtestado
-                  onIniciar={novoAtestado}
-                  className="mt-3 inline-block rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
-                >
-                  Solicitar o primeiro
-                </BotaoNovoAtestado>
+            <button
+              type="button"
+              onClick={() => void sair()}
+              className="grid size-10 place-items-center rounded-full bg-white/10"
+              aria-label="Sair"
+            >
+              <LogOut className="size-4" />
+            </button>
+          </div>
+          {(aba === "inicio" || aba === "afiliado" || aba === "saques") && (
+            <div className="mt-4 flex items-end justify-between rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-white/15">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-100/80">Saldo</p>
+                <p className="text-2xl font-extrabold">{brl(conta.saldo)}</p>
               </div>
-            ) : (
-              <ul className="mt-3 divide-y divide-border">
-                {conta.atestados.map((a) => (
-                  <li key={a.codigo} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-                    <span className="font-mono font-bold">{a.codigo}</span>
-                    <span className="text-muted-foreground">{new Date(a.created_at).toLocaleDateString("pt-BR")}</span>
-                    <span>{a.dias} dia(s)</span>
-                    <span className="mr-auto">{brl(a.valor)}</span>
-                    {a.pagamento_status === "pago" ? (
-                      <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
-                        Pago
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-gold px-2 py-0.5 text-xs font-semibold text-gold-foreground">
-                        Aguardando pagamento
-                      </span>
-                    )}
-                    <AtestadoAcoes codigo={a.codigo} pago={a.pagamento_status === "pago"} onPago={carregar} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+              <button
+                type="button"
+                onClick={() => setAba("saques")}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-teal-800"
+              >
+                <Wallet className="size-3.5" /> Sacar
+              </button>
+            </div>
+          )}
+        </header>
+      )}
+
+      <main
+        className={`min-h-0 flex-1 ${chatAberto ? "overflow-hidden" : "overflow-y-auto px-3 pb-24 pt-3"}`}
+      >
+        {!chatAberto && (
+          <div className="mb-3">
+            <AvisoNotificacoes />
+          </div>
         )}
 
-        {aba === "documentos" && (
-          <section className="rounded-3xl bg-background p-6 shadow-sm">
-            <h2 className="text-lg font-bold">Histórico de solicitações de documentos</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Aparece aqui quando o médico finaliza o atendimento (receita, encaminhamento, laudo, PDF…).
-            </p>
-            {(conta.documentos ?? []).length === 0 ? (
-              <p className="mt-6 text-sm text-muted-foreground">
-                Nenhuma solicitação finalizada ainda. Quando o atendimento for concluído, o registro fica salvo nesta
-                aba.
-              </p>
-            ) : (
-              <ul className="mt-4 divide-y divide-border">
-                {(conta.documentos ?? []).map((d) => (
-                  <li key={d.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-                    <div className="mr-auto min-w-0">
-                      <p className="font-semibold">{d.titulo}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {rotuloCanalDoc(d.canal)}
-                        {d.codigo_ref ? ` · ${d.codigo_ref}` : ""}
-                        {" · "}
-                        {new Date(d.finalizada_em).toLocaleString("pt-BR")}
-                      </p>
-                    </div>
-                    <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-                      Finalizado
-                    </span>
-                    {d.tem_pdf && d.pdf_anexo && (
-                      <a
-                        href={d.pdf_anexo}
-                        download="documento.pdf"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="rounded-full border border-border px-3 py-1.5 text-xs font-semibold"
-                      >
-                        Baixar PDF
-                      </a>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+        {aba === "inicio" && (
+          <div className="space-y-3">
+            <section className="rounded-2xl bg-white p-4 shadow-sm">
+              <p className="text-sm font-bold text-slate-800">O que deseja fazer?</p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={novoAtestado}
+                  className="rounded-2xl bg-teal-700 px-3 py-4 text-left text-white"
+                >
+                  <FileText className="mb-2 size-5 opacity-90" />
+                  <p className="text-sm font-bold">Atestado</p>
+                  <p className="mt-0.5 text-[11px] text-teal-100">Pelo chat</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={novoEncaminhamento}
+                  className="rounded-2xl border border-teal-200 bg-teal-50 px-3 py-4 text-left"
+                >
+                  <ClipboardList className="mb-2 size-5 text-teal-700" />
+                  <p className="text-sm font-bold text-teal-900">Documento</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">Relatório / CFMP</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={abrirSuporteMedico}
+                  className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-4 text-left"
+                >
+                  <MessageCircle className="mb-2 size-5 text-slate-700" />
+                  <p className="text-sm font-bold">Suporte</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">Falar agora</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAba("historico")}
+                  className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-4 text-left"
+                >
+                  <ClipboardList className="mb-2 size-5 text-slate-700" />
+                  <p className="text-sm font-bold">Histórico</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">Baixar PDF</p>
+                </button>
+              </div>
+            </section>
+
+            <section className="rounded-2xl bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-bold">Últimos atestados</p>
+                <button type="button" onClick={() => setAba("historico")} className="text-xs font-semibold text-teal-700">
+                  Ver todos
+                </button>
+              </div>
+              {conta.atestados.length === 0 ? (
+                <p className="mt-3 text-sm text-slate-500">Nenhum ainda. Solicite pelo chat.</p>
+              ) : (
+                <ul className="mt-2 divide-y divide-slate-100">
+                  {conta.atestados.slice(0, 3).map((a) => (
+                    <li key={a.codigo} className="flex items-center gap-2 py-2.5 text-sm">
+                      <div className="mr-auto min-w-0">
+                        <p className="truncate font-mono text-xs font-bold">{a.codigo}</p>
+                        <p className="text-[11px] text-slate-500">
+                          {new Date(a.created_at).toLocaleDateString("pt-BR")} · {a.dias} dia(s)
+                        </p>
+                      </div>
+                      <AtestadoAcoes codigo={a.codigo} pago={a.pagamento_status === "pago"} onPago={carregar} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setAba("afiliado")}
+                className="flex flex-1 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-3 text-left text-sm font-semibold shadow-sm"
+              >
+                <UserRound className="size-4 text-teal-700" /> Afiliado
+              </button>
+              <button
+                type="button"
+                onClick={() => setAba("saques")}
+                className="flex flex-1 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-3 text-left text-sm font-semibold shadow-sm"
+              >
+                <Wallet className="size-4 text-teal-700" /> Saques
+              </button>
+            </div>
+          </div>
+        )}
+
+        {aba === "historico" && (
+          <div className="space-y-3">
+            <section className="rounded-2xl bg-white p-4 shadow-sm">
+              <h2 className="text-base font-bold">Atestados</h2>
+              {conta.atestados.length === 0 ? (
+                <div className="mt-3 rounded-xl bg-slate-50 p-4 text-center">
+                  <p className="text-sm text-slate-500">Nenhum atestado ainda.</p>
+                  <BotaoNovoAtestado
+                    onIniciar={novoAtestado}
+                    className="mt-3 inline-block rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white"
+                  >
+                    Solicitar agora
+                  </BotaoNovoAtestado>
+                </div>
+              ) : (
+                <ul className="mt-2 divide-y divide-slate-100">
+                  {conta.atestados.map((a) => (
+                    <li key={a.codigo} className="flex flex-wrap items-center gap-2 py-3 text-sm">
+                      <div className="mr-auto min-w-0">
+                        <p className="font-mono text-xs font-bold">{a.codigo}</p>
+                        <p className="text-[11px] text-slate-500">
+                          {new Date(a.created_at).toLocaleDateString("pt-BR")} · {a.dias} dia(s) · {brl(a.valor)}
+                        </p>
+                      </div>
+                      {a.pagamento_status === "pago" ? (
+                        <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                          Pago
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                          Aguardando Pix
+                        </span>
+                      )}
+                      <AtestadoAcoes codigo={a.codigo} pago={a.pagamento_status === "pago"} onPago={carregar} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="rounded-2xl bg-white p-4 shadow-sm">
+              <h2 className="text-base font-bold">Documentos finalizados</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Receita, encaminhamento, PDF do médico…</p>
+              {(conta.documentos ?? []).length === 0 ? (
+                <p className="mt-4 text-sm text-slate-500">Nenhuma solicitação finalizada ainda.</p>
+              ) : (
+                <ul className="mt-3 space-y-2">
+                  {(conta.documentos ?? []).map((d) => (
+                    <li
+                      key={d.id}
+                      className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-3 text-sm"
+                    >
+                      <div className="mr-auto min-w-0">
+                        <p className="font-semibold">{d.titulo}</p>
+                        <p className="text-[11px] text-slate-500">
+                          {rotuloCanalDoc(d.canal)}
+                          {d.codigo_ref ? ` · ${d.codigo_ref}` : ""}
+                          {" · "}
+                          {new Date(d.finalizada_em).toLocaleString("pt-BR")}
+                        </p>
+                      </div>
+                      {d.tem_pdf && d.pdf_anexo ? (
+                        <a
+                          href={d.pdf_anexo}
+                          download="documento.pdf"
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-teal-700 px-4 py-2 text-xs font-bold text-white shadow-sm"
+                        >
+                          <FileText className="size-3.5" /> Baixar PDF
+                        </a>
+                      ) : (
+                        <span className="rounded-full bg-slate-200 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+                          Sem PDF
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
         )}
 
         {aba === "solicitar" && (
-          <section className="rounded-3xl bg-background p-6 shadow-sm">
-            <h2 className="text-lg font-bold">O que você precisa?</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Tudo acontece pelo chat. Escolha uma opção — o suporte médico atende e, se for o caso, encaminha para o
-              médico.
-            </p>
-            <div className="mt-5 space-y-3">
+          <section className="rounded-2xl bg-white p-4 shadow-sm">
+            <h2 className="text-base font-bold">Solicitar atendimento</h2>
+            <p className="mt-1 text-sm text-slate-500">Escolha e o chat abre na etapa certa.</p>
+            <div className="mt-4 space-y-2.5">
               <button
                 type="button"
                 onClick={novoAtestado}
-                className="block w-full rounded-2xl bg-primary px-4 py-4 text-left shadow-sm"
+                className="block w-full rounded-2xl bg-teal-700 px-4 py-4 text-left text-white shadow-sm"
               >
-                <p className="text-sm font-bold text-primary-foreground">Solicitar atestado</p>
-                <p className="mt-0.5 text-xs text-primary-foreground/80">
-                  Robô faz as perguntas, gera Pix e libera o atestado com QR Code.
-                </p>
+                <p className="text-sm font-bold">Solicitar atestado</p>
+                <p className="mt-0.5 text-xs text-teal-100">Perguntas no chat · Pix · QR Code</p>
               </button>
               <button
                 type="button"
                 onClick={novoEncaminhamento}
-                className="block w-full rounded-2xl border-2 border-primary bg-primary/5 px-4 py-4 text-left"
+                className="block w-full rounded-2xl border-2 border-teal-600 bg-teal-50 px-4 py-4 text-left"
               >
-                <p className="text-sm font-bold text-primary">Solicitar encaminhamento</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Relatório médico (CFMP). Você informa nome, sexo e CPF; o suporte edita e o médico emite.
-                </p>
+                <p className="text-sm font-bold text-teal-900">Solicitar documento médico</p>
+                <p className="mt-0.5 text-xs text-slate-500">Relatório / encaminhamento / receita</p>
               </button>
               <button
                 type="button"
                 onClick={abrirSuporteMedico}
-                className="block w-full rounded-2xl border border-border bg-surface px-4 py-4 text-left"
+                className="block w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-left"
               >
-                <p className="text-sm font-bold text-foreground">Falar com suporte médico</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Conversa com o atendente. Depois do atendimento, ele pode encaminhar você para o médico.
-                </p>
+                <p className="text-sm font-bold">Falar com suporte médico</p>
+                <p className="mt-0.5 text-xs text-slate-500">Atendente humano no chat</p>
               </button>
             </div>
           </section>
         )}
 
         {aba === "chat" && (
-          <ChatAtendimento
-            embutido
-            iniciarTick={iniciarChatTick}
-            iniciarTipo={iniciarChatTipo}
-            onSair={() => {
-              setAba("atestados");
-              carregar();
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-          />
+          <div className="h-[100dvh] max-h-[100dvh]">
+            <ChatAtendimento
+              embutido
+              iniciarTick={iniciarChatTick}
+              iniciarTipo={iniciarChatTipo}
+              onSair={() => {
+                setAba("inicio");
+                carregar();
+              }}
+            />
+          </div>
+        )}
+
+        {aba === "avisos" && (
+          <section className="space-y-3">
+            <h2 className="px-1 text-base font-bold">Avisos</h2>
+            {avisos.length === 0 ? (
+              <div className="rounded-2xl bg-white p-6 text-center shadow-sm">
+                <Bell className="mx-auto size-8 text-slate-300" />
+                <p className="mt-2 text-sm text-slate-500">Nenhum aviso por enquanto.</p>
+              </div>
+            ) : (
+              avisos.map((a) => (
+                <article
+                  key={a.id}
+                  className={`overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ${a.lido ? "ring-slate-100" : "ring-teal-300"}`}
+                >
+                  {a.imagem && (
+                    <img src={a.imagem} alt="" className="max-h-48 w-full object-cover" />
+                  )}
+                  <div className="p-4">
+                    <div className="flex items-start gap-2">
+                      <h3 className="mr-auto text-sm font-bold">{a.titulo}</h3>
+                      {!a.lido && (
+                        <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                          Novo
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{a.descricao}</p>
+                    <p className="mt-2 text-[11px] text-slate-400">
+                      {new Date(a.created_at).toLocaleString("pt-BR")}
+                    </p>
+                    {!a.lido && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void marcarAvisoLido({ data: { id: a.id } }).then(() =>
+                            setAvisos((xs) => xs.map((x) => (x.id === a.id ? { ...x, lido: true } : x))),
+                          )
+                        }
+                        className="mt-3 rounded-full bg-teal-700 px-3 py-1.5 text-xs font-bold text-white"
+                      >
+                        Marcar como lido
+                      </button>
+                    )}
+                  </div>
+                </article>
+              ))
+            )}
+          </section>
         )}
 
         {aba === "saques" && <SaqueSecao conta={conta} onAtualizado={carregar} />}
 
         {aba === "afiliado" && (
-          <section className="rounded-3xl bg-background p-6 shadow-sm">
-            <h2 className="text-lg font-bold">Indique e ganhe</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
+          <section className="rounded-2xl bg-white p-4 shadow-sm">
+            <h2 className="text-base font-bold">Indique e ganhe</h2>
+            <p className="mt-1 text-sm text-slate-500">
               Você ganha {brl(conta.valorIndicacao)} a cada atestado pago por quem se cadastrar pelo seu link. Use o
-              saldo como desconto a partir de {brl(conta.minimo)} ou saque via Pix a partir de {brl(MIN_SAQUE)}. A cada{" "}
-              {brl(MIN_SAQUE)} acumulados, você recebe mais {brl(TAXA_SAQUE)} para cobrir a taxa do saque.
+              saldo como desconto a partir de {brl(conta.minimo)} ou saque via Pix a partir de {brl(MIN_SAQUE)}.
             </p>
             <div className="mt-4 flex gap-2">
               <input
                 readOnly
                 value={link}
-                className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm"
+                className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
               />
               <button
                 onClick={() => {
@@ -358,48 +541,60 @@ function Conta() {
                   setCopiado(true);
                   setTimeout(() => setCopiado(false), 2000);
                 }}
-                className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+                className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white"
               >
                 {copiado ? "Copiado!" : "Copiar"}
               </button>
             </div>
-            <div className="mt-5 grid grid-cols-3 gap-3 text-center">
-              <div className="rounded-2xl bg-surface p-4">
-                <p className="text-xs text-muted-foreground">Saldo disponível</p>
-                <p className="text-xl font-extrabold text-primary">{brl(conta.saldo)}</p>
+            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl bg-slate-50 p-3">
+                <p className="text-[10px] text-slate-500">Saldo</p>
+                <p className="text-sm font-extrabold text-teal-700">{brl(conta.saldo)}</p>
               </div>
-              <div className="rounded-2xl bg-surface p-4">
-                <p className="text-xs text-muted-foreground">Indicados</p>
-                <p className="text-xl font-extrabold">{conta.indicados}</p>
+              <div className="rounded-xl bg-slate-50 p-3">
+                <p className="text-[10px] text-slate-500">Indicados</p>
+                <p className="text-sm font-extrabold">{conta.indicados}</p>
               </div>
-              <div className="rounded-2xl bg-surface p-4">
-                <p className="text-xs text-muted-foreground">Total ganho</p>
-                <p className="text-xl font-extrabold">{brl(conta.ganhos.reduce((a, g) => a + g.valor, 0))}</p>
+              <div className="rounded-xl bg-slate-50 p-3">
+                <p className="text-[10px] text-slate-500">Ganho</p>
+                <p className="text-sm font-extrabold">
+                  {brl(conta.ganhos.reduce((a, g) => a + g.valor, 0))}
+                </p>
               </div>
             </div>
-            <h3 className="mt-6 text-base font-bold">Seus indicados</h3>
-            {conta.indicadosLista.length === 0 ? (
-              <p className="mt-2 text-sm text-muted-foreground">Ninguém se cadastrou pelo seu link ainda.</p>
-            ) : (
-              <ul className="mt-2 divide-y divide-border">
-                {conta.indicadosLista.map((i, n) => (
-                  <li key={n} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-                    <span className="font-semibold">{i.nome}</span>
-                    <span className="mr-auto text-muted-foreground">
-                      desde {new Date(i.desde).toLocaleDateString("pt-BR")}
-                    </span>
-                    <span className="text-muted-foreground">
-                      {i.atestados} atestado(s) · {i.pedidos} pedido(s) pago(s)
-                    </span>
-                    <span className="font-bold text-primary">{brl(i.ganho)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </section>
         )}
-      </div>
-    </main>
+      </main>
+
+      {!chatAberto && (
+        <nav
+          aria-label="Navegação do app"
+          className="fixed bottom-0 left-1/2 z-40 w-full max-w-lg -translate-x-1/2 border-t border-teal-900/10 bg-white/95 px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1 shadow-[0_-8px_24px_rgba(15,118,110,0.08)] backdrop-blur"
+        >
+          <div className="grid grid-cols-5">
+            {NAV.map(({ id, rotulo, Icon }) => {
+              const ativo = aba === id || (id === "inicio" && (aba === "saques" || aba === "afiliado"));
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setAba(id)}
+                  className={`relative flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[10px] font-semibold ${
+                    ativo ? "text-teal-700" : "text-slate-400"
+                  }`}
+                >
+                  <Icon className={`size-5 ${ativo ? "stroke-[2.25]" : ""}`} />
+                  {rotulo}
+                  {id === "avisos" && avisosNovos > 0 && (
+                    <span className="absolute right-2 top-1 size-2 rounded-full bg-amber-400" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+    </div>
   );
 }
 
