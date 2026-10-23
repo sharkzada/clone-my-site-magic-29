@@ -84,6 +84,7 @@ import { SaquesPainel } from "@/components/admin/SaquesPainel";
 import { EncaminhamentosPainel } from "@/components/admin/EncaminhamentosPainel";
 import { AvisosCrmPainel } from "@/components/admin/AvisosCrmPainel";
 import { CuponsPainel } from "@/components/admin/CuponsPainel";
+import { ComoUsarPainel } from "@/components/admin/ComoUsarPainel";
 import { useModeloPorId, MODELO_PADRAO, PLACEHOLDERS } from "@/lib/modelos";
 import { useNomesOperadores } from "@/lib/operadores";
 
@@ -368,6 +369,7 @@ const STATUS_CORES: Record<AtestadoStatus, string> = {
 };
 
 const ABAS = [
+  { chave: "como-usar", rotulo: "Como usar o painel" },
   { chave: "chat", rotulo: "Chat CRM" },
   { chave: "atestados", rotulo: "Atestados" },
   { chave: "solicitados", rotulo: "Pendentes" },
@@ -430,7 +432,7 @@ function Painel({
   const [copiarAoAbrir, setCopiarAoAbrir] = useState(false);
   const [criando, setCriando] = useState(false);
   const [aviso, setAviso] = useState("");
-  const [aba, setAba] = useState<AbaChave>("chat");
+  const [aba, setAba] = useState<AbaChave>("como-usar");
   const nomesOperadores = useNomesOperadores();
   // Área de operadores guarda credenciais bancárias: só o dono do sistema enxerga.
   const podeVerOperadores = email.trim().toLowerCase() === DONO_OPERADORES;
@@ -738,6 +740,7 @@ function Painel({
         {aba === "operadores" && (podeVerOperadores || ehOperador) && (
           <OperadoresPainel restrito={!podeVerOperadores} />
         )}
+        {aba === "como-usar" && <ComoUsarPainel ehAdmin={ehAdmin} />}
         {aba === "chat" && <ChatEquipe />}
         {aba === "avisos" && ehAdmin && <AvisosCrmPainel />}
         {aba === "cupons" && ehAdmin && <CuponsPainel />}

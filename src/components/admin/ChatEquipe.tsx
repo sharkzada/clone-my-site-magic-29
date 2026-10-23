@@ -331,6 +331,11 @@ export function ChatEquipe() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2">
                     <span className="truncate font-semibold text-slate-800">{c.nome}</span>
+                    {c.nome.startsWith("[EXEMPLO]") && (
+                      <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-800">
+                        Treino
+                      </span>
+                    )}
                     <span className="ml-auto shrink-0 text-[10px] text-slate-400">
                       {c.aguardando
                         ? tempoEspera(c.atendente_pedido_em)
