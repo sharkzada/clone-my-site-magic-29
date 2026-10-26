@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { clienteAdmin } from "./atestados.server";
+import { ehCodigoEncaminhamento } from "./codigo-documento";
 
 type LinhaAtestado = {
   id: string;
@@ -112,8 +113,8 @@ export const gerarPix = createServerFn({ method: "POST" })
       };
     }
 
-    // Encaminhamento (CFMP-…) ou atestado
-    const ehEnc = data.codigo.startsWith("CFMP-");
+    // Encaminhamento (CFMP-RM/EM/RC/EX-…) — atestado usa CFMP-AT-…
+    const ehEnc = ehCodigoEncaminhamento(data.codigo);
     if (ehEnc) {
       const { data: linha } = await supabase
         .from("encaminhamentos")
@@ -283,7 +284,7 @@ export const statusPagamento = createServerFn({ method: "POST" })
     const supabase = await clienteAdmin();
     const tabela = data.codigo.startsWith("COB-")
       ? "cobrancas_chat"
-      : data.codigo.startsWith("CFMP-")
+      : ehCodigoEncaminhamento(data.codigo)
         ? "encaminhamentos"
         : "atestados";
     const { data: linha } = await supabase

@@ -357,8 +357,9 @@ export const vincularAtestado = createServerFn({ method: "POST" })
   .inputValidator((input: { codigo: string }) => ({
     codigo: String(input.codigo ?? "")
       .trim()
-      .slice(0, 16)
-      .toUpperCase(),
+      .slice(0, 40)
+      .toUpperCase()
+      .replace(/\s+/g, ""),
   }))
   .handler(async ({ data, context }) => {
     const supabase = await clienteAdmin();
@@ -400,8 +401,9 @@ export const aplicarCredito = createServerFn({ method: "POST" })
   .inputValidator((input: { codigo: string }) => ({
     codigo: String(input.codigo ?? "")
       .trim()
-      .slice(0, 16)
-      .toUpperCase(),
+      .slice(0, 40)
+      .toUpperCase()
+      .replace(/\s+/g, ""),
   }))
   .handler(async ({ data, context }) => {
     const supabase = await clienteAdmin();
@@ -598,8 +600,9 @@ export const meuAtestado = createServerFn({ method: "POST" })
   .inputValidator((input: { codigo: string }) => ({
     codigo: String(input?.codigo ?? "")
       .trim()
-      .slice(0, 16)
-      .toUpperCase(),
+      .slice(0, 40)
+      .toUpperCase()
+      .replace(/\s+/g, ""),
   }))
   .handler(async ({ data, context }) => {
     const supabase = await clienteAdmin();

@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { clienteAdmin, exigirAdmin, exigirEquipe } from "./atestados.server";
+import { gerarCodigoAtestado } from "./codigo-documento";
 import { cpfValido } from "./formato";
 
 type ModeloLinha = Database["public"]["Tables"]["modelos_atestado"]["Row"];
@@ -105,6 +106,17 @@ export const criarAtestado = createServerFn({ method: "POST" })
       registro["medico_crm"] = MEDICO_PADRAO.medico_crm;
       registro["medico_uf"] = MEDICO_PADRAO.medico_uf;
     }
+    let codigo = gerarCodigoAtestado();
+    for (let i = 0; i < 5; i++) {
+      const { data: existe } = await supabase
+        .from("atestados")
+        .select("id")
+        .eq("codigo", codigo)
+        .maybeSingle();
+      if (!existe) break;
+      codigo = gerarCodigoAtestado();
+    }
+    registro["codigo"] = codigo;
     const { data: linha, error } = await supabase
       .from("atestados")
       .insert(registro as never)
@@ -112,7 +124,7 @@ export const criarAtestado = createServerFn({ method: "POST" })
       .single();
     if (error)
       throw new Error(`Não foi possível registrar a solicitação. ${error.message ?? ""}`.trim());
-    const codigo = (linha as { codigo: string }).codigo;
+    codigo = (linha as { codigo: string }).codigo;
     const { registrarLog } = await import("./logs.server");
     await registrarLog({
       evento: "atestado.solicitado",
@@ -131,7 +143,7 @@ export const criarAtestado = createServerFn({ method: "POST" })
 export const atualizarSolicitacao = createServerFn({ method: "POST" })
   .inputValidator(
     (input: { codigo: string; extras?: string[]; valor?: number; cid?: string; dias?: number }) => ({
-      codigo: String(input.codigo ?? "").trim().slice(0, 12),
+      codigo: String(input.codigo ?? "").trim().slice(0, 40).toUpperCase(),
       extras: (input.extras ?? []).slice(0, 10).map((s) => String(s).slice(0, 40)),
       valor: Math.min(9999, Math.max(0, Number(input.valor) || 0)),
       cid: typeof input.cid === "string" ? input.cid.trim().slice(0, 12) : "",
@@ -159,7 +171,7 @@ export const atualizarSolicitacao = createServerFn({ method: "POST" })
 // garantindo que ele apareça imediatamente na aba Pendentes para atendimento.
 export const marcarAguardandoPagamento = createServerFn({ method: "POST" })
   .inputValidator((input: { codigo: string }) => ({
-    codigo: String(input.codigo ?? "").trim().slice(0, 16).toUpperCase(),
+    codigo: String(input.codigo ?? "").trim().slice(0, 40).toUpperCase(),
   }))
   .handler(async ({ data }) => {
     if (!data.codigo) throw new Error("Código inválido.");
@@ -186,8 +198,9 @@ export const consultarAtestado = createServerFn({ method: "GET" })
   .inputValidator((input: { codigo: string }) => ({
     codigo: String(input.codigo ?? "")
       .trim()
-      .slice(0, 16)
-      .toUpperCase(),
+      .slice(0, 40)
+      .toUpperCase()
+      .replace(/\s+/g, ""),
   }))
   .handler(async ({ data }) => {
     const supabase = await clienteAdmin();

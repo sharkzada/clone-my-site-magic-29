@@ -172,13 +172,17 @@ export function AtestadoDocumento({
 
   return (
     <div
-      className="atestado-documento relative w-full overflow-hidden bg-white text-black"
+      className="atestado-documento relative w-full overflow-visible bg-white text-black"
       style={{
         containerType: "inline-size",
-        aspectRatio: "210 / 297",
+        // Altura mínima A4; cresce se o texto for longo.
+        minHeight: "calc(100cqw * 297 / 210)",
+        height: "auto",
+        display: "flex",
+        flexDirection: "column",
         fontFamily: "Arial, Helvetica, sans-serif",
         boxSizing: "border-box",
-        padding: "6% 6.5% 4.5%",
+        padding: "5.5% 6.5% 5%",
         color: "#000",
       }}
     >
@@ -235,7 +239,15 @@ export function AtestadoDocumento({
         </div>
       )}
 
-      <div className="relative z-10" style={{ height: "100%" }}>
+      <div
+        className="relative z-10"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          flex: 1,
+          minHeight: 0,
+        }}
+      >
       {/* Título — mesma matriz do encaminhamento */}
       <div style={{ display: "flex", justifyContent: "center", marginBottom: "3.5cqw" }}>
         <div
@@ -363,13 +375,11 @@ export function AtestadoDocumento({
         </div>
       )}
 
-      {/* Rodapé — mesma matriz do encaminhamento */}
+      {/* Rodapé no fluxo (não absolute) — evita PDF/visual cortados embaixo */}
       <div
         style={{
-          position: "absolute",
-          left: "6.5%",
-          right: "6.5%",
-          bottom: "4%",
+          marginTop: "auto",
+          paddingTop: "4cqw",
           display: "flex",
           alignItems: "flex-end",
           gap: "1.8cqw",
@@ -470,11 +480,13 @@ export function AtestadoDocumento({
             style={{
               ...linha,
               marginTop: "0.65cqw",
-              fontSize: "1.85cqw",
+              fontSize: dados.codigo.length > 12 ? "1.35cqw" : "1.85cqw",
               fontWeight: 700,
-              letterSpacing: "0.03em",
+              letterSpacing: "0.02em",
               textAlign: "center",
-              lineHeight: 1.1,
+              lineHeight: 1.15,
+              wordBreak: "break-all",
+              maxWidth: "100%",
             }}
           >
             {dados.codigo}

@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ConsultaBuscaForm } from "@/components/encaminhamento/ConsultaPublicaShell";
+import { ehCodigoEncaminhamento } from "@/lib/codigo-documento";
 
 export const Route = createFileRoute("/validar/")({
   head: () => ({
@@ -30,7 +31,7 @@ function Consulta() {
     <ConsultaBuscaForm
       placeholder="Código do atestado ou CFMP-…"
       onConsultar={(limpo) => {
-        if (limpo.startsWith("CFMP-") || limpo.includes("-RM-")) {
+        if (ehCodigoEncaminhamento(limpo)) {
           void navigate({ to: "/consulta-documento/$codigo", params: { codigo: limpo } });
           return;
         }

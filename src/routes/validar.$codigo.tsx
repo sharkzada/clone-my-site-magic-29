@@ -162,7 +162,7 @@ function Validacao() {
         </div>
         <div
           id="atestado-pdf-area"
-          className="mx-auto w-full max-w-lg overflow-hidden bg-white shadow-md ring-1 ring-black/10"
+          className="mx-auto w-full max-w-lg overflow-visible bg-white shadow-md ring-1 ring-black/10"
         >
           <AtestadoDocumento dados={docDados} previa={false} validado modelo={modelo} />
         </div>

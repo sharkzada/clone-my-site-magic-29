@@ -167,7 +167,7 @@ export function PreviaRelatorio({
 
       <div
         ref={ref}
-        className="mx-auto w-full max-w-md overflow-hidden bg-white shadow-md ring-1 ring-black/10"
+        className="mx-auto w-full max-w-md overflow-visible bg-white shadow-md ring-1 ring-black/10"
       >
         <RelatorioMedicoDocumento
           dados={dados}

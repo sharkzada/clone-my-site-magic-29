@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clienteAdmin, exigirEquipe } from "./atestados.server";
+import { gerarCodigoAtestado } from "./codigo-documento";
 
 export type PacienteEncontrado = { user_id: string; nome: string; email: string; cpf: string | null };
 
@@ -151,9 +152,20 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
     const emitido = p.emitidoEm ? new Date(p.emitidoEm) : new Date();
     const pago = data.pago;
     const valor = data.valor;
+    let codigoNovo = gerarCodigoAtestado();
+    for (let i = 0; i < 5; i++) {
+      const { data: existe } = await db
+        .from("atestados")
+        .select("id")
+        .eq("codigo", codigoNovo)
+        .maybeSingle();
+      if (!existe) break;
+      codigoNovo = gerarCodigoAtestado();
+    }
     const { data: linha, error } = await db
       .from("atestados")
       .insert({
+        codigo: codigoNovo,
         paciente_nome: t(p.nome, 120),
         cpf: t(p.cpf, 20).replace(/\D/g, "") || null,
         nascimento: t(p.nascimento, 10) || null,

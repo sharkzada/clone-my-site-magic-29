@@ -1,3 +1,5 @@
+import { gerarCodigoCfmp } from "./codigo-documento";
+
 export type EncaminhamentoStatus = "pendente" | "emitido" | "cancelado";
 
 /** Únicos tipos da matriz CFM (fora o atestado automático). */
@@ -114,10 +116,7 @@ export function encaminhamentoDemo(): Encaminhamento {
 }
 
 export function gerarCodigoEncaminhamento() {
-  const alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let s = "";
-  for (let i = 0; i < 8; i++) s += alfabeto[Math.floor(Math.random() * alfabeto.length)];
-  return `CFMP-RM-${s}`;
+  return gerarCodigoCfmp("RM");
 }
 
 export function formatarDataBr(iso: string | null | undefined) {

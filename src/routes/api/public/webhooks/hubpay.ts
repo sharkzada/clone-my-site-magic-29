@@ -71,7 +71,8 @@ export const Route = createFileRoute("/api/public/webhooks/hubpay")({
         if (!externalId && !pagamentoId) return new Response("ok");
 
         const status = situacaoLocal(String(dados["status"] ?? ""));
-        const ehEnc = externalId.startsWith("CFMP-");
+        const { ehCodigoEncaminhamento } = await import("@/lib/codigo-documento");
+        const ehEnc = ehCodigoEncaminhamento(externalId);
         const ehCob = externalId.startsWith("COB-");
         const tabela = ehCob ? "cobrancas_chat" : ehEnc ? "encaminhamentos" : "atestados";
         const campos: Record<string, unknown> = {

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clienteAdmin, exigirAdmin, exigirEquipe } from "./atestados.server";
+import { ehCodigoEncaminhamento } from "./codigo-documento";
 
 export type Cupom = {
   id: string;
@@ -240,7 +241,7 @@ export const resgatarCupom = createServerFn({ method: "POST" })
 export const aplicarCupomPedido = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { pedidoCodigo: string; cupomCodigo?: string }) => ({
-    pedidoCodigo: limpar(input?.pedidoCodigo, 24).toUpperCase(),
+    pedidoCodigo: limpar(input?.pedidoCodigo, 40).toUpperCase(),
     cupomCodigo: limparCodigo(input?.cupomCodigo),
   }))
   .handler(async ({ data, context }) => {
@@ -318,7 +319,7 @@ export const aplicarCupomPedido = createServerFn({ method: "POST" })
     }
 
     const pct = Number(cupom.percentual);
-    const tabela = data.pedidoCodigo.startsWith("ENC") ? "encaminhamentos" : "atestados";
+    const tabela = ehCodigoEncaminhamento(data.pedidoCodigo) ? "encaminhamentos" : "atestados";
 
     // Um cupom por pedido — evita empilhar % até R$ 1.
     const { data: jaNoPedido } = await supabase

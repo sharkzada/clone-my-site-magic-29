@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { consultarEncaminhamento } from "@/lib/encaminhamentos.functions";
 import { consultarAtestado } from "@/lib/atestados.functions";
+import { ehCodigoAtestado } from "@/lib/codigo-documento";
 import { formatarDataBr, rotuloTipoDocumento, type Encaminhamento } from "@/lib/encaminhamento-tipos";
 import { formatarCpf } from "@/lib/formato";
 import { RelatorioMedicoDocumento } from "@/components/encaminhamento/RelatorioMedicoDocumento";
@@ -37,6 +38,10 @@ function ConsultaDocumentoCodigo() {
   useEffect(() => {
     setDados(null);
     setErro("");
+    if (ehCodigoAtestado(codigo)) {
+      void navigate({ to: "/validar/$codigo", params: { codigo }, replace: true });
+      return;
+    }
     void consultarEncaminhamento({ data: { codigo } })
       .then(async (r) => {
         const enc = (r as Resultado | null) ?? { encontrado: false as const };
@@ -94,7 +99,7 @@ function ConsultaDocumentoCodigo() {
         </div>
         <div
           id="relatorio-pdf-area"
-          className="mx-auto w-full max-w-lg overflow-hidden bg-white shadow-md ring-1 ring-black/10"
+          className="mx-auto w-full max-w-lg overflow-visible bg-white shadow-md ring-1 ring-black/10"
         >
           <RelatorioMedicoDocumento dados={enc} />
         </div>

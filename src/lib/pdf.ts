@@ -51,7 +51,8 @@ async function montarPdf(dataUrl: string, tipo: "PNG" | "JPEG") {
   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
   const larguraPagina = pdf.internal.pageSize.getWidth();
   const alturaPagina = pdf.internal.pageSize.getHeight();
-  const margem = 8;
+  // Margem mínima: o documento já traz padding interno; margem grande “comia” o rodapé.
+  const margem = 2;
   const larguraUtil = larguraPagina - margem * 2;
   const alturaUtil = alturaPagina - margem * 2;
   const proporcao = img.height / img.width;
@@ -88,19 +89,51 @@ async function esperarImagens(alvo: HTMLElement) {
   );
 }
 
+/** Temporariamente libera overflow nos ancestrais pra o html-to-image não “comer” o rodapé. */
+function liberarOverflow(alvo: HTMLElement) {
+  const restaurar: Array<() => void> = [];
+  let el: HTMLElement | null = alvo;
+  while (el && el !== document.documentElement) {
+    const prevOverflow = el.style.overflow;
+    const prevMaxH = el.style.maxHeight;
+    const cs = getComputedStyle(el);
+    if (cs.overflow !== "visible" || cs.maxHeight !== "none") {
+      el.style.overflow = "visible";
+      el.style.maxHeight = "none";
+      const node = el;
+      restaurar.push(() => {
+        node.style.overflow = prevOverflow;
+        node.style.maxHeight = prevMaxH;
+      });
+    }
+    el = el.parentElement;
+  }
+  return () => restaurar.forEach((fn) => fn());
+}
+
 export async function baixarComoPdf(alvo: HTMLElement | null, nomeArquivo: string) {
   if (!alvo) return;
   const fechar = mostrarOverlayPdf("Gerando seu PDF…");
+  const restaurarOverflow = liberarOverflow(alvo);
   try {
     await esperarImagens(alvo);
     // Um frame a mais pra o browser pintar a logo de fundo.
     await new Promise<void>((r) => requestAnimationFrame(() => r()));
 
+    const w = Math.max(alvo.scrollWidth, alvo.offsetWidth, 1);
+    const h = Math.max(alvo.scrollHeight, alvo.offsetHeight, 1);
     const opts = {
       cacheBust: true,
       backgroundColor: "#ffffff",
       // Inclui imagens com opacity baixa (logo de fundo).
       skipAutoScale: true,
+      width: w,
+      height: h,
+      style: {
+        overflow: "visible",
+        height: `${h}px`,
+        maxHeight: "none",
+      },
     } as const;
 
     let blob: Blob | null = null;
@@ -126,6 +159,7 @@ export async function baixarComoPdf(alvo: HTMLElement | null, nomeArquivo: strin
     a.click();
     URL.revokeObjectURL(url);
   } finally {
+    restaurarOverflow();
     fechar();
   }
 }
