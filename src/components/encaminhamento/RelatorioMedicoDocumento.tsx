@@ -123,19 +123,33 @@ export function RelatorioMedicoDocumento({
 
   return (
     <div
-      className="relatorio-medico-doc relative w-full overflow-visible bg-white text-black"
-      style={{
-        containerType: "inline-size",
-        minHeight: "calc(100cqw * 297 / 210)",
-        height: "auto",
-        display: "flex",
-        flexDirection: "column",
-        fontFamily: "Arial, Helvetica, sans-serif",
-        boxSizing: "border-box",
-        padding: "5.5% 6.5% 5%",
-        color: "#000",
-      }}
+      className="relatorio-medico-doc w-full"
+      style={{ containerType: "inline-size", display: "grid" }}
     >
+      <div
+        aria-hidden
+        style={{
+          gridArea: "1 / 1",
+          aspectRatio: "210 / 297",
+          width: "100%",
+          visibility: "hidden",
+          pointerEvents: "none",
+        }}
+      />
+      <div
+        className="relative w-full overflow-hidden bg-white text-black"
+        style={{
+          gridArea: "1 / 1",
+          display: "flex",
+          flexDirection: "column",
+          alignSelf: "stretch",
+          justifySelf: "stretch",
+          fontFamily: "Arial, Helvetica, sans-serif",
+          boxSizing: "border-box",
+          padding: "5.5% 6.5% 4%",
+          color: "#000",
+        }}
+      >
       {/* Logo do hospital de fundo (apagada) — final, prévia e PDF */}
       {logoUrl && (
         <div
@@ -147,10 +161,10 @@ export function RelatorioMedicoDocumento({
             alt=""
             {...(logoExterna ? { crossOrigin: "anonymous" as const } : {})}
             style={{
-              width: "72%",
-              maxHeight: "55%",
+              width: "58%",
+              maxHeight: "42%",
               objectFit: "contain",
-              opacity: 0.14,
+              opacity: 0.2,
             }}
           />
         </div>
@@ -192,8 +206,8 @@ export function RelatorioMedicoDocumento({
         style={{
           display: "flex",
           flexDirection: "column",
-          flex: 1,
-          minHeight: 0,
+          flex: "1 1 auto",
+          minHeight: "100%",
         }}
       >
       {/* Quadrado do título — igual ao original */}
@@ -329,11 +343,12 @@ export function RelatorioMedicoDocumento({
         {dados.texto_declaracao || "—"}
       </div>
 
-      {/* Rodapé no fluxo (não absolute) — evita PDF/visual cortados embaixo */}
+      {/* Rodapé no fluxo — encosta no fim da página A4 sem absolute (não corta no PDF). */}
       <div
         style={{
           marginTop: "auto",
-          paddingTop: "4cqw",
+          paddingTop: "3cqw",
+          flexShrink: 0,
           display: "flex",
           alignItems: "flex-end",
           gap: "1.8cqw",
@@ -450,6 +465,7 @@ export function RelatorioMedicoDocumento({
         </div>
       </div>
       </div>
+    </div>
     </div>
   );
 }

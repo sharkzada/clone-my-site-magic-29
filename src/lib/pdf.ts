@@ -76,7 +76,7 @@ async function esperarImagens(alvo: HTMLElement) {
       (img) =>
         new Promise<void>((resolve) => {
           if (img.complete && img.naturalWidth > 0) {
-            resolve();
+            void img.decode?.().catch(() => {}).finally(resolve);
             return;
           }
           const ok = () => resolve();
@@ -87,6 +87,85 @@ async function esperarImagens(alvo: HTMLElement) {
         }),
     ),
   );
+}
+
+async function urlParaDataUrl(src: string): Promise<string | null> {
+  if (!src || src.startsWith("data:")) return src || null;
+  try {
+    const res = await fetch(src, { mode: "cors", credentials: "omit", cache: "force-cache" });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise<string>((resolve, reject) => {
+      const leitor = new FileReader();
+      leitor.onload = () => resolve(String(leitor.result));
+      leitor.onerror = () => reject(new Error("read"));
+      leitor.readAsDataURL(blob);
+    });
+  } catch {
+    // Fallback: desenha a imagem já carregada num canvas (mesmo origin / CORS ok).
+    try {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject();
+        img.src = src;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth || img.width;
+      canvas.height = img.naturalHeight || img.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx || !canvas.width) return null;
+      ctx.drawImage(img, 0, 0);
+      return canvas.toDataURL("image/png");
+    } catch {
+      return null;
+    }
+  }
+}
+
+/**
+ * Converte <img> em data URL antes do html-to-image.
+ * Sem isso, cacheBust/CORS costumam sumir com a logo do hospital no PDF.
+ */
+async function embedarImagens(alvo: HTMLElement) {
+  const imgs = Array.from(alvo.querySelectorAll("img"));
+  const restaurar: Array<() => void> = [];
+  await Promise.all(
+    imgs.map(async (img) => {
+      const src = img.currentSrc || img.getAttribute("src") || "";
+      if (!src || src.startsWith("data:")) return;
+      const dataUrl = await urlParaDataUrl(src);
+      if (!dataUrl) return;
+      const prevSrc = img.getAttribute("src");
+      const prevCo = img.getAttribute("crossorigin");
+      img.removeAttribute("crossorigin");
+      img.setAttribute("src", dataUrl);
+      restaurar.push(() => {
+        if (prevSrc != null) img.setAttribute("src", prevSrc);
+        else img.removeAttribute("src");
+        if (prevCo != null) img.setAttribute("crossorigin", prevCo);
+        else img.removeAttribute("crossorigin");
+      });
+    }),
+  );
+  return () => restaurar.forEach((fn) => fn());
+}
+
+/** Reforça um pouco a logo de fundo (opacity baixa some no SVG do html-to-image). */
+function reforcarLogoFundo(alvo: HTMLElement) {
+  const restaurar: Array<() => void> = [];
+  alvo.querySelectorAll("img").forEach((img) => {
+    const op = Number.parseFloat(getComputedStyle(img).opacity);
+    if (!(op > 0 && op < 0.35)) return;
+    const prev = img.style.opacity;
+    // Mantém “apagada”, mas legível no PDF.
+    img.style.opacity = "0.22";
+    restaurar.push(() => {
+      img.style.opacity = prev;
+    });
+  });
+  return () => restaurar.forEach((fn) => fn());
 }
 
 /** Temporariamente libera overflow nos ancestrais pra o html-to-image não “comer” o rodapé. */
@@ -115,7 +194,12 @@ export async function baixarComoPdf(alvo: HTMLElement | null, nomeArquivo: strin
   if (!alvo) return;
   const fechar = mostrarOverlayPdf("Gerando seu PDF…");
   const restaurarOverflow = liberarOverflow(alvo);
+  let restaurarImagens = () => {};
+  let restaurarLogo = () => {};
   try {
+    await esperarImagens(alvo);
+    restaurarImagens = await embedarImagens(alvo);
+    restaurarLogo = reforcarLogoFundo(alvo);
     await esperarImagens(alvo);
     // Um frame a mais pra o browser pintar a logo de fundo.
     await new Promise<void>((r) => requestAnimationFrame(() => r()));
@@ -123,10 +207,11 @@ export async function baixarComoPdf(alvo: HTMLElement | null, nomeArquivo: strin
     const w = Math.max(alvo.scrollWidth, alvo.offsetWidth, 1);
     const h = Math.max(alvo.scrollHeight, alvo.offsetHeight, 1);
     const opts = {
-      cacheBust: true,
+      // Já embutimos as imgs em data URL — cacheBust quebrava a logo (CORS).
+      cacheBust: false,
       backgroundColor: "#ffffff",
-      // Inclui imagens com opacity baixa (logo de fundo).
       skipAutoScale: true,
+      pixelRatio: 2,
       width: w,
       height: h,
       style: {
@@ -159,6 +244,8 @@ export async function baixarComoPdf(alvo: HTMLElement | null, nomeArquivo: strin
     a.click();
     URL.revokeObjectURL(url);
   } finally {
+    restaurarLogo();
+    restaurarImagens();
     restaurarOverflow();
     fechar();
   }

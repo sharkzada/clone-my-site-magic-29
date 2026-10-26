@@ -172,17 +172,14 @@ export function AtestadoDocumento({
 
   return (
     <div
-      className="atestado-documento relative w-full overflow-visible bg-white text-black"
+      className="atestado-documento relative w-full overflow-hidden bg-white text-black"
       style={{
         containerType: "inline-size",
-        // Altura mínima A4; cresce se o texto for longo.
-        minHeight: "calc(100cqw * 297 / 210)",
-        height: "auto",
-        display: "flex",
-        flexDirection: "column",
+        aspectRatio: "210 / 297",
         fontFamily: "Arial, Helvetica, sans-serif",
         boxSizing: "border-box",
-        padding: "5.5% 6.5% 5%",
+        // Padding inferior grande: reserva o bloco ICP + QR (evita corte no PDF).
+        padding: "5.5% 6.5% 26%",
         color: "#000",
       }}
     >
@@ -195,14 +192,14 @@ export function AtestadoDocumento({
           <img
             src={logoUrl}
             alt=""
+            data-logo-hospital="1"
             // crossOrigin só em URL externa — em asset local quebra o html-to-image/PDF.
             {...(logoExterna ? { crossOrigin: "anonymous" as const } : {})}
             style={{
-              width: "72%",
-              maxHeight: "55%",
+              width: "58%",
+              maxHeight: "42%",
               objectFit: "contain",
-              // Cores originais, clarinha o bastante pra marcar no PDF sem tapar o texto.
-              opacity: 0.14,
+              opacity: 0.22,
             }}
           />
         </div>
@@ -239,15 +236,7 @@ export function AtestadoDocumento({
         </div>
       )}
 
-      <div
-        className="relative z-10"
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          flex: 1,
-          minHeight: 0,
-        }}
-      >
+      <div className="relative z-10">
       {/* Título — mesma matriz do encaminhamento */}
       <div style={{ display: "flex", justifyContent: "center", marginBottom: "3.5cqw" }}>
         <div
@@ -375,11 +364,13 @@ export function AtestadoDocumento({
         </div>
       )}
 
-      {/* Rodapé no fluxo (não absolute) — evita PDF/visual cortados embaixo */}
+      {/* Rodapé fixo na área reservada pelo padding-bottom */}
       <div
         style={{
-          marginTop: "auto",
-          paddingTop: "4cqw",
+          position: "absolute",
+          left: "6.5%",
+          right: "6.5%",
+          bottom: "3.2%",
           display: "flex",
           alignItems: "flex-end",
           gap: "1.8cqw",

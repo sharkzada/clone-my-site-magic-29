@@ -152,7 +152,10 @@ export function PreviaAtestado({
         {acoes}
       </div>
 
-      <div ref={ref}>
+      <div
+        ref={ref}
+        className="mx-auto w-full max-w-md overflow-hidden bg-white shadow-md ring-1 ring-black/10"
+      >
         <AtestadoDocumento
           dados={dados}
           previa={previa}

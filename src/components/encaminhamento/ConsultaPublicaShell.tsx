@@ -213,22 +213,6 @@ export function ConsultaBuscaForm({
               Consultar
             </button>
           </form>
-
-          <div className="mt-6 rounded-xl bg-white p-4 shadow-sm">
-            <p className="text-sm font-bold text-[#1b4d3e]">Onde encontrar?</p>
-            <p className="mt-1 text-sm text-[#1b4d3e]/70">
-              Próximo ao QR code no documento (atestado, relatório, encaminhamento, receita ou exame).
-            </p>
-            <ul className="mt-3 space-y-1.5 text-xs text-[#1b4d3e]/75">
-              <li>
-                <b>Atestado:</b> código curto do PDF
-              </li>
-              <li>
-                <b>Relatório / encaminhamento / receita / exame:</b> código{" "}
-                <code className="rounded bg-[#e8efe9] px-1">CFMP-…</code>
-              </li>
-            </ul>
-          </div>
         </div>
       </main>
     </div>
