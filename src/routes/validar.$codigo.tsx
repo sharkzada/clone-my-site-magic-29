@@ -1,8 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
+import { useState } from "react";
 import { consultarAtestado } from "@/lib/atestados.functions";
+import { formatarData, porExtenso } from "@/lib/atestado-tipos";
+import { formatarCpf } from "@/lib/formato";
+import { MODELO_PADRAO, type ModeloAtestado } from "@/lib/modelos";
+import { AtestadoDocumento, type DadosAtestado } from "@/components/atestado/AtestadoDocumento";
+import { baixarComoPdf } from "@/lib/pdf";
 import {
   ConsultaInvalido,
   ConsultaResultadoValidado,
+  ConsultaShell,
 } from "@/components/encaminhamento/ConsultaPublicaShell";
 
 export const Route = createFileRoute("/validar/$codigo")({
@@ -56,16 +64,51 @@ const MESES = [
   "dezembro",
 ];
 
-function porExtenso(iso: string | null | undefined) {
+function porExtensoData(iso: string | null | undefined) {
   if (!iso) return "—";
   const [y, m, d] = iso.slice(0, 10).split("-");
   if (!y || !m || !d) return "—";
   return `${Number(d)} de ${MESES[Number(m) - 1]} de ${y}`;
 }
 
+function preencher(tpl: string, vals: Record<string, string>) {
+  return tpl.replace(/\{(\w+)\}/g, (_, k: string) => vals[k] ?? "");
+}
+
+/** Texto do médico na consulta — mesmo modelo do PDF do atestado. */
+function descricaoAtestado(dados: {
+  paciente_nome: string;
+  cpf: string | null;
+  dias: number;
+  inicio_sintomas: string | null;
+  data_emissao: string | null;
+  cid: string | null;
+  codigo: string;
+  texto_corpo: string | null;
+  modelo: unknown;
+}) {
+  const modelo = (dados.modelo as ModeloAtestado | null) ?? MODELO_PADRAO;
+  const inicio = dados.inicio_sintomas || dados.data_emissao;
+  const valores = {
+    paciente: dados.paciente_nome || "—",
+    cpf: dados.cpf ? formatarCpf(dados.cpf) : "—",
+    dias: String(dados.dias),
+    dias_extenso: porExtenso(dados.dias).toUpperCase(),
+    inicio: formatarData(inicio),
+    cid: dados.cid ?? "",
+    codigo: dados.codigo,
+  };
+  const tpl =
+    dados.texto_corpo?.trim() ||
+    modelo.texto_corpo?.trim() ||
+    MODELO_PADRAO.texto_corpo;
+  return preencher(tpl, valores);
+}
+
 function Validacao() {
   const dados = Route.useLoaderData();
   const { codigo } = Route.useParams();
+  const [verDoc, setVerDoc] = useState(false);
 
   if (!dados || !dados.valido) {
     return (
@@ -82,10 +125,74 @@ function Validacao() {
       ? `${dados.medico_crm} - ${dados.medico_uf}`
       : dados.medico_crm || "—";
 
+  const modelo = (dados.modelo as ModeloAtestado | null) ?? MODELO_PADRAO;
+  const docDados: DadosAtestado = {
+    codigo: dados.codigo,
+    pacienteNome: dados.paciente_nome || "",
+    cpf: dados.cpf ?? undefined,
+    nascimento: dados.nascimento,
+    endereco: dados.endereco,
+    cep: dados.cep,
+    cidade: dados.cidade ?? undefined,
+    estado: dados.estado ?? undefined,
+    hospital: dados.hospital ?? undefined,
+    dias: Number(dados.dias) || 1,
+    inicio: dados.inicio_sintomas ?? "",
+    cid: dados.cid,
+    medicoNome: dados.medico_nome,
+    medicoCrm: dados.medico_crm,
+    medicoUf: dados.medico_uf,
+    dataEmissao: dados.data_emissao,
+    emitidoEm: dados.emitido_em,
+    textoCorpo: dados.texto_corpo,
+  };
+
+  if (verDoc) {
+    return (
+      <ConsultaShell>
+        <button
+          type="button"
+          onClick={() => setVerDoc(false)}
+          className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-[#1b4d3e]"
+        >
+          <ArrowLeft className="size-4" /> Consulta de documento
+        </button>
+        <div className="mb-3 rounded-lg bg-[#dce8e0] px-3 py-2 text-sm font-bold text-[#1b4d3e]">
+          Atestado Médico
+        </div>
+        <div
+          id="atestado-pdf-area"
+          className="mx-auto w-full max-w-lg overflow-hidden bg-white shadow-md ring-1 ring-black/10"
+        >
+          <AtestadoDocumento dados={docDados} previa={false} validado modelo={modelo} />
+        </div>
+        <div className="mt-4 flex gap-2">
+          <button
+            type="button"
+            onClick={() => setVerDoc(false)}
+            className="flex-1 rounded-full border border-[#1b4d3e]/30 bg-white py-2.5 text-sm font-semibold text-[#1b4d3e]"
+          >
+            Voltar
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const el = document.getElementById("atestado-pdf-area");
+              void baixarComoPdf(el, `atestado-${dados.codigo}.pdf`);
+            }}
+            className="flex-1 rounded-full bg-[#2d5a42] py-2.5 text-sm font-bold text-white"
+          >
+            Baixar PDF
+          </button>
+        </div>
+      </ConsultaShell>
+    );
+  }
+
   return (
     <ConsultaResultadoValidado
       tipo="Atestado Médico"
-      dataEmissao={porExtenso(dados.data_emissao)}
+      dataEmissao={porExtensoData(dados.data_emissao)}
       codigo={dados.codigo}
       medicoNome={dados.medico_nome || "—"}
       medicoCrm={crm}
@@ -105,6 +212,7 @@ function Validacao() {
           titulo: "Dados do Paciente",
           campos: [
             { rotulo: "Nome", valor: dados.paciente_nome || "—" },
+            { rotulo: "CPF", valor: dados.cpf ? formatarCpf(dados.cpf) : "—" },
             {
               rotulo: "Afastamento",
               valor: `${dados.dias} ${dados.dias === 1 ? "dia" : "dias"}`,
@@ -112,10 +220,19 @@ function Validacao() {
           ],
         },
       ]}
-      descricaoTitulo="Motivo / quadro clínico"
-      descricaoTexto={dados.problema || "Não informado"}
+      descricaoTitulo="Descrição do atestado"
+      descricaoTexto={descricaoAtestado(dados)}
       {...(dados.cid ? { descricaoRodape: `CID-10: ${dados.cid}` } : {})}
       voltarPara="/validar"
+      acaoExtra={
+        <button
+          type="button"
+          onClick={() => setVerDoc(true)}
+          className="flex-1 rounded-full bg-[#2d5a42] py-2.5 text-sm font-bold text-white"
+        >
+          Visualizar documento
+        </button>
+      }
     />
   );
 }

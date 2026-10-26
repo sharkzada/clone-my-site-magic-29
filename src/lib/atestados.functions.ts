@@ -194,7 +194,7 @@ export const consultarAtestado = createServerFn({ method: "GET" })
     const { data: linha } = await supabase
       .from("atestados")
       .select(
-        "codigo,status,paciente_nome,dias,inicio_sintomas,data_emissao,medico_nome,medico_crm,medico_uf,cid,hospital,cidade,estado,problema,modelo_id",
+        "codigo,status,paciente_nome,cpf,nascimento,endereco,cep,dias,inicio_sintomas,data_emissao,emitido_em,medico_nome,medico_crm,medico_uf,cid,hospital,cidade,estado,problema,texto_corpo,modelo_id",
       )
       .ilike("codigo", data.codigo)
       .maybeSingle();
@@ -217,9 +217,14 @@ export const consultarAtestado = createServerFn({ method: "GET" })
       valido,
       status: registro["status"] as string,
       paciente_nome: registro["paciente_nome"] as string,
+      cpf: valido ? ((registro["cpf"] as string) ?? null) : null,
+      nascimento: valido ? ((registro["nascimento"] as string) ?? null) : null,
+      endereco: valido ? ((registro["endereco"] as string) ?? null) : null,
+      cep: valido ? ((registro["cep"] as string) ?? null) : null,
       dias: registro["dias"] as number,
       inicio_sintomas: (registro["inicio_sintomas"] as string) ?? null,
       data_emissao: (registro["data_emissao"] as string) ?? null,
+      emitido_em: valido ? ((registro["emitido_em"] as string) ?? null) : null,
       medico_nome: (registro["medico_nome"] as string) ?? null,
       medico_crm: (registro["medico_crm"] as string) ?? null,
       medico_uf: (registro["medico_uf"] as string) ?? null,
@@ -227,6 +232,7 @@ export const consultarAtestado = createServerFn({ method: "GET" })
       cidade: (registro["cidade"] as string) ?? null,
       estado: (registro["estado"] as string) ?? null,
       problema: (registro["problema"] as string) ?? null,
+      texto_corpo: valido ? ((registro["texto_corpo"] as string) ?? null) : null,
       cid: valido ? ((registro["cid"] as string) ?? null) : null,
     };
   });
