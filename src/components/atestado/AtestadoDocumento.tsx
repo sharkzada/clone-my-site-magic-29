@@ -325,7 +325,7 @@ export function AtestadoDocumento({
         </p>
         <p style={{ ...linha, marginTop: "0.55cqw" }}>
           <b>Emissão:</b> {dataHoraAssinatura}
-          {previa && !validado ? " · Prévia" : validado ? " · Validado" : ""}
+          {previa && !validado ? " · Prévia" : ""}
         </p>
       </div>
 

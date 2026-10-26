@@ -20,9 +20,15 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
   const [confirmado, setConfirmado] = useState(false);
   const [cupom, setCupom] = useState("");
   const [cupomOk, setCupomOk] = useState("");
+  const btnGerarRef = useRef<HTMLButtonElement>(null);
 
   async function pagar() {
-    setAberto("pix"); setErro(""); setCarregando(true); setConfirmado(false); setPix(null); setCupomOk("");
+    setAberto("pix");
+    setErro("");
+    setCarregando(true);
+    setConfirmado(false);
+    setPix(null);
+    setCupomOk("");
     try {
       if (cupom.trim()) {
         const d = await aplicarCupomPedido({
@@ -31,15 +37,23 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
         setCupomOk(`−${d.percentual}% (−R$ ${d.desconto.toFixed(2).replace(".", ",")})`);
       }
       const r = await gerarPix({ data: { codigo, origem: window.location.origin } });
-      if (r.status === "pago") { onPago(); setAberto(null); return; }
+      if (r.status === "pago") {
+        onPago();
+        setAberto(null);
+        return;
+      }
       setPix({ qrCode: r.qrCode, qrCodeText: r.qrCodeText, valor: r.valor });
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível gerar o Pix.");
-    } finally { setCarregando(false); }
+    } finally {
+      setCarregando(false);
+    }
   }
 
   async function ver() {
-    setAberto("doc"); setErro(""); setCarregando(true);
+    setAberto("doc");
+    setErro("");
+    setCarregando(true);
     try {
       const r = await meuAtestado({ data: { codigo } });
       if (!r) throw new Error("Atestado não encontrado.");
@@ -70,7 +84,9 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
       });
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Erro ao abrir o atestado.");
-    } finally { setCarregando(false); }
+    } finally {
+      setCarregando(false);
+    }
   }
 
   const onPagoRef = useRef(onPago);
@@ -81,16 +97,24 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
     if (aberto !== "pix" || !temPix || confirmado) return;
     let ativo = true;
     const checar = () => {
-      void statusPagamento({ data: { codigo } }).then((r) => {
-        if (!ativo || r.status !== "pago") return;
-        ativo = false;
-        clearInterval(t);
-        setConfirmado(true);
-        setTimeout(() => { setAberto(null); setConfirmado(false); onPagoRef.current(); }, 1800);
-      }).catch(() => {});
+      void statusPagamento({ data: { codigo } })
+        .then((r) => {
+          if (!ativo || r.status !== "pago") return;
+          ativo = false;
+          clearInterval(t);
+          setConfirmado(true);
+          setTimeout(() => {
+            setAberto(null);
+            setConfirmado(false);
+            onPagoRef.current();
+          }, 1800);
+        })
+        .catch(() => {});
     };
     const t = setInterval(checar, 3000);
-    const aoVoltar = () => { if (document.visibilityState === "visible") checar(); };
+    const aoVoltar = () => {
+      if (document.visibilityState === "visible") checar();
+    };
     document.addEventListener("visibilitychange", aoVoltar);
     window.addEventListener("focus", aoVoltar);
     return () => {
@@ -101,14 +125,38 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
     };
   }, [aberto, temPix, codigo, confirmado]);
 
+  // Altura do teclado (iOS): encaixa o modal na área visível pra não cobrir o botão.
+  useEffect(() => {
+    if (aberto !== "pix") return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const sync = () => {
+      document.documentElement.style.setProperty("--pix-vvh", `${Math.round(vv.height)}px`);
+    };
+    sync();
+    vv.addEventListener("resize", sync);
+    vv.addEventListener("scroll", sync);
+    return () => {
+      vv.removeEventListener("resize", sync);
+      vv.removeEventListener("scroll", sync);
+      document.documentElement.style.removeProperty("--pix-vvh");
+    };
+  }, [aberto]);
+
   const qrSrc = pix?.qrCode
-    ? (pix.qrCode.startsWith("data:") || pix.qrCode.startsWith("http") ? pix.qrCode : `data:image/png;base64,${pix.qrCode}`)
+    ? pix.qrCode.startsWith("data:") || pix.qrCode.startsWith("http")
+      ? pix.qrCode
+      : `data:image/png;base64,${pix.qrCode}`
     : null;
 
   return (
     <>
       {pago ? (
-        <button type="button" onClick={() => void ver()} className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">
+        <button
+          type="button"
+          onClick={() => void ver()}
+          className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
+        >
           <Eye className="size-3.5" /> Ver / baixar atestado
         </button>
       ) : (
@@ -127,8 +175,15 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
         </button>
       )}
 
-      <Dialog open={aberto === "pix"} onOpenChange={(o) => { if (!o) setAberto(null); }}>
-        <DialogContent className="bottom-0 left-1/2 top-auto w-full max-w-md translate-x-[-50%] translate-y-0 gap-0 overflow-hidden rounded-t-3xl border-border p-0 sm:bottom-auto sm:top-1/2 sm:translate-y-[-50%] sm:rounded-3xl [&>button]:text-white/80 [&>button]:hover:opacity-100">
+      <Dialog
+        open={aberto === "pix"}
+        onOpenChange={(o) => {
+          if (!o) setAberto(null);
+        }}
+      >
+        <DialogContent
+          className="flex w-[min(100%-1.5rem,28rem)] max-h-[min(88dvh,var(--pix-vvh,88dvh))] translate-x-[-50%] translate-y-[-50%] flex-col gap-0 overflow-hidden rounded-3xl border-border p-0 shadow-2xl [&>button]:z-10 [&>button]:text-white/80 [&>button]:hover:opacity-100"
+        >
           {confirmado ? (
             <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
               <div className="grid size-16 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30">
@@ -139,15 +194,24 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
             </div>
           ) : (
             <>
-              <div className="relative flex flex-col gap-1 bg-gradient-to-br from-deep to-primary px-6 pb-5 pt-5 text-deep-foreground">
+              <div className="relative shrink-0 bg-gradient-to-br from-deep to-primary px-6 pb-5 pt-5 text-deep-foreground">
                 <div className="flex items-center gap-2">
                   <QrCode className="size-5" />
                   <p className="text-base font-extrabold">Pagamento via Pix</p>
                 </div>
-                <p className="text-xs opacity-80">Escaneie o QR Code ou copie o código — confirmação automática.</p>
+                <p className="mt-1 text-xs opacity-80">
+                  Escaneie o QR Code ou copie o código — confirmação automática.
+                </p>
               </div>
 
-              <div className="flex flex-col items-center gap-4 px-5 pb-6 pt-4 text-center">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 text-center">
+                {carregando && (
+                  <div className="flex flex-col items-center gap-3 py-8">
+                    <Loader2 className="size-8 animate-spin text-primary" />
+                    <p className="text-sm text-muted-foreground">Gerando o seu Pix…</p>
+                  </div>
+                )}
+
                 {!pix && !carregando && (
                   <div className="w-full space-y-3 text-left">
                     <label className="block text-sm">
@@ -155,34 +219,34 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
                       <input
                         value={cupom}
                         onChange={(e) => setCupom(e.target.value.toUpperCase())}
+                        onFocus={() => {
+                          window.setTimeout(() => {
+                            btnGerarRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                          }, 350);
+                        }}
                         placeholder="Ex.: NATAL20"
+                        enterKeyHint="done"
                         className="mt-1.5 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm uppercase outline-none focus:border-primary"
                       />
                     </label>
                     {cupomOk && <p className="text-xs font-semibold text-primary">{cupomOk}</p>}
                     {erro && (
-                      <p className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{erro}</p>
+                      <p className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                        {erro}
+                      </p>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => void pagar()}
-                      className="h-11 w-full rounded-2xl bg-primary font-semibold text-primary-foreground"
-                    >
-                      {cupom.trim() ? "Aplicar cupom e gerar Pix" : "Gerar Pix"}
-                    </button>
                   </div>
                 )}
-                {carregando && (
-                  <div className="flex flex-col items-center gap-3 py-8">
-                    <Loader2 className="size-8 animate-spin text-primary" />
-                    <p className="text-sm text-muted-foreground">Gerando o seu Pix…</p>
-                  </div>
-                )}
+
                 {pix && !carregando && !erro && (
-                  <>
+                  <div className="flex flex-col items-center gap-4">
                     <div className="flex flex-col items-center">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Valor a pagar</p>
-                      <p className="text-3xl font-extrabold tabular-nums">R$ {pix.valor.toFixed(2).replace(".", ",")}</p>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Valor a pagar
+                      </p>
+                      <p className="text-3xl font-extrabold tabular-nums">
+                        R$ {pix.valor.toFixed(2).replace(".", ",")}
+                      </p>
                     </div>
 
                     {qrSrc && (
@@ -192,9 +256,18 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
                     )}
 
                     <ol className="w-full space-y-1 rounded-xl bg-muted p-3 text-left text-xs text-muted-foreground">
-                      <li><span className="font-semibold text-foreground">1.</span> Abra o app do seu banco e toque em Pix</li>
-                      <li><span className="font-semibold text-foreground">2.</span> Escaneie o QR Code ou cole o código abaixo</li>
-                      <li><span className="font-semibold text-foreground">3.</span> Pronto! A confirmação é automática ✨</li>
+                      <li>
+                        <span className="font-semibold text-foreground">1.</span> Abra o app do seu banco e
+                        toque em Pix
+                      </li>
+                      <li>
+                        <span className="font-semibold text-foreground">2.</span> Escaneie o QR Code ou cole o
+                        código abaixo
+                      </li>
+                      <li>
+                        <span className="font-semibold text-foreground">3.</span> Pronto! A confirmação é
+                        automática ✨
+                      </li>
                     </ol>
 
                     {pix.qrCodeText && (
@@ -203,12 +276,25 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
                           <p className="mb-1 flex items-center gap-1.5 text-left text-xs font-semibold text-muted-foreground">
                             <Copy className="size-3.5" /> Pix copia e cola
                           </p>
-                          <p className="break-all text-left font-mono text-[11px] leading-relaxed text-muted-foreground line-clamp-2" title={pix.qrCodeText}>{pix.qrCodeText}</p>
+                          <p
+                            className="line-clamp-2 break-all text-left font-mono text-[11px] leading-relaxed text-muted-foreground"
+                            title={pix.qrCodeText}
+                          >
+                            {pix.qrCodeText}
+                          </p>
                         </div>
                         <button
                           type="button"
-                          onClick={() => { void navigator.clipboard.writeText(pix.qrCodeText ?? ""); setCopiado(true); setTimeout(() => setCopiado(false), 3000); }}
-                          className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold shadow-sm transition-colors ${copiado ? "bg-primary text-primary-foreground" : "bg-gold text-deep-foreground hover:bg-gold/90"}`}
+                          onClick={() => {
+                            void navigator.clipboard.writeText(pix.qrCodeText ?? "");
+                            setCopiado(true);
+                            setTimeout(() => setCopiado(false), 3000);
+                          }}
+                          className={`inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold shadow-sm transition-colors ${
+                            copiado
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-gold text-deep-foreground hover:bg-gold/90"
+                          }`}
                         >
                           {copiado ? <Check className="size-5" /> : <Copy className="size-4" />}
                           {copiado ? "Código copiado!" : "Copiar código Pix"}
@@ -224,25 +310,62 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
                       Aguardando pagamento… confirmamos sozinhos
                     </p>
                     <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <ShieldCheck className="size-3.5 text-primary" /> Pagamento seguro processado pelo gateway oficial
+                      <ShieldCheck className="size-3.5 text-primary" /> Pagamento seguro processado pelo
+                      gateway oficial
                     </p>
-                  </>
+                  </div>
                 )}
               </div>
+
+              {!pix && !carregando && (
+                <div className="shrink-0 border-t border-border bg-background px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                  <button
+                    ref={btnGerarRef}
+                    type="button"
+                    onClick={() => void pagar()}
+                    className="h-11 w-full rounded-2xl bg-primary font-semibold text-primary-foreground"
+                  >
+                    {cupom.trim() ? "Aplicar cupom e gerar Pix" : "Gerar Pix"}
+                  </button>
+                </div>
+              )}
             </>
           )}
         </DialogContent>
       </Dialog>
 
-      <Dialog open={aberto === "doc"} onOpenChange={(o) => { if (!o) setAberto(null); }}>
-        <DialogContent className="bottom-0 left-1/2 top-auto max-h-[92dvh] w-full max-w-3xl translate-x-[-50%] translate-y-0 overflow-y-auto rounded-t-3xl border-border bg-surface p-3 sm:bottom-auto sm:top-1/2 sm:translate-y-[-50%] sm:rounded-2xl sm:p-5">
+      <Dialog
+        open={aberto === "doc"}
+        onOpenChange={(o) => {
+          if (!o) setAberto(null);
+        }}
+      >
+        <DialogContent className="max-h-[min(92dvh,var(--pix-vvh,92dvh))] w-[min(100%-1.5rem,48rem)] overflow-y-auto rounded-3xl border-border bg-surface p-3 sm:p-5">
           <div className="pr-10">
             <p className="font-semibold">Seu atestado original</p>
-            <p className="text-xs text-muted-foreground">Confira o documento e use as opções de download abaixo.</p>
+            <p className="text-xs text-muted-foreground">
+              Confira o documento e use as opções de download abaixo.
+            </p>
           </div>
-          {carregando && <div className="grid min-h-52 place-items-center"><Loader2 className="size-7 animate-spin text-primary" /></div>}
-          {erro && <p className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{erro}</p>}
-          {doc && !carregando && <PreviaAtestado dados={doc.dados} previa={false} validado cliente {...(doc.modelo ? { modelo: doc.modelo } : {})} />}
+          {carregando && (
+            <div className="grid min-h-52 place-items-center">
+              <Loader2 className="size-7 animate-spin text-primary" />
+            </div>
+          )}
+          {erro && (
+            <p className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+              {erro}
+            </p>
+          )}
+          {doc && !carregando && (
+            <PreviaAtestado
+              dados={doc.dados}
+              previa={false}
+              validado
+              cliente
+              {...(doc.modelo ? { modelo: doc.modelo } : {})}
+            />
+          )}
         </DialogContent>
       </Dialog>
     </>
