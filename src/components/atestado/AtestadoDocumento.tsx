@@ -363,14 +363,16 @@ export function AtestadoDocumento({
           </p>
         </div>
       )}
+      </div>
 
-      {/* Rodapé fixo na área reservada pelo padding-bottom */}
+      {/* Rodapé ancorado na página A4 (fora do z-10 — senão sobe pro meio do texto). */}
       <div
         style={{
           position: "absolute",
           left: "6.5%",
           right: "6.5%",
           bottom: "3.2%",
+          zIndex: 10,
           display: "flex",
           alignItems: "flex-end",
           gap: "1.8cqw",
@@ -483,7 +485,6 @@ export function AtestadoDocumento({
             {dados.codigo}
           </p>
         </div>
-      </div>
       </div>
     </div>
   );
