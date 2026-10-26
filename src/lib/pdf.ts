@@ -152,15 +152,15 @@ async function embedarImagens(alvo: HTMLElement) {
   return () => restaurar.forEach((fn) => fn());
 }
 
-/** Reforça um pouco a logo de fundo (opacity baixa some no SVG do html-to-image). */
+/** Reforça a logo do hospital no momento da captura (opacity baixa some no SVG). */
 function reforcarLogoFundo(alvo: HTMLElement) {
   const restaurar: Array<() => void> = [];
-  alvo.querySelectorAll("img").forEach((img) => {
+  alvo.querySelectorAll("img[data-logo-hospital], img").forEach((img) => {
+    const ehLogo = img.hasAttribute("data-logo-hospital");
     const op = Number.parseFloat(getComputedStyle(img).opacity);
-    if (!(op > 0 && op < 0.35)) return;
+    if (!ehLogo && !(op > 0 && op < 0.35)) return;
     const prev = img.style.opacity;
-    // Mantém “apagada”, mas legível no PDF.
-    img.style.opacity = "0.22";
+    img.style.opacity = "0.28";
     restaurar.push(() => {
       img.style.opacity = prev;
     });

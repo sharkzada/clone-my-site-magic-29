@@ -123,33 +123,16 @@ export function RelatorioMedicoDocumento({
 
   return (
     <div
-      className="relatorio-medico-doc w-full"
-      style={{ containerType: "inline-size", display: "grid" }}
+      className="relatorio-medico-doc relative w-full overflow-hidden bg-white text-black"
+      style={{
+        containerType: "inline-size",
+        aspectRatio: "210 / 297",
+        fontFamily: "Arial, Helvetica, sans-serif",
+        boxSizing: "border-box",
+        padding: "5.5% 6.5% 26%",
+        color: "#000",
+      }}
     >
-      <div
-        aria-hidden
-        style={{
-          gridArea: "1 / 1",
-          aspectRatio: "210 / 297",
-          width: "100%",
-          visibility: "hidden",
-          pointerEvents: "none",
-        }}
-      />
-      <div
-        className="relative w-full overflow-hidden bg-white text-black"
-        style={{
-          gridArea: "1 / 1",
-          display: "flex",
-          flexDirection: "column",
-          alignSelf: "stretch",
-          justifySelf: "stretch",
-          fontFamily: "Arial, Helvetica, sans-serif",
-          boxSizing: "border-box",
-          padding: "5.5% 6.5% 4%",
-          color: "#000",
-        }}
-      >
       {/* Logo do hospital de fundo (apagada) — final, prévia e PDF */}
       {logoUrl && (
         <div
@@ -159,12 +142,13 @@ export function RelatorioMedicoDocumento({
           <img
             src={logoUrl}
             alt=""
+            data-logo-hospital="1"
             {...(logoExterna ? { crossOrigin: "anonymous" as const } : {})}
             style={{
               width: "58%",
               maxHeight: "42%",
               objectFit: "contain",
-              opacity: 0.2,
+              opacity: 0.22,
             }}
           />
         </div>
@@ -201,15 +185,7 @@ export function RelatorioMedicoDocumento({
         </div>
       )}
 
-      <div
-        className="relative z-10"
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          flex: "1 1 auto",
-          minHeight: "100%",
-        }}
-      >
+      <div className="relative z-10">
       {/* Quadrado do título — igual ao original */}
       <div style={{ display: "flex", justifyContent: "center", marginBottom: "3.5cqw" }}>
         <div
@@ -343,12 +319,13 @@ export function RelatorioMedicoDocumento({
         {dados.texto_declaracao || "—"}
       </div>
 
-      {/* Rodapé no fluxo — encosta no fim da página A4 sem absolute (não corta no PDF). */}
+      {/* Rodapé fixo na área reservada pelo padding-bottom */}
       <div
         style={{
-          marginTop: "auto",
-          paddingTop: "3cqw",
-          flexShrink: 0,
+          position: "absolute",
+          left: "6.5%",
+          right: "6.5%",
+          bottom: "3.2%",
           display: "flex",
           alignItems: "flex-end",
           gap: "1.8cqw",
@@ -465,7 +442,6 @@ export function RelatorioMedicoDocumento({
         </div>
       </div>
       </div>
-    </div>
     </div>
   );
 }
