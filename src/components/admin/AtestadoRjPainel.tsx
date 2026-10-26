@@ -139,6 +139,7 @@ export function AtestadoRjPainel() {
         },
       });
       let validado = false;
+      let codigoFinal = codigo;
       if (form.validar) {
         const { data: linha } = await supabase
           .from("atestados")
@@ -147,12 +148,13 @@ export function AtestadoRjPainel() {
           .maybeSingle();
         const id = (linha as { id: string } | null)?.id;
         if (id) {
-          await definirStatus({ data: { id, status: "validado" } });
+          const r = await definirStatus({ data: { id, status: "validado" } });
+          if (r?.codigo) codigoFinal = r.codigo;
           validado = true;
         }
       }
-      setGerado({ codigo, validado, dados: form });
-      aviso(`Atestado RJ ${codigo} criado.`);
+      setGerado({ codigo: codigoFinal, validado, dados: form });
+      aviso(`Atestado RJ ${codigoFinal} criado.`);
     } catch (e) {
       aviso((e as Error).message || "Não foi possível criar o atestado.");
     } finally {

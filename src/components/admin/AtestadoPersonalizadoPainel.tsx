@@ -226,7 +226,7 @@ export function AtestadoPersonalizadoPainel() {
 
   const dados = useMemo(
     () => ({
-      codigo: codigoCriado || "PREVIA00",
+      codigo: codigoCriado || "CFMP-AT-PREVIA00",
       pacienteNome: p.nome || "Nome do paciente",
       cpf: p.cpf || undefined,
       nascimento: p.nascimento || null,

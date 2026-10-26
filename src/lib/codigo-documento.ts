@@ -13,6 +13,26 @@ export function gerarCodigoAtestado() {
   return gerarCodigoCfmp("AT");
 }
 
+/** Já está no padrão CFMP-AT-XXXXXXXX. */
+export function ehCodigoCfmpAtestado(codigo: string) {
+  return /^CFMP-AT-[A-Z0-9]{8}$/i.test(String(codigo ?? "").trim());
+}
+
+/**
+ * Promove código curto legado (ex.: 4RH34Y4G) para CFMP-AT-4RH34Y4G.
+ * Se já for CFMP-AT-…, devolve como está. Caso inválido, gera um novo.
+ */
+export function promoverCodigoAtestado(codigoAtual: string) {
+  const c = String(codigoAtual ?? "").trim().toUpperCase().replace(/\s+/g, "");
+  if (ehCodigoCfmpAtestado(c)) return c;
+  // Legado alfanumérico curto sem hífen → reaproveita o sufixo.
+  if (/^[A-Z0-9]{6,12}$/.test(c)) {
+    const sufixo = (c + "XXXXXXXX").slice(0, 8);
+    return `CFMP-AT-${sufixo}`;
+  }
+  return gerarCodigoAtestado();
+}
+
 /** Encaminhamento / relatório / receita / exame (não atestado). */
 export function ehCodigoEncaminhamento(codigo: string) {
   return /^CFMP-(RM|EM|RC|EX)-/i.test(String(codigo ?? "").trim());

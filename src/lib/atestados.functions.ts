@@ -3,7 +3,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { clienteAdmin, exigirAdmin, exigirEquipe } from "./atestados.server";
-import { gerarCodigoAtestado } from "./codigo-documento";
+import {
+  ehCodigoCfmpAtestado,
+  gerarCodigoAtestado,
+  promoverCodigoAtestado,
+} from "./codigo-documento";
 import { cpfValido } from "./formato";
 
 type ModeloLinha = Database["public"]["Tables"]["modelos_atestado"]["Row"];
@@ -338,28 +342,52 @@ export const definirStatus = createServerFn({ method: "POST" })
     const validos = ["pendente", "validado", "recusado", "cancelado"];
     if (!validos.includes(data.status)) throw new Error("Status inválido.");
     const supabase = await clienteAdmin();
+    const { data: atual } = await supabase
+      .from("atestados")
+      .select("codigo")
+      .eq("id", data.id)
+      .maybeSingle();
+    const codigoAtual = String((atual as { codigo?: string } | null)?.codigo ?? "");
+
     const campos: Record<string, unknown> = { status: data.status };
     if (data.status === "validado") {
       campos["validado_em"] = new Date().toISOString();
       campos["validado_por"] = context.userId;
       campos["data_emissao"] = new Date().toISOString().slice(0, 10);
+      // Na validação, código curto vira CFMP-AT-XXXXXXXX (estilo CFMP-RM-…).
+      if (!ehCodigoCfmpAtestado(codigoAtual)) {
+        campos["codigo"] = promoverCodigoAtestado(codigoAtual);
+      }
     } else {
       campos["validado_em"] = null;
       campos["validado_por"] = null;
     }
     const { error } = await supabase.from("atestados").update(campos as never).eq("id", data.id);
-    if (error) throw new Error("Não foi possível atualizar o status.");
+    if (error) {
+      // Colisão de código promovido → gera outro e tenta de novo.
+      if (data.status === "validado" && campos["codigo"]) {
+        campos["codigo"] = gerarCodigoAtestado();
+        const { error: e2 } = await supabase.from("atestados").update(campos as never).eq("id", data.id);
+        if (e2) throw new Error("Não foi possível atualizar o status.");
+      } else {
+        throw new Error("Não foi possível atualizar o status.");
+      }
+    }
+    const codigoFinal =
+      typeof campos["codigo"] === "string" ? campos["codigo"] : codigoAtual || null;
     const { registrarLog } = await import("./logs.server");
     await registrarLog({
       evento: `atestado.${data.status}`,
-      descricao: `Status alterado para ${data.status}`,
+      descricao: `Status alterado para ${data.status}${
+        codigoFinal ? ` (${codigoFinal})` : ""
+      }`,
       nivel: data.status === "recusado" ? "alerta" : "info",
       ator_id: context.userId,
       ator_email: (context.claims as { email?: string } | null)?.email ?? null,
       entidade: "atestados",
       entidade_id: data.id,
     });
-    return { ok: true };
+    return { ok: true, codigo: codigoFinal };
   });
 
 export const marcarConferido = createServerFn({ method: "POST" })

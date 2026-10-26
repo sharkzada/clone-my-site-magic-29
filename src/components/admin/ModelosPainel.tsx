@@ -352,6 +352,7 @@ export function ModelosPainel({ ehAdmin }: { ehAdmin: boolean }) {
         },
       });
       let validado = false;
+      let codigoFinal = codigo;
       if (novo.validar) {
         const { data: linha } = await supabase
           .from("atestados")
@@ -360,13 +361,14 @@ export function ModelosPainel({ ehAdmin }: { ehAdmin: boolean }) {
           .maybeSingle();
         const id = (linha as { id: string } | null)?.id;
         if (id) {
-          await definirStatus({ data: { id, status: "validado" } });
+          const r = await definirStatus({ data: { id, status: "validado" } });
+          if (r?.codigo) codigoFinal = r.codigo;
           validado = true;
         }
       }
-      setGerado({ codigo, dados: novo, validado });
+      setGerado({ codigo: codigoFinal, dados: novo, validado });
       setNovo(null);
-      aviso(`Documento ${codigo} criado com este modelo.`);
+      aviso(`Documento ${codigoFinal} criado com este modelo.`);
     } catch {
       aviso("Não foi possível criar o documento.");
     } finally {

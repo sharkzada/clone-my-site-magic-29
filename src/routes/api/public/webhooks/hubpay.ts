@@ -71,7 +71,8 @@ export const Route = createFileRoute("/api/public/webhooks/hubpay")({
         if (!externalId && !pagamentoId) return new Response("ok");
 
         const status = situacaoLocal(String(dados["status"] ?? ""));
-        const { ehCodigoEncaminhamento } = await import("@/lib/codigo-documento");
+        const { ehCodigoCfmpAtestado, ehCodigoEncaminhamento, promoverCodigoAtestado } =
+          await import("@/lib/codigo-documento");
         const ehEnc = ehCodigoEncaminhamento(externalId);
         const ehCob = externalId.startsWith("COB-");
         const tabela = ehCob ? "cobrancas_chat" : ehEnc ? "encaminhamentos" : "atestados";
@@ -83,6 +84,10 @@ export const Route = createFileRoute("/api/public/webhooks/hubpay")({
         if (ehEnc && status === "pago") {
           campos.status = "emitido";
           campos.emitido_em = new Date().toISOString();
+        }
+        // Atestado pago com código curto legado → promove para CFMP-AT-XXXXXXXX.
+        if (!ehEnc && !ehCob && status === "pago" && externalId && !ehCodigoCfmpAtestado(externalId)) {
+          campos.codigo = promoverCodigoAtestado(externalId);
         }
         const query = supabaseAdmin.from(tabela).update(campos as never);
         const { error } = externalId
