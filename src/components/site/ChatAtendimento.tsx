@@ -426,7 +426,7 @@ export function ChatAtendimento({
 
   async function iniciar(tipo: "padrao" | "personalizado" | "encaminhamento") {
     if (!(await exigirConta())) {
-      falar("Para solicitar atestado ou encaminhamento, crie sua conta — é grátis e leva segundos com o Google. 🔐");
+      falar("Para iniciar o atendimento, crie sua conta — é grátis e leva segundos com o Google. 🔐");
       return;
     }
     if (pedido) {
@@ -466,7 +466,7 @@ export function ChatAtendimento({
       void chamar().catch(() => {});
     }
     const perguntas = tipo === "padrao" ? PERGUNTAS_BASE : [...PERGUNTAS_PERSONALIZADO, ...PERGUNTAS_BASE];
-    falar(tipo === "padrao" ? "Fazer meu atestado!" : "Atestado personalizado!", true);
+    falar(tipo === "padrao" ? "Quero iniciar atendimento!" : "Atendimento personalizado!", true);
     falar(
       tipo === "padrao"
         ? "Ótimo! Vou te fazer algumas perguntas rapidinhas aqui mesmo, e o atendente já recebe tudo pronto. 😉"
@@ -835,19 +835,20 @@ export function ChatAtendimento({
               <>
                 <p className="font-semibold">Olá! 👋 Atendimento médico online.</p>
                 <p className="mt-1.5 leading-snug opacity-90">
-                  Por aqui você <b>solicita atestado médico</b>, <b>encaminhamento</b> ou fala com o{" "}
-                  <b>suporte</b> — documento com CRM ativo, em poucos minutos.
+                  Por aqui você inicia uma <b>consulta</b>, pede <b>orientação clínica</b> ou fala com o{" "}
+                  <b>suporte</b> — profissionais com CRM ativo, focados no seu bem-estar.
                 </p>
                 <p className="mt-1.5 leading-snug opacity-90">
-                  Pra começar, <b>crie sua conta grátis</b> (Google). Assim o pedido e o PDF ficam salvos na sua área.
+                  Pra começar, <b>crie sua conta grátis</b> (Google). Assim o atendimento e o retorno ficam
+                  salvos na sua área.
                 </p>
               </>
             ) : canal === "suporte" ? (
               "Olá! 👋 Aqui é o suporte médico. Um atendente responde em instantes e, se precisar, encaminha você para a médica."
             ) : canal === "encaminhamento" ? (
-              "Olá! 👋 Após os dados do paciente, a médica assume — o documento depende de cada situação."
+              "Olá! 👋 Após os dados do paciente, a médica assume — a conduta depende de cada situação."
             ) : (
-              "Olá! 👋 Escolha abaixo: solicitar atestado, solicitar encaminhamento ou falar com o suporte médico."
+              "Olá! 👋 Escolha abaixo: iniciar atendimento, pedir orientação clínica ou falar com o suporte médico."
             )}
           </div>
         )}
@@ -914,14 +915,14 @@ export function ChatAtendimento({
                     params={{ codigo: operador }}
                     className="mt-2 block rounded-xl bg-primary px-3 py-2 text-center text-xs font-semibold text-primary-foreground"
                   >
-                    Preencher meu atestado agora
+                    Iniciar meu atendimento
                   </Link>
                 ) : (
                   <Link
                     to="/solicitar-atestado"
                     className="mt-2 block rounded-xl bg-primary px-3 py-2 text-center text-xs font-semibold text-primary-foreground"
                   >
-                    Preencher meu atestado agora
+                    Iniciar meu atendimento
                   </Link>
                 ))}
               {b.acao === "atendente" && (
@@ -1096,10 +1097,10 @@ export function ChatAtendimento({
         <div className={`space-y-2.5 border-t px-3 py-3 ${t.acaoBox}`}>
           <div className="rounded-2xl bg-teal-700/10 px-3.5 py-3">
             <p className="text-[13px] font-extrabold leading-snug text-teal-800">
-              Atestado, encaminhamento ou suporte — em minutos
+              Consulta, orientação ou suporte — com cuidado
             </p>
             <p className={`mt-1 text-[12px] leading-snug ${t.btnMuted}`}>
-              Médico com CRM ativo. Seu documento fica salvo na conta pra baixar quando quiser.
+              Médico com CRM ativo. O retorno do seu atendimento fica salvo na conta.
             </p>
           </div>
           <button
@@ -1108,7 +1109,7 @@ export function ChatAtendimento({
             className={`flex w-full items-center justify-center gap-2 rounded-full px-4 py-3.5 text-[15px] font-bold shadow-md ${t.btnPrim}`}
           >
             <UserPlus className="size-5" />
-            Criar conta grátis e solicitar
+            Criar conta grátis e iniciar
           </button>
           <p className={`text-center text-[11px] ${t.btnMuted}`}>
             Já tem conta?{" "}
@@ -1126,14 +1127,14 @@ export function ChatAtendimento({
             onClick={() => opcao("fazer")}
             className={`flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-semibold ${t.btnPrim}`}
           >
-            <FileText className="size-4" /> Solicitar atestado
+            <FileText className="size-4" /> Iniciar atendimento
           </button>
           <button
             type="button"
             onClick={() => opcao("encaminhamento")}
             className={`flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-semibold ${t.btnSec}`}
           >
-            <ClipboardList className="size-4" /> Solicitar encaminhamento
+            <ClipboardList className="size-4" /> Orientação clínica
           </button>
           <button
             type="button"
@@ -1147,7 +1148,7 @@ export function ChatAtendimento({
             onClick={() => opcao("personalizado")}
             className={`flex w-full items-center justify-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium ${t.btnMuted}`}
           >
-            <Estrela className="size-3.5" /> Atestado personalizado
+            <Estrela className="size-3.5" /> Atendimento personalizado
           </button>
         </div>
       )}
@@ -1254,10 +1255,10 @@ export function ChatAtendimento({
               className="max-w-[260px] animate-in fade-in slide-in-from-bottom-2 rounded-2xl bg-background px-4 py-3 text-left shadow-xl ring-2 ring-primary/30"
             >
               <p className="text-[13px] font-extrabold leading-snug text-foreground">
-                Precisa de atestado agora?
+                Precisa de atendimento médico?
               </p>
               <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                Atendimento online · CRM ativo · crie sua conta grátis pra solicitar
+                Online · CRM ativo · crie sua conta grátis pra começar
               </p>
             </button>
           )}

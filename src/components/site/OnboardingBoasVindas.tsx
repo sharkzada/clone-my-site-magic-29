@@ -24,40 +24,40 @@ const PASSOS: Passo[] = [
     icone: PartyPopper,
     titulo: "Bem-vindo(a) à sua conta!",
     texto:
-      "Sua conta está pronta. Daqui você solicita documentos, acompanha o atendimento no chat e baixa o PDF quando precisar.",
-    destaque: "Vamos te mostrar o básico em 4 passos rápidos.",
+      "Sua conta está pronta. Daqui você inicia o atendimento, acompanha no chat e acessa o retorno quando liberado.",
+    destaque: "Vamos te mostrar o básico em poucos passos.",
   },
   {
     icone: Stethoscope,
-    titulo: "Solicitar atestado ou encaminhamento",
+    titulo: "Iniciar atendimento ou orientação",
     texto:
-      "Na aba Solicitar (ou no Chat), escolha o que precisa. Você responde algumas perguntas e a equipe médica assume o atendimento.",
-    destaque: "Documento com CRM ativo, em poucos minutos.",
+      "Na aba Solicitar (ou no Chat), conte seu caso. A equipe médica assume e define a melhor conduta.",
+    destaque: "Profissionais com CRM ativo, foco no seu bem-estar.",
   },
   {
     icone: MessageCircle,
-    titulo: "Chat e prévia do documento",
+    titulo: "Chat e retorno do atendimento",
     texto:
-      "Tudo acontece no chat: prévia pra conferir, Pix pra pagar e o original liberado assim que o pagamento confirma.",
+      "Tudo acontece no chat: conversa com a equipe, confirmação da consulta e retorno liberado quando o fluxo concluir.",
     destaque: "Fica tudo salvo na sua conta — não se perde.",
   },
   {
     icone: ClipboardList,
-    titulo: "Histórico de atestados",
+    titulo: "Histórico de atendimentos",
     texto:
-      "Na aba Atestados você reabre e baixa o PDF quando quiser. Ideal se a empresa ou a escola pedir de novo.",
+      "Na sua conta você reabre o histórico e acessa o retorno quando precisar — útil se a empresa ou a escola pedir de novo.",
   },
   {
     icone: Gift,
     titulo: "Indique amigos e ganhe créditos",
     texto:
-      "Seu link de indicação está na conta. Quando alguém solicitar por ele, você acumula saldo pra usar ou sacar via Pix.",
+      "Seu link de indicação está na conta. Quando alguém iniciar atendimento por ele, você acumula saldo pra usar ou sacar via Pix.",
   },
   {
     icone: Smartphone,
     titulo: "App na tela inicial + notificações",
     texto:
-      "Adicione o app na tela inicial do celular e ative as notificações. Assim você vê na bandeja avisos como venda pelo link, saque solicitado e saque realizado — gerando mais vendas porque você acompanha na hora.",
+      "Adicione o app na tela inicial do celular e ative as notificações. Assim você acompanha avisos de indicação e saques na hora.",
     destaque: `${TITULOS_NOTIF.vendaLink} · ${TITULOS_NOTIF.saquePago}`,
   },
 ];
