@@ -80,7 +80,7 @@ export function Header() {
             to="/solicitar-atestado"
             className="hidden rounded-lg bg-primary px-5 py-2.5 text-[15px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 sm:inline-flex"
           >
-            Solicitar atestado
+            Iniciar atendimento
           </Link>
           <button
             onClick={() => setOpen((v) => !v)}
@@ -121,7 +121,7 @@ export function Header() {
               onClick={() => setOpen(false)}
               className="mt-2 rounded-lg bg-primary px-5 py-2.5 text-center text-[15px] font-semibold text-primary-foreground sm:hidden"
             >
-              Solicitar atestado
+              Iniciar atendimento
             </Link>
           </nav>
         </div>

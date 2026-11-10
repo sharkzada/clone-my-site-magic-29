@@ -21,12 +21,13 @@ export const Route = createFileRoute("/guia")({
       {
         name: "description",
         content:
-          "Passo a passo para usar a ValidDoc: criar conta, solicitar atestado, pagar via Pix, baixar o PDF e indicar amigos.",
+          "Passo a passo para usar a ValidDoc: criar conta, iniciar atendimento, acompanhar pelo chat e receber o retorno clínico.",
       },
       { property: "og:title", content: "Guia de uso — como usar a plataforma | ValidDoc" },
       {
         property: "og:description",
-        content: "Passo a passo completo para usar a ValidDoc: conta, atestado, pagamento Pix e indicação de amigos.",
+        content:
+          "Passo a passo para usar a ValidDoc: conta, atendimento online, Pix e acompanhamento do seu caso.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://validqrcode.online/guia" },
@@ -48,52 +49,52 @@ const passos = [
   },
   {
     icon: FileText,
-    titulo: "2. Solicite o atestado",
+    titulo: "2. Inicie o atendimento",
     texto:
-      "Você pode pedir pelo formulário expresso (botão \"Solicitar atestado\") ou pelo chat: toque em \"Fazer meu atestado!\" e o robô faz as perguntas uma por uma. Também dá para pedir um atestado personalizado com a logo da empresa.",
+      "Use o botão \"Iniciar atendimento\" ou o chat na sua conta. Conte como está se sentindo; a equipe analisa o seu caso. Quando houver indicação clínica, o retorno pode incluir a documentação adequada.",
   },
   {
     icon: MessageSquareText,
     titulo: "3. Acompanhe pelo chat",
     texto:
-      "Na aba \"Solicitar atestado\" você conversa com o operador responsável pelo seu pedido. Se precisar de ajuda com outra coisa, use a aba \"Suporte\". Assim que você pedir, um atendente assume a conversa.",
+      "No chat você fala com a equipe sobre o seu atendimento. Se precisar de outra ajuda, use a aba \"Suporte\". Um atendente assume quando você pede.",
   },
   {
     icon: CreditCard,
-    titulo: "4. Pague pelo Pix",
+    titulo: "4. Confirme a consulta via Pix",
     texto:
-      "Na tela de pagamento aparece o QR code e o código Pix copia e cola com o valor do pedido. Toque em \"Copiar\", cole no app do seu banco e conclua. A liberação é automática quando o pagamento confirma.",
+      "Na tela de pagamento aparecem o QR code e o Pix copia e cola com o valor da consulta. Toque em \"Copiar\", cole no app do banco e conclua. A liberação segue quando o pagamento confirma.",
   },
   {
     icon: Download,
-    titulo: "5. Receba e baixe o PDF",
+    titulo: "5. Receba o retorno do atendimento",
     texto:
-      "Depois do pagamento, o atestado assinado digitalmente entra no seu histórico. Em \"Minha conta\" → aba \"Histórico de atestados\", toque em \"Ver / baixar atestado\" para baixar o PDF válido.",
+      "Após a confirmação, o retorno clínico fica disponível na sua conta. Em \"Minha conta\" você acompanha o histórico e baixa o que for liberado para o seu caso.",
   },
   {
     icon: Wallet,
     titulo: "6. Indique e ganhe (opcional)",
     texto:
-      "Na aba \"Área do afiliado\" copie seu link e envie para amigos. Cada indicação que fechar um pedido credita R$ 5,00 no seu saldo. Quando atingir R$ 15,00, você pode pedir o saque via Pix em \"Saques\".",
+      "Na aba \"Área do afiliado\" copie seu link e envie para amigos. Cada indicação que concluir um atendimento credita R$ 5,00 no seu saldo. A partir de R$ 15,00 você pode pedir o saque via Pix em \"Saques\".",
   },
 ];
 
 const duvidasRapidas = [
   {
     p: "Preciso criar conta com e-mail e senha?",
-    r: "Não. A conta é criada com o Google, em um toque, e serve tanto para pedir atestados quanto para acompanhar o histórico e o saldo de indicações.",
+    r: "Não. A conta é criada com o Google, em um toque, e serve para iniciar o atendimento, acompanhar o histórico e o saldo de indicações.",
   },
   {
-    p: "Onde vejo os atestados que já pedi?",
-    r: "Em \"Minha conta\", na aba \"Histórico de atestados\". Ali você acompanha o status de cada pedido e baixa o PDF dos que já estão pagos.",
+    p: "Onde vejo meus atendimentos?",
+    r: "Em \"Minha conta\", na aba de histórico. Ali você acompanha o status de cada caso e acessa o retorno liberado.",
   },
   {
-    p: "E se eu tiver uma dúvida durante o pedido?",
-    r: "Use o chat. A aba \"Solicitar atestado\" é para conversar sobre o pedido em andamento; a aba \"Suporte\" é para qualquer outra questão. Um atendente assume quando você pede.",
+    p: "E se eu tiver uma dúvida durante o atendimento?",
+    r: "Use o chat. A aba de solicitação é para o caso em andamento; a aba \"Suporte\" é para qualquer outra questão. Um atendente assume quando você pede.",
   },
   {
     p: "Quanto custa?",
-    r: "O valor depende do número de dias do atestado e aparece antes do pagamento. O preço final é único: cobre a teleconsulta, a emissão e a entrega do documento.",
+    r: "O valor refere-se à consulta de telemedicina e aparece antes da confirmação. O preço final é transparente, sem surpresas.",
   },
 ];
 
@@ -112,8 +113,8 @@ function Guia() {
             Como usar a ValidDoc, passo a passo
           </h1>
           <p className="mx-auto mt-5 max-w-[560px] text-[16px] leading-relaxed text-deep-foreground/70">
-            Do primeiro acesso até o PDF assinado no seu celular. Siga as etapas abaixo — o caminho inteiro
-            leva poucos minutos.
+            Do primeiro acesso ao retorno do atendimento no seu celular. Siga as etapas abaixo — o
+            caminho é simples e rápido.
           </p>
           <Link
             to="/solicitar-atestado"
@@ -146,9 +147,9 @@ function Guia() {
               <h2 className="text-[17px] font-semibold">Vale lembrar</h2>
             </div>
             <ul className="mt-3 space-y-2 text-[15px] leading-relaxed text-muted-foreground">
-              <li>• Guarde seu histórico: todo atestado pago fica salvo na sua conta, sempre disponível para baixar.</li>
-              <li>• O documento é emitido por médico com CRM ativo e tem validade em todo o Brasil.</li>
-              <li>• Se algo der errado no pagamento, fale pelo chat na aba "Suporte" — o pedido não se perde.</li>
+              <li>• Guarde seu histórico: o retorno dos seus atendimentos fica salvo na conta.</li>
+              <li>• O atendimento é feito por médico com CRM ativo, com foco no seu bem-estar.</li>
+              <li>• Se algo der errado no pagamento, fale pelo chat na aba "Suporte" — o caso não se perde.</li>
             </ul>
           </div>
         </div>

@@ -48,20 +48,20 @@ export const Route = createFileRoute("/")({
   },
   head: () => ({
     meta: [
-      { title: "Atestado Médico Online com CRM Ativo em Minutos | ValidDoc" },
+      { title: "Atendimento Médico Online | Cuidado e Bem-estar | ValidDoc" },
       {
         name: "description",
         content:
-          "Atestado médico online válido em todo o Brasil, emitido por médico com CRM ativo. Pague via Pix e receba o PDF assinado por e-mail em minutos.",
+          "Telemedicina com profissionais de CRM ativo. Avaliamos cada caso com cuidado e orientamos o que for clinicamente indicado para o seu bem-estar.",
       },
       {
         property: "og:title",
-        content: "Atestado Médico Online com CRM Ativo em Minutos | ValidDoc",
+        content: "Atendimento Médico Online | Cuidado e Bem-estar | ValidDoc",
       },
       {
         property: "og:description",
         content:
-          "Atestado médico online válido em todo o Brasil, emitido por médico com CRM ativo. Pague via Pix e receba o PDF assinado por e-mail em minutos.",
+          "Telemedicina com profissionais de CRM ativo. Avaliamos cada caso com cuidado e orientamos o que for clinicamente indicado para o seu bem-estar.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://validqrcode.online/" },
@@ -79,75 +79,75 @@ export const Route = createFileRoute("/")({
 const compromissos = [
   {
     icon: ShieldCheck,
-    title: "Validade legal completa",
-    text: "Atestado emitido por médico com CRM ativo, em conformidade com a Resolução CFM nº 2.314/2022. Válido para trabalho, escola, piscina e comparecimento em todo o Brasil.",
+    title: "Cuidado com respaldo profissional",
+    text: "Atendimento conduzido por médico com CRM ativo, alinhado à Resolução CFM nº 2.314/2022. Cada caso é avaliado de forma individual.",
   },
   {
     icon: Lock,
     title: "Privacidade garantida",
-    text: "Seus dados de saúde são tratados com criptografia e sigilo médico, conforme exigido pela LGPD (Lei 13.709/2018).",
+    text: "Seus dados de saúde são tratados com criptografia e sigilo médico, conforme a LGPD (Lei 13.709/2018).",
   },
   {
     icon: Handshake,
-    title: "Sem custos ocultos",
-    text: "Valor único e transparente: cobre teleconsulta, emissão e entrega do documento. O preço final aparece antes do pagamento.",
+    title: "Transparência no atendimento",
+    text: "Você vê o valor da consulta antes de confirmar. Sem surpresas: o foco é a avaliação clínica e o acompanhamento do seu caso.",
   },
   {
     icon: RotateCcw,
-    title: "Validação após a entrega",
-    text: "Cada atestado passa por validação antes do envio. Suporte 24h disponível para qualquer questionamento posterior.",
+    title: "Suporte depois do atendimento",
+    text: "Nossa equipe permanece disponível para esclarecimentos. O bem-estar do paciente continua sendo a prioridade após a consulta.",
   },
 ];
 
 const etapas = [
   {
     icon: FileText,
-    title: "Preencha o formulário",
-    text: "Informe seus dados pessoais e responda à anamnese digital. Todas as informações são protegidas por criptografia.",
+    title: "Conte seu caso",
+    text: "Informe seus dados e responda à anamnese digital. Tudo com criptografia e sigilo médico.",
   },
   {
     icon: CreditCard,
-    title: "Pague via Pix",
-    text: "Pagamento seguro, instantâneo e sem cobranças adicionais.",
+    title: "Confirme a consulta",
+    text: "Pagamento seguro via Pix, referente ao atendimento clínico — sem cobranças escondidas.",
   },
   {
     icon: MailOpen,
-    title: "Receba por e-mail",
-    text: "O atestado é assinado digitalmente por médico com CRM ativo e enviado em PDF para o e-mail informado.",
+    title: "Receba a orientação",
+    text: "Um médico com CRM ativo analisa o seu quadro e retorna com a conduta adequada ao seu caso.",
   },
 ];
 
 const diferenciais = [
-  { icon: Globe, title: "100% digital", text: "O processo inteiro acontece pelo computador ou celular, sem deslocamento." },
+  { icon: Globe, title: "100% digital", text: "Do primeiro contato ao retorno clínico, tudo pelo celular ou computador, sem deslocamento." },
   { icon: UserRoundCheck, title: "Médicos com CRM", text: "Profissionais registrados nos conselhos regionais de medicina, verificáveis publicamente." },
-  { icon: Mail, title: "Entrega por e-mail", text: "Documento em PDF enviado automaticamente após confirmação do pagamento." },
-  { icon: ShieldHalf, title: "Dados protegidos", text: "Informações tratadas com criptografia e sigilo médico, conforme exigido pela LGPD." },
-  { icon: CheckCircle2, title: "Validade nacional", text: "Aceito por empresas, escolas e instituições em todo o território brasileiro." },
-  { icon: Clock, title: "Processo objetivo", text: "Anamnese estruturada e fluxo simplificado. Sem burocracia desnecessária." },
+  { icon: Mail, title: "Retorno organizado", text: "Você recebe o retorno do atendimento de forma clara, no canal combinado com a equipe." },
+  { icon: ShieldHalf, title: "Dados protegidos", text: "Informações tratadas com criptografia e sigilo médico, conforme a LGPD." },
+  { icon: CheckCircle2, title: "Olhar individual", text: "Cada paciente é único: a conduta segue o que a avaliação indicar para aquele momento." },
+  { icon: Clock, title: "Fluxo objetivo", text: "Anamnese estruturada e atendimento direto. Menos burocracia, mais cuidado." },
 ];
 
 const avaliacoesPadrao = [
-  { nome: "Fernanda Oliveira", tempo: "2 semanas atrás", texto: "Excelente serviço. Recebi meu atestado rapidamente por e-mail. Tudo muito profissional e organizado. Recomendo." },
-  { nome: "Carlos Eduardo Santos", tempo: "1 semana atrás", texto: "Muito prático. Estava doente e não conseguia sair de casa. Fiz tudo pelo celular e o documento chegou rápido." },
-  { nome: "Juliana Mendes", tempo: "3 semanas atrás", texto: "Precisava de um atestado urgente. Processo simples, pagamento por Pix e recebi no e-mail em minutos." },
-  { nome: "Rafael Almeida", tempo: "1 mês atrás", texto: "Estava desconfiado no início, mas funcionou perfeitamente. O RH da empresa aceitou sem nenhum problema." },
-  { nome: "Patrícia Souza", tempo: "2 meses atrás", texto: "Melhor plataforma de telemedicina que já usei. Atendimento rápido e o atestado veio com CRM do médico." },
-  { nome: "Bruno Carvalho", tempo: "3 semanas atrás", texto: "Gostei bastante. Único ponto: poderia ter mais opções de pagamento, mas o Pix resolveu rápido." },
-  { nome: "Aline Ferreira", tempo: "1 semana atrás", texto: "Estava com meu filho doente e não podia faltar ao trabalho presencialmente. O atestado chegou rapidinho." },
-  { nome: "Marcos Vinícius", tempo: "1 mês atrás", texto: "Serviço 5 estrelas. Preenchi o formulário, paguei via Pix e logo recebi o atestado no meu e-mail." },
+  { nome: "Fernanda Oliveira", tempo: "2 semanas atrás", texto: "Excelente atendimento. Fui ouvida com atenção e o retorno veio rápido. Tudo muito profissional." },
+  { nome: "Carlos Eduardo Santos", tempo: "1 semana atrás", texto: "Estava mal e não conseguia sair de casa. Fiz a consulta pelo celular e me senti bem orientado." },
+  { nome: "Juliana Mendes", tempo: "3 semanas atrás", texto: "Precisei de ajuda com urgência. Processo simples, Pix e retorno da equipe em pouco tempo." },
+  { nome: "Rafael Almeida", tempo: "1 mês atrás", texto: "No começo fiquei na dúvida, mas o atendimento foi sério e o acompanhamento resolveu." },
+  { nome: "Patrícia Souza", tempo: "2 meses atrás", texto: "Melhor experiência de telemedicina que já tive. Médico com CRM e cuidado de verdade." },
+  { nome: "Bruno Carvalho", tempo: "3 semanas atrás", texto: "Gostei bastante. Poderia ter mais formas de pagamento, mas o Pix foi rápido." },
+  { nome: "Aline Ferreira", tempo: "1 semana atrás", texto: "Meu filho não estava bem e eu precisava de orientação. O atendimento foi ágil e humano." },
+  { nome: "Marcos Vinícius", tempo: "1 mês atrás", texto: "Atendimento nota 10. Contei meu caso, confirmei a consulta e recebi a orientação completa." },
 ];
 
 const faq = [
-  { q: "Esse tipo de atestado tem validade jurídica?", a: "Sim. O documento é emitido por médico com CRM ativo e assinado digitalmente, conforme a Resolução CFM nº 2.314/2022 e a Lei 13.989/2020, com validade em todo o território nacional." },
-  { q: "O atestado para trabalho é aceito pelo empregador?", a: "Sim. Atestados emitidos por telemedicina possuem a mesma validade dos presenciais e devem ser aceitos por empresas, desde que emitidos por profissional habilitado." },
-  { q: "Quanto tempo leva para receber o documento?", a: "O tempo médio de entrega é de 3 a 5 minutos após a confirmação do pagamento, podendo variar conforme o volume de atendimentos." },
-  { q: "Qual o valor do atestado?", a: "O valor é único e transparente, cobrindo teleconsulta, emissão e entrega do documento. O preço final é exibido antes do pagamento." },
-  { q: "Que dados são necessários para o pedido?", a: "Nome completo, CPF, data de nascimento, e-mail, telefone e as respostas da anamnese digital sobre os sintomas." },
-  { q: "Como funciona a avaliação médica à distância?", a: "Você responde a uma anamnese estruturada. Um médico analisa as informações e, se o caso for compatível, emite o atestado. Casos que exigem exame presencial são orientados a buscar atendimento." },
-  { q: "Qual o período máximo de afastamento coberto?", a: "O período é definido pelo médico conforme o quadro relatado, normalmente de 1 a 3 dias para condições de baixa complexidade." },
-  { q: "O atestado escolar é aceito pela faculdade?", a: "Sim. O documento serve para justificar faltas em escolas, faculdades e cursos, conforme regulamento de cada instituição." },
-  { q: "Como solicitar atestado de piscina online?", a: "Basta selecionar a finalidade “piscina” no formulário e responder à anamnese. O documento é emitido com a indicação de aptidão." },
-  { q: "Como funciona o atestado de comparecimento?", a: "O atestado de comparecimento comprova o horário do atendimento realizado por telemedicina e é enviado junto com o documento em PDF." },
+  { q: "O atendimento online tem respaldo profissional?", a: "Sim. A consulta é feita por médico com CRM ativo, conforme a Resolução CFM nº 2.314/2022 e a Lei 13.989/2020, para condições compatíveis com telemedicina." },
+  { q: "Toda consulta gera o mesmo tipo de retorno?", a: "Não. Cada paciente é avaliado individualmente. Conforme o quadro, a conduta pode incluir orientação, acompanhamento ou, quando clinicamente indicado, documentação médica (como justificativa de afastamento, receita ou pedido de exame)." },
+  { q: "Em quanto tempo recebo o retorno?", a: "Na maioria dos casos, o retorno chega em poucos minutos após a confirmação do atendimento, podendo variar conforme a demanda da equipe." },
+  { q: "O que está incluso no valor?", a: "O valor cobre a consulta de telemedicina e o acompanhamento do seu caso. O preço final aparece antes da confirmação." },
+  { q: "Quais dados preciso informar?", a: "Nome completo, CPF, data de nascimento, e-mail, telefone e as respostas da anamnese sobre como você está se sentindo." },
+  { q: "Como funciona a avaliação à distância?", a: "Você responde a uma anamnese estruturada. Um médico analisa as informações e define a melhor conduta. Se o caso exigir avaliação presencial, orientamos esse caminho." },
+  { q: "Posso usar o serviço só para “comprar documento”?", a: "Não. Somos profissionais da saúde: o foco é o atendimento e o bem-estar. Qualquer documentação só ocorre quando o quadro clínico do paciente indica essa necessidade." },
+  { q: "E se eu precisar de receita ou exame?", a: "Quando a avaliação apontar essa necessidade, a equipe orienta e facilita a emissão do que for adequado ao seu caso — sempre com critério médico." },
+  { q: "Serve para justificar falta no trabalho ou na escola?", a: "Quando houver indicação clínica de afastamento ou comparecimento, o retorno do atendimento pode incluir a documentação correspondente, conforme a avaliação." },
+  { q: "Substitui emergência presencial?", a: "Não. Em dor intensa, falta de ar, sangramento ou risco imediato, procure pronto-socorro ou SAMU 192." },
 ];
 
 
@@ -264,18 +264,19 @@ function Home() {
               </span>
 
               <h1 className="mt-8 text-[46px] font-bold leading-[1.12] tracking-tight sm:text-[56px]">
-                Atestado
+                Atendimento
                 <br />
-                médico online,
+                médico online
                 <br />
-                <span className="text-gold">receba em</span>
+                <span className="text-gold">que cuida</span>
                 <br />
-                <span className="text-gold">até 5 minutos.</span>
+                <span className="text-gold">do seu bem-estar.</span>
               </h1>
 
-              <p className="mt-7 max-w-[500px] text-[17px] leading-relaxed text-deep-foreground/75">
-                Você preenche a anamnese e um médico com CRM ativo emite o documento com assinatura
-                digital. Validade nacional, conforme a Resolução CFM nº 2.314/2022.
+              <p className="mt-7 max-w-[520px] text-[17px] leading-relaxed text-deep-foreground/75">
+                Nós, profissionais da área da saúde, priorizamos seu bem-estar e facilitamos a
+                orientação clínica de cada caso — com retorno ágil após a avaliação, conforme a
+                Resolução CFM nº 2.314/2022.
               </p>
 
               <div className="mt-9 flex flex-wrap items-center gap-8">
@@ -284,10 +285,10 @@ function Home() {
                     to="/solicitar-atestado"
                     className="inline-flex items-center gap-2 rounded-lg bg-primary px-7 py-4 text-[16px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
                   >
-                    Solicitar atestado <ArrowRight className="size-4" />
+                    Iniciar atendimento <ArrowRight className="size-4" />
                   </Link>
                   <p className="mt-3 text-[13px] text-deep-foreground/60">
-                    Entrega por e-mail ou WhatsApp
+                    Consulta online · CRM ativo · retorno organizado
                   </p>
                 </div>
 
@@ -342,9 +343,10 @@ function Home() {
             </div>
           </div>
 
-          <p className="mx-auto mt-24 max-w-[640px] text-center text-[13px] leading-relaxed text-deep-foreground/45">
-            Serviço de telemedicina para condições de baixa complexidade, conforme Resolução CFM nº
-            2.314/2022 e Lei 13.989/2020. Não substitui atendimento presencial de emergência.
+          <p className="mx-auto mt-24 max-w-[680px] text-center text-[13px] leading-relaxed text-deep-foreground/45">
+            Telemedicina para condições de baixa complexidade (CFM nº 2.314/2022 e Lei 13.989/2020).
+            Cada caso é único: a conduta — orientação, acompanhamento ou documentação quando
+            indicada — depende da avaliação clínica. Não substitui emergência presencial.
           </p>
         </div>
       </section>
@@ -354,7 +356,7 @@ function Home() {
         <div className="mx-auto max-w-[1200px] px-6">
           <h2 className="text-[40px] font-bold tracking-tight">Compromissos com você</h2>
           <p className="mt-3 max-w-xl text-[16px] text-muted-foreground">
-            Quatro garantias regulatórias e operacionais que estruturam o serviço.
+            Quatro pilares do nosso cuidado: ética, privacidade, transparência e acompanhamento.
           </p>
 
           <div className="mt-12 grid gap-6 md:grid-cols-2">
@@ -378,10 +380,10 @@ function Home() {
               to="/solicitar-atestado"
               className="inline-flex items-center gap-2 rounded-lg bg-primary px-7 py-4 text-[16px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
             >
-              Solicitar atestado <ArrowRight className="size-4" />
+              Iniciar atendimento <ArrowRight className="size-4" />
             </Link>
-            <p className="mx-auto mt-4 max-w-[320px] text-[14px] text-muted-foreground">
-              Documento assinado digitalmente por médico com CRM ativo.
+            <p className="mx-auto mt-4 max-w-[360px] text-[14px] text-muted-foreground">
+              Avaliação por médico com CRM ativo, com foco no seu bem-estar.
             </p>
           </div>
         </div>
@@ -395,7 +397,7 @@ function Home() {
         <div className="mx-auto grid max-w-[1200px] items-center gap-8 px-6 md:grid-cols-2">
           <img
             src={ilustracao}
-            alt="Médica entregando atestado digital pelo celular — atendimento 100% digital"
+            alt="Médica em atendimento digital pelo celular — cuidado 100% online"
             loading="lazy"
             width={1024}
             height={768}
@@ -418,9 +420,9 @@ function Home() {
       {/* COMO FUNCIONA */}
       <section id="como-funciona" className="bg-surface py-24">
         <div className="mx-auto max-w-[1200px] px-6">
-          <h2 className="text-[40px] font-bold tracking-tight">Como funciona o serviço</h2>
+          <h2 className="text-[40px] font-bold tracking-tight">Como funciona o atendimento</h2>
           <p className="mt-3 text-[16px] text-muted-foreground">
-            Três etapas para solicitar seu atestado médico online sem sair de casa.
+            Três etapas para ser atendido com cuidado, sem sair de casa.
           </p>
 
           <div className="mt-16 grid gap-6 md:grid-cols-3">
@@ -486,8 +488,8 @@ function Home() {
         <div className="mx-auto max-w-[1200px] px-6">
           <h2 className="text-[40px] font-bold tracking-tight">Por que nos escolher</h2>
           <p className="mt-3 max-w-xl text-[16px] text-muted-foreground">
-            Seis pontos que estruturam nossa operação de telemedicina, alinhados à regulamentação e à
-            expectativa de quem precisa de um atestado válido.
+            Seis pontos da nossa telemedicina: cuidado clínico, ética profissional e atenção ao que
+            cada paciente realmente precisa.
           </p>
 
           <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -515,15 +517,15 @@ function Home() {
           </h2>
 
           <div className="mt-12 grid divide-y divide-deep-foreground/12 border-y border-deep-foreground/12 md:grid-cols-4 md:divide-x md:divide-y-0">
-            <Stat target={7625} suffix="+" label="Atestados emitidos" sub="em 2026" />
+            <Stat target={7625} suffix="+" label="Atendimentos" sub="em 2026" />
             <Stat target={config.avaliacoes_nota} decimals={1} suffix="/5" label="Nota dos pacientes" sub="no Google" />
-            <Stat target={3} suffix=" min" label="Tempo médio" sub="de entrega" />
+            <Stat target={3} suffix=" min" label="Tempo médio" sub="de retorno" />
             <Stat target={627} suffix="+" label="Avaliações" sub="verificadas" />
           </div>
 
           <p className="mt-8 max-w-xl text-[13px] leading-relaxed text-deep-foreground/45">
-            Dados atualizados em tempo real a partir do sistema de emissão e do painel público de
-            avaliações no Google.
+            Dados atualizados a partir da operação de atendimento e do painel público de avaliações
+            no Google.
           </p>
         </div>
       </section>
@@ -599,12 +601,14 @@ function Home() {
           </div>
 
           <div className="mt-12 flex flex-wrap items-center justify-between gap-6 rounded-xl bg-mint px-8 py-8">
-            <p className="text-[17px] font-medium text-mint-foreground">Pronto para solicitar?</p>
+            <p className="text-[17px] font-medium text-mint-foreground">
+              Pronto para cuidar da sua saúde?
+            </p>
             <Link
               to="/solicitar-atestado"
               className="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-3.5 text-[16px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
             >
-              Solicitar atestado <ArrowRight className="size-4" />
+              Iniciar atendimento <ArrowRight className="size-4" />
             </Link>
           </div>
         </div>

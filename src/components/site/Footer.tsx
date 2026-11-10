@@ -14,8 +14,8 @@ export function Footer() {
           <div>
             <BrandLogo variante="completo" claro />
             <p className="mt-5 max-w-sm text-[15px] leading-relaxed text-deep-foreground/70">
-              {MARCA.tagline}: telemedicina para emissão de atestados médicos online com validade
-              nacional e suporte clínico.
+              {MARCA.tagline}: telemedicina com profissionais de CRM ativo, priorizando seu
+              bem-estar e a orientação clínica de cada caso.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <span className="rounded-md border border-deep-foreground/20 px-3 py-1.5 text-xs text-deep-foreground/70">
@@ -48,7 +48,7 @@ export function Footer() {
 
         <div className="mt-12 flex flex-wrap items-center gap-6 border-t border-deep-foreground/10 pt-6 text-sm text-deep-foreground/60">
           <Link to="/solicitar-atestado" className="hover:text-deep-foreground">
-            Solicitar atestado
+            Iniciar atendimento
           </Link>
           <a href="/#duvidas" className="hover:text-deep-foreground">
             Dúvidas frequentes
@@ -71,7 +71,7 @@ export function Footer() {
         </div>
 
         <div className="mt-6 flex flex-col gap-3 border-t border-deep-foreground/10 pt-6 text-xs text-deep-foreground/50 md:flex-row md:items-center md:justify-between">
-          <p>© {new Date().getFullYear()} ValidDoc Atestados. Todos os direitos reservados.</p>
+          <p>© {new Date().getFullYear()} ValidDoc Saúde. Todos os direitos reservados.</p>
           <p className="italic md:text-right">
             Telemedicina para condições de baixa complexidade. Não substitui atendimento presencial
             de emergência.

@@ -88,21 +88,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "apple-mobile-web-app-title", content: "ValidDoc" },
-      { title: "Atestado Médico Online com CRM Ativo em Minutos | ValidDoc" },
+      { title: "Atendimento Médico Online | Cuidado e Bem-estar | ValidDoc" },
       {
         name: "description",
         content:
-          "Atestado médico online válido em todo o Brasil, emitido por médico com CRM ativo. Pague via Pix e receba o PDF assinado por e-mail em minutos.",
+          "Telemedicina com profissionais de CRM ativo. Avaliamos cada caso com cuidado e orientamos o que for clinicamente indicado para o seu bem-estar.",
       },
       { name: "author", content: "ValidDoc" },
       {
         property: "og:title",
-        content: "Atestado Médico Online com CRM Ativo em Minutos | ValidDoc",
+        content: "Atendimento Médico Online | Cuidado e Bem-estar | ValidDoc",
       },
       {
         property: "og:description",
         content:
-          "Atestado médico online válido em todo o Brasil, emitido por médico com CRM ativo. Pague via Pix e receba o PDF assinado por e-mail em minutos.",
+          "Telemedicina com profissionais de CRM ativo. Avaliamos cada caso com cuidado e orientamos o que for clinicamente indicado para o seu bem-estar.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://validqrcode.online/" },
@@ -112,11 +112,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:image:width", content: "512" },
       { property: "og:image:height", content: "512" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Atestado Médico Online com CRM Ativo em Minutos | ValidDoc" },
+      { name: "twitter:title", content: "Atendimento Médico Online | Cuidado e Bem-estar | ValidDoc" },
       {
         name: "twitter:description",
         content:
-          "Atestado médico online válido em todo o Brasil, emitido por médico com CRM ativo. Pague via Pix e receba o PDF assinado por e-mail em minutos.",
+          "Telemedicina com profissionais de CRM ativo. Avaliamos cada caso com cuidado e orientamos o que for clinicamente indicado para o seu bem-estar.",
       },
       { name: "twitter:image", content: "https://validqrcode.online/icon-512.png" },
     ],
@@ -148,7 +148,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               url: "https://validqrcode.online/",
               logo: "https://validqrcode.online/icon-512.png",
               description:
-                "Atestado médico online com CRM ativo, pagamento via Pix e entrega do PDF em minutos.",
+                "Telemedicina com profissionais de CRM ativo, foco em bem-estar e orientação clínica individualizada.",
             },
             {
               "@type": "WebSite",
