@@ -124,6 +124,25 @@ async function urlParaDataUrl(src: string): Promise<string | null> {
   }
 }
 
+/** Preferência: desenha a <img> já carregada no DOM (evita CORS no fetch do asset). */
+async function imgDomParaDataUrl(img: HTMLImageElement): Promise<string | null> {
+  if (img.complete && img.naturalWidth > 0) {
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      ctx.drawImage(img, 0, 0);
+      return canvas.toDataURL("image/png");
+    } catch {
+      // Canvas tainted — tenta fetch.
+    }
+  }
+  const src = img.currentSrc || img.getAttribute("src") || "";
+  return urlParaDataUrl(src);
+}
+
 /**
  * Converte <img> em data URL antes do html-to-image.
  * Sem isso, cacheBust/CORS costumam sumir com a logo do hospital no PDF.
@@ -135,7 +154,7 @@ async function embedarImagens(alvo: HTMLElement) {
     imgs.map(async (img) => {
       const src = img.currentSrc || img.getAttribute("src") || "";
       if (!src || src.startsWith("data:")) return;
-      const dataUrl = await urlParaDataUrl(src);
+      const dataUrl = await imgDomParaDataUrl(img);
       if (!dataUrl) return;
       const prevSrc = img.getAttribute("src");
       const prevCo = img.getAttribute("crossorigin");
@@ -155,14 +174,18 @@ async function embedarImagens(alvo: HTMLElement) {
 /** Reforça a logo do hospital no momento da captura (opacity baixa some no SVG). */
 function reforcarLogoFundo(alvo: HTMLElement) {
   const restaurar: Array<() => void> = [];
-  alvo.querySelectorAll("img[data-logo-hospital], img").forEach((img) => {
-    const ehLogo = img.hasAttribute("data-logo-hospital");
-    const op = Number.parseFloat(getComputedStyle(img).opacity);
-    if (!ehLogo && !(op > 0 && op < 0.35)) return;
-    const prev = img.style.opacity;
-    img.style.opacity = "0.28";
+  alvo.querySelectorAll("img[data-logo-hospital]").forEach((img) => {
+    const el = img as HTMLImageElement;
+    const prevOp = el.style.opacity;
+    const prevFilter = el.style.filter;
+    const prevVis = el.style.visibility;
+    el.style.opacity = "0.32";
+    el.style.filter = "none";
+    el.style.visibility = "visible";
     restaurar.push(() => {
-      img.style.opacity = prev;
+      el.style.opacity = prevOp;
+      el.style.filter = prevFilter;
+      el.style.visibility = prevVis;
     });
   });
   return () => restaurar.forEach((fn) => fn());

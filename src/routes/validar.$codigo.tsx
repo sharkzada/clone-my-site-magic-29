@@ -177,8 +177,10 @@ function Validacao() {
           <button
             type="button"
             onClick={() => {
-              const el = document.getElementById("atestado-pdf-area");
-              void baixarComoPdf(el, `atestado-${dados.codigo}.pdf`);
+              const area = document.getElementById("atestado-pdf-area");
+              const doc =
+                (area?.querySelector(".atestado-documento") as HTMLElement | null) ?? area;
+              void baixarComoPdf(doc, `atestado-${dados.codigo}.pdf`);
             }}
             className="flex-1 rounded-full bg-[#2d5a42] py-2.5 text-sm font-bold text-white"
           >

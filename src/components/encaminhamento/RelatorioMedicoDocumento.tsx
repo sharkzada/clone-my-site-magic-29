@@ -7,7 +7,7 @@ import {
   type Encaminhamento,
 } from "@/lib/encaminhamento-tipos";
 import { logoHospital } from "@/lib/hospitais";
-import icpBrasil from "@/assets/icp-brasil.png.asset.json";
+import { SeloIcpQualificada } from "@/components/documento/SeloIcpQualificada";
 
 export type DadosRelatorio = Pick<
   Encaminhamento,
@@ -148,7 +148,7 @@ export function RelatorioMedicoDocumento({
               width: "58%",
               maxHeight: "42%",
               objectFit: "contain",
-              opacity: 0.22,
+              opacity: 0.26,
             }}
           />
         </div>
@@ -333,47 +333,13 @@ export function RelatorioMedicoDocumento({
           gap: "1.8cqw",
         }}
       >
-        {/* ICP — caixa azul como no original */}
-        <div
-          style={{
-            width: "24%",
+        <SeloIcpQualificada
+          estilo={{
+            width: "28%",
             flexShrink: 0,
-            background: "#163a6b",
-            color: "#fff",
-            padding: "1.1cqw 0.9cqw 1.2cqw",
-            textAlign: "center",
-            boxSizing: "border-box",
+            fontSize: "2.35cqw",
           }}
-        >
-          <img
-            src={icpBrasil.url}
-            alt="ICP Brasil"
-            style={{
-              height: "5.2cqw",
-              width: "auto",
-              margin: "0 auto 0.55cqw",
-              display: "block",
-              filter: "brightness(0) invert(1)",
-            }}
-          />
-          <div
-            style={{
-              fontSize: "1.45cqw",
-              fontWeight: 700,
-              lineHeight: 1.12,
-              textTransform: "uppercase",
-              letterSpacing: "0.01em",
-            }}
-          >
-            Assinatura eletrônica
-            <br />
-            qualificada
-          </div>
-          <div style={{ marginTop: "0.5cqw", fontSize: "1.2cqw", lineHeight: 1.2 }}>
-            Conforme MP 2.200-2/01
-            <br />e Lei 14.063/20.
-          </div>
-        </div>
+        />
 
         {/* Texto legal */}
         <div

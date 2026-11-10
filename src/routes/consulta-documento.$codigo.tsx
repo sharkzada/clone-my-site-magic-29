@@ -114,8 +114,10 @@ function ConsultaDocumentoCodigo() {
           <button
             type="button"
             onClick={() => {
-              const el = document.getElementById("relatorio-pdf-area");
-              void baixarComoPdf(el, `documento-${enc.codigo}.pdf`);
+              const area = document.getElementById("relatorio-pdf-area");
+              const doc =
+                (area?.querySelector(".relatorio-medico-doc") as HTMLElement | null) ?? area;
+              void baixarComoPdf(doc, `documento-${enc.codigo}.pdf`);
             }}
             className="flex-1 rounded-full bg-[#2d5a42] py-2.5 text-sm font-bold text-white"
           >

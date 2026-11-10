@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, BadgeCheck } from "lucide-react";
 import { PrescricaoHeader } from "@/components/encaminhamento/PrescricaoShell";
-import icpBrasil from "@/assets/icp-brasil.png.asset.json";
+import { MarcaIcpConsulta } from "@/components/documento/SeloIcpQualificada";
 
 /** Casca + peças iguais na consulta de atestado e de encaminhamento/exames. */
 export function ConsultaShell({ children }: { children: React.ReactNode }) {
@@ -98,7 +98,7 @@ export function ConsultaResultadoValidado({
         <h1 className="text-xl font-bold text-[#1b4d3e]">Documento Validado com sucesso</h1>
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <img src={icpBrasil.url} alt="ICP Brasil" className="h-8 w-auto" />
+          <MarcaIcpConsulta className="shrink-0" />
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
             <BadgeCheck className="size-3.5" /> Assinado Digitalmente
           </span>
