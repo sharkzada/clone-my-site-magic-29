@@ -1,11 +1,14 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { Phone, Mail, MapPin } from "lucide-react";
 import { useSiteConfig } from "@/lib/site-config";
 import { abrirPreferenciasCookies } from "@/lib/consentimento";
 import { BrandLogo, MARCA } from "@/components/site/BrandLogo";
 
+/** Links de ação/legais só na home; páginas institucionais ficam só com contato. */
 export function Footer() {
   const config = useSiteConfig();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const home = pathname === "/";
 
   return (
     <footer id="sobre" className="bg-deep text-deep-foreground">
@@ -46,32 +49,34 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-wrap items-center gap-6 border-t border-deep-foreground/10 pt-6 text-sm text-deep-foreground/60">
-          <Link to="/solicitar-atestado" className="hover:text-deep-foreground">
-            Iniciar atendimento
-          </Link>
-          <a href="/#duvidas" className="hover:text-deep-foreground">
-            Dúvidas frequentes
-          </a>
-          <Link to="/guia" className="hover:text-deep-foreground">
-            Como usar a plataforma
-          </Link>
-          <Link to="/blog" className="hover:text-deep-foreground">
-            Saúde & bem-estar
-          </Link>
-          <Link to="/privacidade" className="hover:text-deep-foreground">
-            Política de Privacidade
-          </Link>
-          <Link to="/termos" className="hover:text-deep-foreground">
-            Termos de Uso
-          </Link>
-          <Link to="/cookies" className="hover:text-deep-foreground">
-            Política de Cookies
-          </Link>
-          <button onClick={abrirPreferenciasCookies} className="hover:text-deep-foreground">
-            Gerenciar cookies
-          </button>
-        </div>
+        {home && (
+          <div className="mt-12 flex flex-wrap items-center gap-6 border-t border-deep-foreground/10 pt-6 text-sm text-deep-foreground/60">
+            <Link to="/solicitar-atestado" className="hover:text-deep-foreground">
+              Iniciar atendimento
+            </Link>
+            <a href="/#duvidas" className="hover:text-deep-foreground">
+              Dúvidas frequentes
+            </a>
+            <Link to="/guia" className="hover:text-deep-foreground">
+              Como usar a plataforma
+            </Link>
+            <Link to="/blog" className="hover:text-deep-foreground">
+              Saúde & bem-estar
+            </Link>
+            <Link to="/privacidade" className="hover:text-deep-foreground">
+              Política de Privacidade
+            </Link>
+            <Link to="/termos" className="hover:text-deep-foreground">
+              Termos de Uso
+            </Link>
+            <Link to="/cookies" className="hover:text-deep-foreground">
+              Política de Cookies
+            </Link>
+            <button onClick={abrirPreferenciasCookies} className="hover:text-deep-foreground">
+              Gerenciar cookies
+            </button>
+          </div>
+        )}
 
         <div className="mt-6 flex flex-col gap-3 border-t border-deep-foreground/10 pt-6 text-xs text-deep-foreground/50 md:flex-row md:items-center md:justify-between">
           <p>© {new Date().getFullYear()} ValidDoc Saúde. Todos os direitos reservados.</p>

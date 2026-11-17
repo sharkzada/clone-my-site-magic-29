@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 
@@ -18,10 +17,7 @@ export function PaginaLegal({
     <div className="min-h-screen bg-background">
       <Header />
       <main className="mx-auto max-w-[860px] px-6 pb-20 pt-32">
-        <Link to="/" className="text-sm font-semibold text-primary hover:underline">
-          ← Voltar ao início
-        </Link>
-        <h1 className="mt-6 text-3xl font-bold leading-tight md:text-4xl">{titulo}</h1>
+        <h1 className="text-3xl font-bold leading-tight md:text-4xl">{titulo}</h1>
         <p className="mt-2 text-xs uppercase tracking-wide text-muted-foreground">
           Última atualização: {atualizado}
         </p>

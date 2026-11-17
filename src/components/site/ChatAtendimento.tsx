@@ -741,6 +741,12 @@ export function ChatAtendimento({
     !embutido &&
     (caminho.startsWith("/pipa") ||
       caminho.startsWith("/minha-conta") ||
+      caminho === "/blog" ||
+      caminho === "/infos" ||
+      caminho === "/guia" ||
+      caminho === "/privacidade" ||
+      caminho === "/termos" ||
+      caminho === "/cookies" ||
       ePortalConsulta(caminho))
   )
     return null;

@@ -1,6 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import {
-  ArrowRight,
   BookOpenCheck,
   CreditCard,
   Download,
@@ -116,12 +115,6 @@ function Guia() {
             Do primeiro acesso ao retorno do atendimento no seu celular. Siga as etapas abaixo — o
             caminho é simples e rápido.
           </p>
-          <Link
-            to="/solicitar-atestado"
-            className="mt-8 inline-flex items-center gap-2 rounded-lg bg-primary px-7 py-4 text-[16px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-          >
-            Começar agora <ArrowRight className="size-4" />
-          </Link>
         </div>
       </section>
 
