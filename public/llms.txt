@@ -6,7 +6,7 @@
 - Home: https://validqrcode.online/
 - Iniciar atendimento: https://validqrcode.online/solicitar-atestado
 - Guia de uso: https://validqrcode.online/guia
-- Quem somos (institucional): https://validqrcode.online/blog
+- Blog saúde & bem-estar: https://validqrcode.online/blog
 - Infos (alias): https://validqrcode.online/infos
 - Privacidade: https://validqrcode.online/privacidade
 - Termos: https://validqrcode.online/termos

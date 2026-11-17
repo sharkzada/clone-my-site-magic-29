@@ -57,7 +57,7 @@ export function Footer() {
             Como usar a plataforma
           </Link>
           <Link to="/blog" className="hover:text-deep-foreground">
-            Quem somos
+            Saúde & bem-estar
           </Link>
           <Link to="/privacidade" className="hover:text-deep-foreground">
             Política de Privacidade
