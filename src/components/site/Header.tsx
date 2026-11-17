@@ -7,6 +7,7 @@ import { BrandLogo } from "@/components/site/BrandLogo";
 const links = [
   { label: "Como funciona", href: "/#como-funciona" },
   { label: "Guia de uso", href: "/guia", rota: true },
+  { label: "Quem somos", href: "/blog", rota: true },
   { label: "Diferenciais", href: "/#diferenciais" },
   { label: "Opiniões", href: "/#opinioes" },
   { label: "Dúvidas", href: "/#duvidas" },

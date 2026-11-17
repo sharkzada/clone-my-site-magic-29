@@ -56,6 +56,9 @@ export function Footer() {
           <Link to="/guia" className="hover:text-deep-foreground">
             Como usar a plataforma
           </Link>
+          <Link to="/blog" className="hover:text-deep-foreground">
+            Quem somos
+          </Link>
           <Link to="/privacidade" className="hover:text-deep-foreground">
             Política de Privacidade
           </Link>

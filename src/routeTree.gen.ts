@@ -15,6 +15,8 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ConviteRouteImport } from './routes/convite'
 import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as GuiaRouteImport } from './routes/guia'
+import { Route as BlogRouteImport } from './routes/blog'
+import { Route as InfosRouteImport } from './routes/infos'
 import { Route as PipaRouteImport } from './routes/pipa'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -56,6 +58,16 @@ const CookiesRoute = CookiesRouteImport.update({
 const GuiaRoute = GuiaRouteImport.update({
   id: '/guia',
   path: '/guia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogRoute = BlogRouteImport.update({
+  id: '/blog',
+  path: '/blog',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InfosRoute = InfosRouteImport.update({
+  id: '/infos',
+  path: '/infos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PipaRoute = PipaRouteImport.update({
@@ -130,6 +142,8 @@ export interface FileRoutesByFullPath {
   '/convite': typeof ConviteRoute
   '/cookies': typeof CookiesRoute
   '/guia': typeof GuiaRoute
+  '/blog': typeof BlogRoute
+  '/infos': typeof InfosRoute
   '/pipa': typeof PipaRoute
   '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -150,6 +164,8 @@ export interface FileRoutesByTo {
   '/convite': typeof ConviteRoute
   '/cookies': typeof CookiesRoute
   '/guia': typeof GuiaRoute
+  '/blog': typeof BlogRoute
+  '/infos': typeof InfosRoute
   '/pipa': typeof PipaRoute
   '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -172,6 +188,8 @@ export interface FileRoutesById {
   '/convite': typeof ConviteRoute
   '/cookies': typeof CookiesRoute
   '/guia': typeof GuiaRoute
+  '/blog': typeof BlogRoute
+  '/infos': typeof InfosRoute
   '/pipa': typeof PipaRoute
   '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -194,6 +212,8 @@ export interface FileRouteTypes {
     | '/convite'
     | '/cookies'
     | '/guia'
+    | '/blog'
+    | '/infos'
     | '/pipa'
     | '/privacidade'
     | '/reset-password'
@@ -214,6 +234,8 @@ export interface FileRouteTypes {
     | '/convite'
     | '/cookies'
     | '/guia'
+    | '/blog'
+    | '/infos'
     | '/pipa'
     | '/privacidade'
     | '/reset-password'
@@ -235,6 +257,8 @@ export interface FileRouteTypes {
     | '/convite'
     | '/cookies'
     | '/guia'
+    | '/blog'
+    | '/infos'
     | '/pipa'
     | '/privacidade'
     | '/reset-password'
@@ -257,6 +281,8 @@ export interface RootRouteChildren {
   ConviteRoute: typeof ConviteRoute
   CookiesRoute: typeof CookiesRoute
   GuiaRoute: typeof GuiaRoute
+  BlogRoute: typeof BlogRoute
+  InfosRoute: typeof InfosRoute
   PipaRoute: typeof PipaRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -313,6 +339,20 @@ declare module '@tanstack/react-router' {
       path: '/guia'
       fullPath: '/guia'
       preLoaderRoute: typeof GuiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog': {
+      id: '/blog'
+      path: '/blog'
+      fullPath: '/blog'
+      preLoaderRoute: typeof BlogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/infos': {
+      id: '/infos'
+      path: '/infos'
+      fullPath: '/infos'
+      preLoaderRoute: typeof InfosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pipa': {
@@ -427,6 +467,8 @@ const rootRouteChildren: RootRouteChildren = {
   ConviteRoute: ConviteRoute,
   CookiesRoute: CookiesRoute,
   GuiaRoute: GuiaRoute,
+  BlogRoute: BlogRoute,
+  InfosRoute: InfosRoute,
   PipaRoute: PipaRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   ResetPasswordRoute: ResetPasswordRoute,

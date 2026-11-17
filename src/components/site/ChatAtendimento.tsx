@@ -835,8 +835,9 @@ export function ChatAtendimento({
               <>
                 <p className="font-semibold">Olá! 👋 Atendimento médico online.</p>
                 <p className="mt-1.5 leading-snug opacity-90">
-                  Por aqui você inicia uma <b>consulta</b>, pede <b>orientação clínica</b> ou fala com o{" "}
-                  <b>suporte</b> — profissionais com CRM ativo, focados no seu bem-estar.
+                  Por aqui você inicia uma <b>consulta</b> ou pede <b>orientação clínica</b> — médicos e
+                  outros profissionais da área da saúde te atendem, com CRM ativo e foco no seu
+                  bem-estar.
                 </p>
                 <p className="mt-1.5 leading-snug opacity-90">
                   Pra começar, <b>crie sua conta grátis</b> (Google). Assim o atendimento e o retorno ficam
@@ -848,7 +849,7 @@ export function ChatAtendimento({
             ) : canal === "encaminhamento" ? (
               "Olá! 👋 Após os dados do paciente, a médica assume — a conduta depende de cada situação."
             ) : (
-              "Olá! 👋 Escolha abaixo: iniciar atendimento, pedir orientação clínica ou falar com o suporte médico."
+              "Olá! 👋 Escolha abaixo: iniciar atendimento ou pedir orientação com a equipe de saúde."
             )}
           </div>
         )}
@@ -1097,10 +1098,10 @@ export function ChatAtendimento({
         <div className={`space-y-2.5 border-t px-3 py-3 ${t.acaoBox}`}>
           <div className="rounded-2xl bg-teal-700/10 px-3.5 py-3">
             <p className="text-[13px] font-extrabold leading-snug text-teal-800">
-              Consulta, orientação ou suporte — com cuidado
+              Consulta e orientação — com cuidado
             </p>
             <p className={`mt-1 text-[12px] leading-snug ${t.btnMuted}`}>
-              Médico com CRM ativo. O retorno do seu atendimento fica salvo na conta.
+              Médicos e profissionais da saúde com CRM ativo. O retorno fica salvo na conta.
             </p>
           </div>
           <button
