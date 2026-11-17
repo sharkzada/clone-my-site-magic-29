@@ -283,6 +283,42 @@ export type Database = {
           },
         ]
       }
+      avaliacoes: {
+        Row: {
+          created_at: string
+          id: string
+          nome: string
+          nota: number
+          ordem: number
+          tempo: string
+          texto: string
+          updated_at: string
+          visivel: boolean
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          nome: string
+          nota?: number
+          ordem?: number
+          tempo?: string
+          texto: string
+          updated_at?: string
+          visivel?: boolean
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          nome?: string
+          nota?: number
+          ordem?: number
+          tempo?: string
+          texto?: string
+          updated_at?: string
+          visivel?: boolean
+        }
+        Relationships: []
+      }
       avisos_crm: {
         Row: {
           ativo: boolean
@@ -339,42 +375,6 @@ export type Database = {
           },
         ]
       }
-      avaliacoes: {
-        Row: {
-          created_at: string
-          id: string
-          nome: string
-          nota: number
-          ordem: number
-          tempo: string
-          texto: string
-          updated_at: string
-          visivel: boolean
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          nome: string
-          nota?: number
-          ordem?: number
-          tempo?: string
-          texto: string
-          updated_at?: string
-          visivel?: boolean
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          nome?: string
-          nota?: number
-          ordem?: number
-          tempo?: string
-          texto?: string
-          updated_at?: string
-          visivel?: boolean
-        }
-        Relationships: []
-      }
       clientes: {
         Row: {
           codigo_indicacao: string
@@ -419,53 +419,6 @@ export type Database = {
           },
         ]
       }
-      documentos_historico: {
-        Row: {
-          canal: string
-          cliente_id: string
-          codigo_ref: string | null
-          conversa_id: string | null
-          created_at: string
-          finalizada_em: string
-          id: string
-          operador_codigo: string | null
-          pdf_anexo: string | null
-          titulo: string
-        }
-        Insert: {
-          canal?: string
-          cliente_id: string
-          codigo_ref?: string | null
-          conversa_id?: string | null
-          created_at?: string
-          finalizada_em?: string
-          id?: string
-          operador_codigo?: string | null
-          pdf_anexo?: string | null
-          titulo: string
-        }
-        Update: {
-          canal?: string
-          cliente_id?: string
-          codigo_ref?: string | null
-          conversa_id?: string | null
-          created_at?: string
-          finalizada_em?: string
-          id?: string
-          operador_codigo?: string | null
-          pdf_anexo?: string | null
-          titulo?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "documentos_historico_conversa_id_fkey"
-            columns: ["conversa_id"]
-            isOneToOne: false
-            referencedRelation: "conversas"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       cobrancas_chat: {
         Row: {
           codigo: string
@@ -474,10 +427,10 @@ export type Database = {
           descricao: string
           id: string
           operador_codigo: string | null
-          pago_em: string | null
           pagamento_id: string | null
           pagamento_status: string
           pagamento_txid: string | null
+          pago_em: string | null
           pix_copia_cola: string | null
           pix_expira_em: string | null
           pix_qrcode: string | null
@@ -490,10 +443,10 @@ export type Database = {
           descricao?: string
           id?: string
           operador_codigo?: string | null
-          pago_em?: string | null
           pagamento_id?: string | null
           pagamento_status?: string
           pagamento_txid?: string | null
+          pago_em?: string | null
           pix_copia_cola?: string | null
           pix_expira_em?: string | null
           pix_qrcode?: string | null
@@ -506,10 +459,10 @@ export type Database = {
           descricao?: string
           id?: string
           operador_codigo?: string | null
-          pago_em?: string | null
           pagamento_id?: string | null
           pagamento_status?: string
           pagamento_txid?: string | null
+          pago_em?: string | null
           pix_copia_cola?: string | null
           pix_expira_em?: string | null
           pix_qrcode?: string | null
@@ -590,6 +543,130 @@ export type Database = {
             columns: ["encaminhamento_id"]
             isOneToOne: false
             referencedRelation: "encaminhamentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cupons: {
+        Row: {
+          ativo: boolean
+          codigo: string
+          created_at: string
+          created_by: string | null
+          id: string
+          max_usos: number | null
+          percentual: number
+          titulo: string
+          usos: number
+          valido_ate: string | null
+        }
+        Insert: {
+          ativo?: boolean
+          codigo: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          max_usos?: number | null
+          percentual: number
+          titulo?: string
+          usos?: number
+          valido_ate?: string | null
+        }
+        Update: {
+          ativo?: boolean
+          codigo?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          max_usos?: number | null
+          percentual?: number
+          titulo?: string
+          usos?: number
+          valido_ate?: string | null
+        }
+        Relationships: []
+      }
+      cupons_resgates: {
+        Row: {
+          created_at: string
+          cupom_id: string
+          desconto_reais: number | null
+          id: string
+          pedido_codigo: string | null
+          usado_em: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          cupom_id: string
+          desconto_reais?: number | null
+          id?: string
+          pedido_codigo?: string | null
+          usado_em?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          cupom_id?: string
+          desconto_reais?: number | null
+          id?: string
+          pedido_codigo?: string | null
+          usado_em?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cupons_resgates_cupom_id_fkey"
+            columns: ["cupom_id"]
+            isOneToOne: false
+            referencedRelation: "cupons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documentos_historico: {
+        Row: {
+          canal: string
+          cliente_id: string
+          codigo_ref: string | null
+          conversa_id: string | null
+          created_at: string
+          finalizada_em: string
+          id: string
+          operador_codigo: string | null
+          pdf_anexo: string | null
+          titulo: string
+        }
+        Insert: {
+          canal?: string
+          cliente_id: string
+          codigo_ref?: string | null
+          conversa_id?: string | null
+          created_at?: string
+          finalizada_em?: string
+          id?: string
+          operador_codigo?: string | null
+          pdf_anexo?: string | null
+          titulo: string
+        }
+        Update: {
+          canal?: string
+          cliente_id?: string
+          codigo_ref?: string | null
+          conversa_id?: string | null
+          created_at?: string
+          finalizada_em?: string
+          id?: string
+          operador_codigo?: string | null
+          pdf_anexo?: string | null
+          titulo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documentos_historico_conversa_id_fkey"
+            columns: ["conversa_id"]
+            isOneToOne: false
+            referencedRelation: "conversas"
             referencedColumns: ["id"]
           },
         ]
