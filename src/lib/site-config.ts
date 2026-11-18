@@ -90,11 +90,11 @@ export const ADICIONAIS_PADRAO: Adicional[] = [
 ];
 
 export const CONFIG_PADRAO: SiteConfig = {
-  telefone: "(11) 916557462",
+  telefone: "(21) 97924-0665",
   email: "contato@validqrcode.online",
   endereco: "Rua Maestro Cardim, 407 – Bela Vista, São Paulo – SP",
-  whatsapp_numero: "5511916557462",
-  whatsapp_pedidos: "5511916557462",
+  whatsapp_numero: "5521979240665",
+  whatsapp_pedidos: "5521979240665",
   whatsapp_mensagem:
     "Olá! Gostaria de solicitar um atestado médico online.",
   avaliacoes_nota: 4.9,
