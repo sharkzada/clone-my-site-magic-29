@@ -16,6 +16,7 @@ import { ESTADOS } from "@/lib/localidades";
 import { buscarCep, formatarCep } from "@/lib/viacep";
 import { useCidades } from "@/lib/useCidades";
 import { ePortalConsulta } from "@/lib/portal-consulta";
+import { ehPaginaInstitucional } from "@/lib/pagina-institucional";
 import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
 import { MarcaIcone, MARCA } from "@/components/site/BrandLogo";
 
@@ -741,12 +742,7 @@ export function ChatAtendimento({
     !embutido &&
     (caminho.startsWith("/pipa") ||
       caminho.startsWith("/minha-conta") ||
-      caminho === "/blog" ||
-      caminho === "/infos" ||
-      caminho === "/guia" ||
-      caminho === "/privacidade" ||
-      caminho === "/termos" ||
-      caminho === "/cookies" ||
+      ehPaginaInstitucional(caminho) ||
       ePortalConsulta(caminho))
   )
     return null;

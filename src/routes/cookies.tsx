@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Lista, PaginaLegal, Secao } from "@/components/site/PaginaLegal";
-import { abrirPreferenciasCookies } from "@/lib/consentimento";
 
 const TITULO = "Política de Cookies | ValidDoc Atestados";
 const DESCRICAO =
@@ -53,17 +52,11 @@ function Cookies() {
       <Secao titulo="4. Como gerenciar">
         <Lista
           itens={[
-            "Use o botão abaixo para rever as suas escolhas a qualquer momento.",
-            "Você também pode apagar ou bloquear cookies nas configurações do seu navegador.",
+            "Você pode apagar ou bloquear cookies nas configurações do seu navegador.",
+            "Na página inicial do site também é possível revisar as preferências de cookies.",
             "Bloquear os cookies necessários pode impedir o envio da solicitação.",
           ]}
         />
-        <button
-          onClick={abrirPreferenciasCookies}
-          className="mt-2 rounded-full bg-primary px-6 py-3 text-sm font-bold text-primary-foreground"
-        >
-          Gerenciar preferências de cookies
-        </button>
       </Secao>
     </PaginaLegal>
   );

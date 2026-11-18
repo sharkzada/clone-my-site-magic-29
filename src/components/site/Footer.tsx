@@ -3,12 +3,16 @@ import { Phone, Mail, MapPin } from "lucide-react";
 import { useSiteConfig } from "@/lib/site-config";
 import { abrirPreferenciasCookies } from "@/lib/consentimento";
 import { BrandLogo, MARCA } from "@/components/site/BrandLogo";
+import { ehPaginaInstitucional } from "@/lib/pagina-institucional";
 
-/** Links de ação/legais só na home; páginas institucionais ficam só com contato. */
+/**
+ * Rodapé com links de navegação só na home.
+ * Em páginas institucionais: marca + contato + copyright, sem links.
+ */
 export function Footer() {
   const config = useSiteConfig();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const home = pathname === "/";
+  const comLinks = (pathname === "/" || pathname === "") && !ehPaginaInstitucional(pathname);
 
   return (
     <footer id="sobre" className="bg-deep text-deep-foreground">
@@ -49,7 +53,7 @@ export function Footer() {
           </div>
         </div>
 
-        {home && (
+        {comLinks && (
           <div className="mt-12 flex flex-wrap items-center gap-6 border-t border-deep-foreground/10 pt-6 text-sm text-deep-foreground/60">
             <Link to="/solicitar-atestado" className="hover:text-deep-foreground">
               Iniciar atendimento
@@ -72,7 +76,7 @@ export function Footer() {
             <Link to="/cookies" className="hover:text-deep-foreground">
               Política de Cookies
             </Link>
-            <button onClick={abrirPreferenciasCookies} className="hover:text-deep-foreground">
+            <button type="button" onClick={abrirPreferenciasCookies} className="hover:text-deep-foreground">
               Gerenciar cookies
             </button>
           </div>

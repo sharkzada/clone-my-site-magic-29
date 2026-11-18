@@ -7,11 +7,12 @@ import {
   salvarConsentimento,
 } from "@/lib/consentimento";
 import { ePortalConsulta } from "@/lib/portal-consulta";
+import { ehPaginaInstitucional } from "@/lib/pagina-institucional";
 
 export function CookieConsent() {
-  const emConsultaClinica = useRouterState({
-    select: (state) => ePortalConsulta(state.location.pathname),
-  });
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const emConsultaClinica = ePortalConsulta(pathname);
+  const institucional = ehPaginaInstitucional(pathname);
   const [visivel, setVisivel] = useState(false);
   const [detalhes, setDetalhes] = useState(false);
   const [analytics, setAnalytics] = useState(true);
@@ -36,7 +37,7 @@ export function CookieConsent() {
     return () => window.removeEventListener(EVENTO_ABRIR_PREFERENCIAS, abrir);
   }, []);
 
-  if (!visivel || emConsultaClinica) return null;
+  if (!visivel || emConsultaClinica || institucional) return null;
 
   function decidir(escolha: { analytics: boolean; marketing: boolean }) {
     salvarConsentimento(escolha);

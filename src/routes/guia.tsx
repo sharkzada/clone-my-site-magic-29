@@ -10,7 +10,6 @@ import {
   UserRoundPlus,
   Wallet,
 } from "lucide-react";
-import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 
 export const Route = createFileRoute("/guia")({
@@ -100,9 +99,7 @@ const duvidasRapidas = [
 function Guia() {
   return (
     <div className="min-h-screen bg-background">
-      <Header />
-
-      <section className="bg-deep pb-16 pt-[86px] text-deep-foreground">
+      <section className="bg-deep pb-16 text-deep-foreground">
         <div className="mx-auto max-w-[860px] px-6 pt-16 text-center">
           <span className="inline-flex items-center gap-2 rounded-full bg-deep-foreground/8 px-4 py-2 text-[13px] ring-1 ring-deep-foreground/12">
             <BookOpenCheck className="size-3.5 text-gold" />

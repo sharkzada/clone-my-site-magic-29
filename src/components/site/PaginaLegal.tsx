@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 
+/** Páginas legais: sem header/menu/CTA — só conteúdo + rodapé de contato. */
 export function PaginaLegal({
   titulo,
   atualizado,
@@ -15,8 +15,7 @@ export function PaginaLegal({
 }) {
   return (
     <div className="min-h-screen bg-background">
-      <Header />
-      <main className="mx-auto max-w-[860px] px-6 pb-20 pt-32">
+      <main className="mx-auto max-w-[860px] px-6 pb-20 pt-14">
         <h1 className="text-3xl font-bold leading-tight md:text-4xl">{titulo}</h1>
         <p className="mt-2 text-xs uppercase tracking-wide text-muted-foreground">
           Última atualização: {atualizado}

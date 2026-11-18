@@ -10,7 +10,6 @@ import {
   UserRoundCheck,
   Leaf,
 } from "lucide-react";
-import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { MARCA } from "@/components/site/BrandLogo";
 import { useSiteConfig } from "@/lib/site-config";
@@ -73,10 +72,8 @@ function BlogSaude() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header />
-
       {/* HERO com foto — mesmo idioma visual da home */}
-      <section className="relative overflow-hidden bg-deep pt-[86px] text-deep-foreground">
+      <section className="relative overflow-hidden bg-deep text-deep-foreground">
         <div className="absolute inset-0">
           <img
             src={doctorMain}
