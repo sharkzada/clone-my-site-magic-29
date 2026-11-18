@@ -6,13 +6,15 @@ import { BrandLogo, MARCA } from "@/components/site/BrandLogo";
 import { ehPaginaInstitucional } from "@/lib/pagina-institucional";
 
 /**
- * Rodapé com links de navegação só na home.
- * Em páginas institucionais: marca + contato + copyright, sem links.
+ * Home: rodapé completo (CTA + dúvidas + legais).
+ * Páginas institucionais (/blog, /guia, legais): só links informativos —
+ * sem "Iniciar atendimento" e sem "Dúvidas frequentes".
  */
 export function Footer() {
   const config = useSiteConfig();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const comLinks = (pathname === "/" || pathname === "") && !ehPaginaInstitucional(pathname);
+  const home = pathname === "/" || pathname === "";
+  const institucional = ehPaginaInstitucional(pathname);
 
   return (
     <footer id="sobre" className="bg-deep text-deep-foreground">
@@ -53,14 +55,18 @@ export function Footer() {
           </div>
         </div>
 
-        {comLinks && (
+        {(home || institucional) && (
           <div className="mt-12 flex flex-wrap items-center gap-6 border-t border-deep-foreground/10 pt-6 text-sm text-deep-foreground/60">
-            <Link to="/solicitar-atestado" className="hover:text-deep-foreground">
-              Iniciar atendimento
-            </Link>
-            <a href="/#duvidas" className="hover:text-deep-foreground">
-              Dúvidas frequentes
-            </a>
+            {home && (
+              <>
+                <Link to="/solicitar-atestado" className="hover:text-deep-foreground">
+                  Iniciar atendimento
+                </Link>
+                <a href="/#duvidas" className="hover:text-deep-foreground">
+                  Dúvidas frequentes
+                </a>
+              </>
+            )}
             <Link to="/guia" className="hover:text-deep-foreground">
               Como usar a plataforma
             </Link>

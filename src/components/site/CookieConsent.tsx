@@ -14,15 +14,17 @@ export function CookieConsent() {
   const emConsultaClinica = ePortalConsulta(pathname);
   const institucional = ehPaginaInstitucional(pathname);
   const [visivel, setVisivel] = useState(false);
+  const [abertoManual, setAbertoManual] = useState(false);
   const [detalhes, setDetalhes] = useState(false);
   const [analytics, setAnalytics] = useState(true);
   const [marketing, setMarketing] = useState(true);
 
   useEffect(() => {
     const atual = lerConsentimento();
-    if (!atual) {
+    // Em páginas institucionais não força o banner; só na home / demais rotas.
+    if (!atual && !institucional) {
       setVisivel(true);
-    } else {
+    } else if (atual) {
       setAnalytics(atual.analytics);
       setMarketing(atual.marketing);
     }
@@ -31,17 +33,20 @@ export function CookieConsent() {
       setAnalytics(salvo?.analytics ?? true);
       setMarketing(salvo?.marketing ?? true);
       setDetalhes(true);
+      setAbertoManual(true);
       setVisivel(true);
     };
     window.addEventListener(EVENTO_ABRIR_PREFERENCIAS, abrir);
     return () => window.removeEventListener(EVENTO_ABRIR_PREFERENCIAS, abrir);
-  }, []);
+  }, [institucional]);
 
-  if (!visivel || emConsultaClinica || institucional) return null;
+  // Auto-banner some em institucional; "Gerenciar cookies" do rodapé ainda abre.
+  if (!visivel || emConsultaClinica || (institucional && !abertoManual)) return null;
 
   function decidir(escolha: { analytics: boolean; marketing: boolean }) {
     salvarConsentimento(escolha);
     setVisivel(false);
+    setAbertoManual(false);
     setDetalhes(false);
   }
 
