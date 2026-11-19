@@ -112,11 +112,16 @@ export const criarAcesso = createServerFn({ method: "POST" })
     const { data: lista } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
     const usuario = lista?.users?.find((u) => (u.email ?? "").toLowerCase() === data.email);
     if (usuario) {
-      await supabase
-        .from("user_roles")
-        .upsert({ user_id: usuario.id, role: data.papel } as never, {
-          onConflict: "user_id,role",
-        });
+      const desejados =
+        data.papel === "admin" ? (["admin", "operador"] as const) : (["operador"] as const);
+      for (const role of desejados) {
+        const { error } = await supabase
+          .from("user_roles")
+          .upsert({ user_id: usuario.id, role } as never, { onConflict: "user_id,role" });
+        if (error) {
+          await supabase.from("user_roles").insert({ user_id: usuario.id, role } as never);
+        }
+      }
       await supabase.from("acessos_pendentes").delete().eq("user_id", usuario.id);
       liberadoAgora = true;
     }
@@ -153,12 +158,23 @@ export const aprovarAcesso = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await exigirAdmin(context.supabase, context.userId);
     const supabase = await clienteAdmin();
-    const { error } = await supabase
-      .from("user_roles")
-      .upsert({ user_id: data.userId, role: data.papel } as never, {
-        onConflict: "user_id,role",
-      });
-    if (error) throw new Error("Não foi possível liberar o acesso.");
+    const desejados =
+      data.papel === "admin" ? (["admin", "operador"] as const) : (["operador"] as const);
+    for (const role of desejados) {
+      const { error } = await supabase
+        .from("user_roles")
+        .upsert({ user_id: data.userId, role } as never, {
+          onConflict: "user_id,role",
+        });
+      if (error) {
+        const { error: e2 } = await supabase
+          .from("user_roles")
+          .insert({ user_id: data.userId, role } as never);
+        if (e2 && !/duplicate|unique/i.test(e2.message)) {
+          throw new Error("Não foi possível liberar o acesso.");
+        }
+      }
+    }
     await supabase.from("acessos_pendentes").delete().eq("user_id", data.userId);
     const { registrarLog } = await import("./logs.server");
     await registrarLog({

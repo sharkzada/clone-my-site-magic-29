@@ -6,8 +6,10 @@ export async function clienteAdmin() {
   return supabaseAdmin;
 }
 
-export async function papeisDoUsuario(supabase: SupabaseClient, userId: string) {
-  const { data } = await supabase.from("user_roles").select("role").eq("user_id", userId);
+export async function papeisDoUsuario(_supabase: SupabaseClient, userId: string) {
+  // Sempre service_role: policy com is_staff() em user_roles pode falhar/recursar no client.
+  const admin = await clienteAdmin();
+  const { data } = await admin.from("user_roles").select("role").eq("user_id", userId);
   return (data ?? []).map((r: { role: string }) => r.role);
 }
 

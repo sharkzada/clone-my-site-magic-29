@@ -24,7 +24,8 @@ export const statusAdmin = createServerFn({ method: "POST" })
         .insert({ user_id: context.userId, role: "admin" } as never);
     }
 
-    let papeis = await papeisDoUsuario(context.supabase, context.userId);
+    // Sempre via service_role: RLS/GRANT do cliente autenticado pode falhar após harden.
+    let papeis = await papeisDoUsuario(supabase as never, context.userId);
     const claims = context.claims as
       | {
           email?: string;
@@ -32,14 +33,19 @@ export const statusAdmin = createServerFn({ method: "POST" })
           user_metadata?: { full_name?: string; name?: string; email_verified?: boolean };
         }
       | null;
-    const email = claims?.email ?? "";
-    const emailNorm = email.trim().toLowerCase();
+
+    // OAuth às vezes não manda e-mail no JWT — busca no Auth Admin.
+    const { data: authUser } = await supabase.auth.admin.getUserById(context.userId);
+    const email =
+      (authUser.user?.email ?? claims?.email ?? "").trim();
+    const emailNorm = email.toLowerCase();
 
     async function garantirOperadorPerfil() {
+      if (!emailNorm) return;
       const { data: op } = await supabase
         .from("operadores")
         .select("id")
-        .eq("email", emailNorm)
+        .ilike("email", emailNorm)
         .maybeSingle();
       if (op) return;
       const letras = "abcdefghjkmnpqrstuvwxyz23456789";
@@ -48,15 +54,42 @@ export const statusAdmin = createServerFn({ method: "POST" })
       const nome =
         claims?.user_metadata?.full_name ??
         claims?.user_metadata?.name ??
+        authUser.user?.user_metadata?.full_name ??
+        authUser.user?.user_metadata?.name ??
         emailNorm.split("@")[0] ??
         "Operador";
-      await supabase.from("operadores").insert({
+      const { error } = await supabase.from("operadores").insert({
         nome: String(nome).slice(0, 60),
         codigo,
         email: emailNorm,
         regiao: "RJ",
         ativo: true,
       } as never);
+      if (error) {
+        // Código duplicado raro: tenta de novo com outro código.
+        let codigo2 = "";
+        for (let i = 0; i < 7; i++) codigo2 += letras[Math.floor(Math.random() * letras.length)];
+        await supabase.from("operadores").insert({
+          nome: String(nome).slice(0, 60),
+          codigo: codigo2,
+          email: emailNorm,
+          regiao: "RJ",
+          ativo: true,
+        } as never);
+      }
+    }
+
+    async function gravarPapeis(desejados: readonly ("admin" | "operador")[]) {
+      for (const role of desejados) {
+        const { error } = await supabase
+          .from("user_roles")
+          .upsert({ user_id: context.userId, role } as never, { onConflict: "user_id,role" });
+        if (error) {
+          // Fallback se o conflito composto não existir no banco.
+          await supabase.from("user_roles").insert({ user_id: context.userId, role } as never);
+        }
+      }
+      papeis = [...new Set([...papeis, ...desejados])];
     }
 
     // Contas liberadas no código (ex.: clxrxbferrer) — admin + operador.
@@ -64,18 +97,12 @@ export const statusAdmin = createServerFn({ method: "POST" })
     if (papelFixo) {
       const desejados =
         papelFixo === "admin" ? (["admin", "operador"] as const) : (["operador"] as const);
-      for (const role of desejados) {
-        if (!papeis.includes(role)) {
-          await supabase
-            .from("user_roles")
-            .upsert({ user_id: context.userId, role } as never, { onConflict: "user_id,role" });
-        }
-      }
-      papeis = [...new Set([...papeis, ...desejados])];
+      await gravarPapeis(desejados);
       await supabase
         .from("acessos_previos")
         .upsert({ email: emailNorm, papel: papelFixo } as never, { onConflict: "email" });
       await garantirOperadorPerfil();
+      await supabase.from("acessos_pendentes").delete().eq("user_id", context.userId);
     }
 
     // Liberação prévia: e-mails autorizados pelo admin antes do primeiro login.
@@ -83,26 +110,15 @@ export const statusAdmin = createServerFn({ method: "POST" })
       const { data: previo } = await supabase
         .from("acessos_previos")
         .select("papel")
-        .eq("email", emailNorm)
+        .ilike("email", emailNorm)
         .maybeSingle();
       const papel = (previo as { papel?: string } | null)?.papel;
       if (papel === "admin" || papel === "operador") {
-        await supabase
-          .from("user_roles")
-          .upsert({ user_id: context.userId, role: papel } as never, {
-            onConflict: "user_id,role",
-          });
-        if (papel === "admin") {
-          await supabase
-            .from("user_roles")
-            .upsert({ user_id: context.userId, role: "operador" } as never, {
-              onConflict: "user_id,role",
-            });
-          papeis = ["admin", "operador"];
-        } else {
-          papeis = [papel];
-        }
+        const desejados =
+          papel === "admin" ? (["admin", "operador"] as const) : (["operador"] as const);
+        await gravarPapeis(desejados);
         await garantirOperadorPerfil();
+        await supabase.from("acessos_pendentes").delete().eq("user_id", context.userId);
       }
     }
 
@@ -111,8 +127,13 @@ export const statusAdmin = createServerFn({ method: "POST" })
       await supabase.from("acessos_pendentes").upsert(
         {
           user_id: context.userId,
-          email,
-          nome: claims?.user_metadata?.full_name ?? claims?.user_metadata?.name ?? null,
+          email: email || emailNorm || "sem-email",
+          nome:
+            claims?.user_metadata?.full_name ??
+            claims?.user_metadata?.name ??
+            (authUser.user?.user_metadata?.full_name as string | undefined) ??
+            (authUser.user?.user_metadata?.name as string | undefined) ??
+            null,
         } as never,
         { onConflict: "user_id" },
       );
@@ -127,7 +148,7 @@ export const statusAdmin = createServerFn({ method: "POST" })
       .maybeSingle();
 
     return {
-      email,
+      email: email || emailNorm,
       papeis: papeis.length ? papeis : count ? [] : ["admin"],
       totpConfigurado: Boolean((totp as { confirmado?: boolean } | null)?.confirmado),
       verificado: await estaVerificado(context.userId),
