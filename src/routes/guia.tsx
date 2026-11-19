@@ -43,7 +43,7 @@ const passos = [
     icon: UserRoundPlus,
     titulo: "1. Crie sua conta (ou entre)",
     texto:
-      "Na tela de entrada, toque em \"Continuar com Google\". Não precisa de e-mail nem senha: se você nunca usou a plataforma, sua conta é criada na hora com a sua conta do Google.",
+      "Na tela de entrada, crie a conta com e-mail e senha ou toque em \"Continuar com Google\". Se você nunca usou a plataforma, a conta é criada na hora.",
   },
   {
     icon: FileText,
@@ -79,8 +79,8 @@ const passos = [
 
 const duvidasRapidas = [
   {
-    p: "Preciso criar conta com e-mail e senha?",
-    r: "Não. A conta é criada com o Google, em um toque, e serve para iniciar o atendimento, acompanhar o histórico e o saldo de indicações.",
+    p: "Posso criar conta com e-mail e senha?",
+    r: "Sim. Você pode se cadastrar com e-mail e senha ou com o Google. A conta serve para iniciar o atendimento, acompanhar o histórico e o saldo de indicações.",
   },
   {
     p: "Onde vejo meus atendimentos?",

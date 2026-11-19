@@ -87,7 +87,7 @@ function Convite() {
     {
       icone: UserPlus,
       titulo: "Crie sua conta grátis",
-      texto: "Com Google, em segundos — sem e-mail nem senha pra digitar.",
+      texto: "Com e-mail e senha ou Google, em segundos.",
     },
     {
       icone: FileText,
@@ -182,7 +182,7 @@ function Convite() {
 
           <ul className="mt-4 space-y-1.5 text-[12px] text-slate-500">
             <li className="flex items-center gap-2">
-              <Check className="size-3.5 text-teal-600" /> Conta grátis com Google
+              <Check className="size-3.5 text-teal-600" /> Conta grátis (e-mail ou Google)
             </li>
             <li className="flex items-center gap-2">
               <ShieldCheck className="size-3.5 text-teal-600" /> Documento com validação por QR Code

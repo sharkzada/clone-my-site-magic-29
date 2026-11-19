@@ -18,6 +18,7 @@ import {
 import { BrandLogo } from "@/components/site/BrandLogo";
 
 type Busca = { voltar?: string | undefined };
+type Modo = "entrar" | "cadastrar" | "recuperar";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (s: Record<string, unknown>): Busca => {
@@ -27,9 +28,15 @@ export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
       { title: "Entrar ou criar conta — Clicou Consulta" },
-      { name: "description", content: "Crie sua conta grátis com Google e solicite atestado médico online." },
+      {
+        name: "description",
+        content: "Crie sua conta grátis com e-mail e senha ou Google e solicite atestado médico online.",
+      },
       { property: "og:title", content: "Entrar ou criar conta — Clicou Consulta" },
-      { property: "og:description", content: "Conta grátis, documentos salvos e atendimento médico online." },
+      {
+        property: "og:description",
+        content: "Conta grátis, documentos salvos e atendimento médico online.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -37,12 +44,38 @@ export const Route = createFileRoute("/auth")({
   component: Auth,
 });
 
+function msgAuth(raw: string) {
+  const e = raw.toLowerCase();
+  if (e.includes("invalid login") || e.includes("invalid credentials")) {
+    return "E-mail ou senha incorretos.";
+  }
+  if (e.includes("already registered") || e.includes("user already")) {
+    return "Este e-mail já tem conta. Entre com a senha ou use “Esqueci a senha”.";
+  }
+  if (e.includes("password should be") || e.includes("at least")) {
+    return "A senha precisa ter pelo menos 6 caracteres.";
+  }
+  if (e.includes("email not confirmed") || e.includes("confirm")) {
+    return "Confirme o e-mail pelo link que enviamos antes de entrar.";
+  }
+  if (e.includes("rate limit") || e.includes("too many")) {
+    return "Muitas tentativas. Aguarde um minuto e tente de novo.";
+  }
+  return raw;
+}
+
 function Auth() {
   const { voltar } = Route.useSearch();
   const navigate = useNavigate();
   const [msg, setMsg] = useState("");
+  const [okMsg, setOkMsg] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [entrando, setEntrando] = useState(false);
+  const [modo, setModo] = useState<Modo>("cadastrar");
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+  const [senha2, setSenha2] = useState("");
+  const [nome, setNome] = useState("");
 
   const veioDoAtestado = voltar === "/solicitar-atestado" || Boolean(voltar?.includes("novo=1"));
   const veioDoChat = Boolean(voltar?.includes("minha-conta"));
@@ -66,7 +99,6 @@ function Auth() {
       /* ignore */
     }
 
-    // Conta acabou de ser criada OU ainda não viu o tour neste aparelho.
     const mostrarBoasVindas = criado || !onboardingJaFeito();
     if (mostrarBoasVindas) {
       const u = new URL("/minha-conta", window.location.origin);
@@ -116,24 +148,106 @@ function Auth() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  function guardarVoltar() {
+    if (!voltar) return;
+    try {
+      sessionStorage.setItem("validdoc_auth_voltar", voltar);
+    } catch {
+      /* ignore */
+    }
+  }
+
   async function google() {
     setMsg("");
+    setOkMsg("");
     setCarregando(true);
-    if (voltar) {
-      try {
-        sessionStorage.setItem("validdoc_auth_voltar", voltar);
-      } catch {
-        /* ignore */
-      }
-    }
+    guardarVoltar();
     const r = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: `${window.location.origin}/auth`,
     });
     if (r.error) {
-      setMsg(r.error.message);
+      setMsg(msgAuth(r.error.message));
       setCarregando(false);
     }
   }
+
+  async function enviarEmailSenha(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg("");
+    setOkMsg("");
+    const mail = email.trim().toLowerCase();
+    if (!mail || !mail.includes("@")) {
+      setMsg("Informe um e-mail válido.");
+      return;
+    }
+
+    setCarregando(true);
+    guardarVoltar();
+
+    try {
+      if (modo === "recuperar") {
+        const { error } = await supabase.auth.resetPasswordForEmail(mail, {
+          redirectTo: `${window.location.origin}/reset-password`,
+        });
+        if (error) throw error;
+        setOkMsg("Se o e-mail existir, enviamos um link para criar uma nova senha.");
+        return;
+      }
+
+      if (modo === "cadastrar") {
+        if (senha.length < 6) {
+          setMsg("A senha precisa ter pelo menos 6 caracteres.");
+          return;
+        }
+        if (senha !== senha2) {
+          setMsg("As senhas não coincidem.");
+          return;
+        }
+        const { data, error } = await supabase.auth.signUp({
+          email: mail,
+          password: senha,
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth`,
+            data: nome.trim() ? { full_name: nome.trim().slice(0, 80) } : undefined,
+          },
+        });
+        if (error) throw error;
+        if (!data.session) {
+          setOkMsg("Conta criada. Confirme o e-mail pelo link que enviamos e depois entre aqui.");
+          setModo("entrar");
+          return;
+        }
+        // Session ativa: onAuthStateChange / seguir cuida do redirecionamento.
+        setEntrando(true);
+        const r = await prepararContaCliente();
+        await seguir(r.criado);
+        return;
+      }
+
+      const { error } = await supabase.auth.signInWithPassword({
+        email: mail,
+        password: senha,
+      });
+      if (error) throw error;
+      setEntrando(true);
+      const r = await prepararContaCliente();
+      await seguir(r.criado);
+    } catch (err) {
+      setMsg(msgAuth(err instanceof Error ? err.message : "Não foi possível continuar."));
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  function trocarModo(m: Modo) {
+    setModo(m);
+    setMsg("");
+    setOkMsg("");
+    setSenha("");
+    setSenha2("");
+  }
+
+  const ocupado = carregando || entrando;
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#e8f5f1]">
@@ -153,53 +267,164 @@ function Auth() {
 
         <div className="rounded-3xl bg-white p-6 shadow-xl shadow-teal-900/5 ring-1 ring-teal-900/5 sm:p-8">
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[1.7rem]">
-            {veioDoAtestado
-              ? "Falta só criar sua conta"
-              : veioDoChat
-                ? "Crie sua conta para solicitar"
-                : "Entrar ou criar conta"}
+            {modo === "recuperar"
+              ? "Recuperar senha"
+              : veioDoAtestado
+                ? "Falta só criar sua conta"
+                : veioDoChat
+                  ? "Crie sua conta para solicitar"
+                  : modo === "entrar"
+                    ? "Entrar na conta"
+                    : "Criar conta grátis"}
           </h1>
           <p className="mt-2 text-[15px] leading-relaxed text-slate-600">
-            {veioDoAtestado || veioDoChat ? (
+            {modo === "recuperar" ? (
+              <>Informe o e-mail da conta. Enviamos um link para definir uma nova senha.</>
+            ) : veioDoAtestado || veioDoChat ? (
               <>
-                Conta <strong className="font-semibold text-slate-800">grátis com Google</strong> — em
-                segundos. Seu documento fica salvo pra baixar quando quiser.
+                Conta <strong className="font-semibold text-slate-800">grátis</strong> com e-mail e
+                senha ou Google. Seu documento fica salvo pra baixar quando quiser.
               </>
             ) : (
               <>
-                Veja seus atestados, fale no chat com a equipe médica e ganhe créditos indicando amigos.
+                Veja seus atestados, fale no chat com a equipe médica e ganhe créditos indicando
+                amigos.
               </>
             )}
           </p>
 
-          <ul className="mt-5 space-y-2.5">
-            {(
-              [
-                [ShieldCheck, "Médico com CRM ativo · documento válido"],
-                [MessageCircle, "Atendimento e prévia no chat"],
-                [FileCheck2, "PDF salvo no histórico da conta"],
-                [Gift, "Indique amigos e acumule créditos"],
-              ] as const
-            ).map(([Ic, txt]) => (
-              <li key={txt} className="flex items-start gap-2.5 text-sm text-slate-700">
-                <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700">
-                  <Ic className="size-3.5" />
-                </span>
-                <span className="leading-snug">{txt}</span>
-              </li>
-            ))}
-          </ul>
+          {modo !== "recuperar" && (
+            <ul className="mt-5 space-y-2.5">
+              {(
+                [
+                  [ShieldCheck, "Médico com CRM ativo · documento válido"],
+                  [MessageCircle, "Atendimento e prévia no chat"],
+                  [FileCheck2, "PDF salvo no histórico da conta"],
+                  [Gift, "Indique amigos e acumule créditos"],
+                ] as const
+              ).map(([Ic, txt]) => (
+                <li key={txt} className="flex items-start gap-2.5 text-sm text-slate-700">
+                  <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700">
+                    <Ic className="size-3.5" />
+                  </span>
+                  <span className="leading-snug">{txt}</span>
+                </li>
+              ))}
+            </ul>
+          )}
 
-          <button
-            type="button"
-            disabled={carregando || entrando}
-            onClick={() => void google()}
-            className="mt-6 flex w-full items-center justify-center gap-3 rounded-2xl bg-teal-700 px-4 py-3.5 text-[15px] font-bold text-white shadow-md shadow-teal-700/20 transition hover:bg-teal-800 disabled:opacity-60"
-          >
-            {entrando ? (
-              "Abrindo sua conta…"
-            ) : (
+          <form onSubmit={(e) => void enviarEmailSenha(e)} className="mt-6 space-y-3">
+            {modo === "cadastrar" && (
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold text-slate-600">Nome</span>
+                <input
+                  type="text"
+                  autoComplete="name"
+                  value={nome}
+                  onChange={(e) => setNome(e.target.value)}
+                  placeholder="Como prefere ser chamado"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:ring-1 focus:ring-teal-500"
+                />
+              </label>
+            )}
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-slate-600">E-mail</span>
+              <input
+                required
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="seu@email.com"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:ring-1 focus:ring-teal-500"
+              />
+            </label>
+            {modo !== "recuperar" && (
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold text-slate-600">Senha</span>
+                <input
+                  required
+                  type="password"
+                  autoComplete={modo === "cadastrar" ? "new-password" : "current-password"}
+                  minLength={6}
+                  value={senha}
+                  onChange={(e) => setSenha(e.target.value)}
+                  placeholder={modo === "cadastrar" ? "Mínimo 6 caracteres" : "Sua senha"}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:ring-1 focus:ring-teal-500"
+                />
+              </label>
+            )}
+            {modo === "cadastrar" && (
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold text-slate-600">Confirmar senha</span>
+                <input
+                  required
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={6}
+                  value={senha2}
+                  onChange={(e) => setSenha2(e.target.value)}
+                  placeholder="Repita a senha"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:ring-1 focus:ring-teal-500"
+                />
+              </label>
+            )}
+
+            <button
+              type="submit"
+              disabled={ocupado}
+              className="flex w-full items-center justify-center rounded-2xl bg-teal-700 px-4 py-3.5 text-[15px] font-bold text-white shadow-md shadow-teal-700/20 transition hover:bg-teal-800 disabled:opacity-60"
+            >
+              {entrando
+                ? "Abrindo sua conta…"
+                : carregando
+                  ? "Aguarde…"
+                  : modo === "recuperar"
+                    ? "Enviar link"
+                    : modo === "cadastrar"
+                      ? "Criar conta"
+                      : "Entrar"}
+            </button>
+          </form>
+
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[12px] text-slate-500">
+            {modo === "cadastrar" && (
+              <button type="button" onClick={() => trocarModo("entrar")} className="font-semibold text-teal-700 hover:underline">
+                Já tenho conta
+              </button>
+            )}
+            {modo === "entrar" && (
               <>
+                <button type="button" onClick={() => trocarModo("cadastrar")} className="font-semibold text-teal-700 hover:underline">
+                  Criar conta
+                </button>
+                <span aria-hidden>·</span>
+                <button type="button" onClick={() => trocarModo("recuperar")} className="font-semibold text-teal-700 hover:underline">
+                  Esqueci a senha
+                </button>
+              </>
+            )}
+            {modo === "recuperar" && (
+              <button type="button" onClick={() => trocarModo("entrar")} className="font-semibold text-teal-700 hover:underline">
+                Voltar ao login
+              </button>
+            )}
+          </div>
+
+          {modo !== "recuperar" && (
+            <>
+              <div className="my-5 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <span className="h-px flex-1 bg-slate-200" />
+                ou
+                <span className="h-px flex-1 bg-slate-200" />
+              </div>
+
+              <button
+                type="button"
+                disabled={ocupado}
+                onClick={() => void google()}
+                className="flex w-full items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-[15px] font-bold text-slate-800 transition hover:bg-slate-50 disabled:opacity-60"
+              >
                 <span className="grid size-6 place-items-center rounded-md bg-white">
                   <svg viewBox="0 0 24 24" className="size-4" aria-hidden="true">
                     <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9Z" />
@@ -208,14 +433,12 @@ function Auth() {
                     <path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.5 7l4 3.1A7.2 7.2 0 0 1 12 4.8Z" />
                   </svg>
                 </span>
-                {carregando ? "Conectando…" : "Continuar com Google"}
-              </>
-            )}
-          </button>
-          <p className="mt-2.5 text-center text-[12px] leading-snug text-slate-500">
-            Não tem conta? <span className="font-semibold text-slate-700">Ela é criada na hora</span> —
-            sem e-mail nem senha pra digitar.
-          </p>
+                Continuar com Google
+              </button>
+            </>
+          )}
+
+          {okMsg && <p className="mt-3 text-center text-sm font-medium text-teal-700">{okMsg}</p>}
           {msg && <p className="mt-3 text-center text-sm font-medium text-red-600">{msg}</p>}
 
           <Link

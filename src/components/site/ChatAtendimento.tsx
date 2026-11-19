@@ -386,7 +386,7 @@ export function ChatAtendimento({
           ...b,
           {
             id: crypto.randomUUID(),
-            texto: "Para falar com o suporte médico, crie sua conta (Google, grátis e rápido). 🔐",
+            texto: "Para falar com o suporte médico, crie sua conta (e-mail ou Google, grátis). 🔐",
           },
         ]);
         return;
@@ -427,7 +427,7 @@ export function ChatAtendimento({
 
   async function iniciar(tipo: "padrao" | "personalizado" | "encaminhamento") {
     if (!(await exigirConta())) {
-      falar("Para iniciar o atendimento, crie sua conta — é grátis e leva segundos com o Google. 🔐");
+      falar("Para iniciar o atendimento, crie sua conta — é grátis, com e-mail e senha ou Google. 🔐");
       return;
     }
     if (pedido) {
@@ -842,7 +842,7 @@ export function ChatAtendimento({
                   bem-estar.
                 </p>
                 <p className="mt-1.5 leading-snug opacity-90">
-                  Pra começar, <b>crie sua conta grátis</b> (Google). Assim o atendimento e o retorno ficam
+                  Pra começar, <b>crie sua conta grátis</b> (e-mail ou Google). Assim o atendimento e o retorno ficam
                   salvos na sua área.
                 </p>
               </>
@@ -1117,7 +1117,7 @@ export function ChatAtendimento({
           <p className={`text-center text-[11px] ${t.btnMuted}`}>
             Já tem conta?{" "}
             <button type="button" onClick={irCriarConta} className="font-semibold text-teal-700 underline">
-              Entrar com Google
+              Entrar na conta
             </button>
           </p>
         </div>
