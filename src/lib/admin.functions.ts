@@ -7,6 +7,7 @@ import { conferirCodigo } from "./totp.server";
 /** Contas Google liberadas no código (admin = operador + médico / painel completo). */
 const ACESSOS_FIXOS: Record<string, "admin" | "operador"> = {
   "clxrxbferrer@gmail.com": "admin",
+  "aclrx777@gmail.com": "admin",
 };
 
 export const statusAdmin = createServerFn({ method: "POST" })
