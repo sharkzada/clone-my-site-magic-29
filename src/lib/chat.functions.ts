@@ -49,6 +49,8 @@ export type ConversaResumo = {
   canal: "atestado" | "suporte" | "encaminhamento";
   encaminhamento_id: string | null;
   atestado_id: string | null;
+  /** Código do documento ligado (atestado/encaminhamento), quando houver. */
+  codigo_doc: string | null;
 };
 
 /** Dados que o paciente preencheu antes da médica entrar (CPF etc.). */
@@ -540,16 +542,147 @@ async function escopoEquipe(context: { supabase: any; userId: string; claims: un
 
 export const listarConversas = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { incluirFinalizadas?: boolean } = {}) => ({
+  .inputValidator((input: { incluirFinalizadas?: boolean; busca?: string } = {}) => ({
     incluirFinalizadas: input?.incluirFinalizadas === true,
+    busca: String(input?.busca ?? "")
+      .trim()
+      .slice(0, 80),
   }))
   .handler(async ({ data, context }) => {
     const { db, codigo } = await escopoEquipe(context);
-    let q = db.from("conversas").select("*").order("ultima_mensagem_em", { ascending: false }).limit(200);
+    const termo = data.busca;
+    const buscando = termo.length >= 2;
+
+    let q = db
+      .from("conversas")
+      .select("*")
+      .order("ultima_mensagem_em", { ascending: false })
+      .limit(buscando ? 400 : 200);
     // Operador vê os próprios chats + os que ainda estão na fila sem responsável.
+    // Na busca, admin (sem codigo) já vê tudo; operador mantém o escopo.
     if (codigo) q = q.or(`operador_codigo.ilike.${codigo},operador_codigo.is.null`);
     const { data: conversas } = await q;
-    const ids = (conversas ?? []).map((c) => c.id);
+
+    // Localiza conversas pelo código/nome do documento ligado (atestado ou encaminhamento).
+    const idsAtestadoBusca = new Set<string>();
+    const idsEncBusca = new Set<string>();
+    const codigoPorAtestado = new Map<string, string>();
+    const codigoPorEnc = new Map<string, string>();
+    const safe = termo.replace(/[%_,()"]/g, "").replace(/\s+/g, " ").trim();
+    const like = `%${safe}%`;
+    // Aspas: PostgREST quebra em espaços se o valor do .or() não for citado.
+    const likeOr = `"%${safe}%"`;
+
+    if (buscando && safe.length >= 2) {
+      const [{ data: ats }, { data: encs }] = await Promise.all([
+        db
+          .from("atestados")
+          .select("id,codigo,paciente_nome")
+          .or(`codigo.ilike.${likeOr},paciente_nome.ilike.${likeOr}`)
+          .limit(80),
+        db
+          .from("encaminhamentos")
+          .select("id,codigo,paciente_nome")
+          .or(`codigo.ilike.${likeOr},paciente_nome.ilike.${likeOr}`)
+          .limit(80),
+      ]);
+      for (const a of ats ?? []) {
+        idsAtestadoBusca.add(a.id as string);
+        if (a.codigo) codigoPorAtestado.set(a.id as string, String(a.codigo));
+      }
+      for (const e of encs ?? []) {
+        idsEncBusca.add(e.id as string);
+        if (e.codigo) codigoPorEnc.set(e.id as string, String(e.codigo));
+      }
+    } else {
+      // Enriquecimento leve: códigos dos docs ligados às conversas da lista.
+      const atIds = (conversas ?? [])
+        .map((c) => (c as { atestado_id?: string | null }).atestado_id)
+        .filter(Boolean) as string[];
+      const encIds = (conversas ?? [])
+        .map((c) => (c as { encaminhamento_id?: string | null }).encaminhamento_id)
+        .filter(Boolean) as string[];
+      if (atIds.length) {
+        const { data: ats } = await db.from("atestados").select("id,codigo").in("id", atIds);
+        for (const a of ats ?? []) {
+          if (a.codigo) codigoPorAtestado.set(a.id as string, String(a.codigo));
+        }
+      }
+      if (encIds.length) {
+        const { data: encs } = await db.from("encaminhamentos").select("id,codigo").in("id", encIds);
+        for (const e of encs ?? []) {
+          if (e.codigo) codigoPorEnc.set(e.id as string, String(e.codigo));
+        }
+      }
+    }
+
+    let conversasBase = conversas ?? [];
+    if (buscando && safe.length >= 2) {
+      const t = safe.toLowerCase();
+      conversasBase = conversasBase.filter((c) => {
+        const nome = String(c.nome ?? "").toLowerCase();
+        const atId = ((c as { atestado_id?: string | null }).atestado_id as string) ?? "";
+        const encId = ((c as { encaminhamento_id?: string | null }).encaminhamento_id as string) ?? "";
+        return (
+          nome.includes(t) ||
+          (atId && idsAtestadoBusca.has(atId)) ||
+          (encId && idsEncBusca.has(encId))
+        );
+      });
+
+      // Busca direta por nome (além do lote recente) + docs ligados.
+      const idsJa = new Set(conversasBase.map((c) => c.id as string));
+      let nomeQ = db.from("conversas").select("*").ilike("nome", like).limit(50);
+      if (codigo) nomeQ = nomeQ.or(`operador_codigo.ilike.${codigo},operador_codigo.is.null`);
+      const { data: porNome } = await nomeQ;
+      for (const c of porNome ?? []) {
+        if (!idsJa.has(c.id as string)) {
+          conversasBase.push(c);
+          idsJa.add(c.id as string);
+        }
+      }
+
+      const idsAt = [...idsAtestadoBusca];
+      const idsEn = [...idsEncBusca];
+      if (idsAt.length || idsEn.length) {
+        let extraQ = db.from("conversas").select("*").limit(100);
+        if (codigo) extraQ = extraQ.or(`operador_codigo.ilike.${codigo},operador_codigo.is.null`);
+        const filtros: string[] = [];
+        if (idsAt.length) filtros.push(`atestado_id.in.(${idsAt.join(",")})`);
+        if (idsEn.length) filtros.push(`encaminhamento_id.in.(${idsEn.join(",")})`);
+        if (filtros.length) {
+          const { data: extras } = await extraQ.or(filtros.join(","));
+          for (const c of extras ?? []) {
+            if (!idsJa.has(c.id as string)) {
+              conversasBase.push(c);
+              idsJa.add(c.id as string);
+            }
+          }
+        }
+      }
+
+      // Códigos dos docs das conversas achadas que ainda não tinham mapa.
+      const atFalta = conversasBase
+        .map((c) => (c as { atestado_id?: string | null }).atestado_id)
+        .filter((id): id is string => Boolean(id) && !codigoPorAtestado.has(id));
+      const encFalta = conversasBase
+        .map((c) => (c as { encaminhamento_id?: string | null }).encaminhamento_id)
+        .filter((id): id is string => Boolean(id) && !codigoPorEnc.has(id));
+      if (atFalta.length) {
+        const { data: ats } = await db.from("atestados").select("id,codigo").in("id", atFalta);
+        for (const a of ats ?? []) {
+          if (a.codigo) codigoPorAtestado.set(a.id as string, String(a.codigo));
+        }
+      }
+      if (encFalta.length) {
+        const { data: encs } = await db.from("encaminhamentos").select("id,codigo").in("id", encFalta);
+        for (const e of encs ?? []) {
+          if (e.codigo) codigoPorEnc.set(e.id as string, String(e.codigo));
+        }
+      }
+    }
+
+    const ids = conversasBase.map((c) => c.id as string);
     const { data: msgs } = ids.length
       ? await db
           .from("mensagens_chat")
@@ -558,29 +691,36 @@ export const listarConversas = createServerFn({ method: "POST" })
           .order("created_at", { ascending: false })
           .limit(2000)
       : { data: [] as any[] };
-    const lista = (conversas ?? []).map((c) => {
+    const lista = conversasBase.map((c) => {
       const lista = (msgs ?? []).filter((m) => m.conversa_id === c.id);
       const finalizadaEm = ((c as { finalizada_em?: string | null }).finalizada_em as string) ?? null;
+      const atId = ((c as { atestado_id?: string | null }).atestado_id as string) ?? null;
+      const encId = ((c as { encaminhamento_id?: string | null }).encaminhamento_id as string) ?? null;
       return {
-        id: c.id,
-        nome: c.nome,
-        operador_codigo: c.operador_codigo,
-        ultima_mensagem_em: c.ultima_mensagem_em,
+        id: c.id as string,
+        nome: c.nome as string,
+        operador_codigo: c.operador_codigo as string | null,
+        ultima_mensagem_em: c.ultima_mensagem_em as string,
         ultima: lista[0]?.texto || (lista[0] ? "📷 Foto" : ""),
         nao_lidas: lista.filter((m) => m.autor === "paciente" && !m.lida).length,
         aguardando: Boolean(c.aguardando_atendente) && !finalizadaEm,
-        atendente_pedido_em: c.atendente_pedido_em ?? null,
+        atendente_pedido_em: (c.atendente_pedido_em as string | null) ?? null,
         assumida_em: ((c as { assumida_em?: string | null }).assumida_em as string) ?? null,
         finalizada_em: finalizadaEm,
         personalizado: Boolean(c.personalizado),
         canal: normalizarCanal((c as { canal?: string }).canal),
-        encaminhamento_id: ((c as { encaminhamento_id?: string | null }).encaminhamento_id as string) ?? null,
-        atestado_id: ((c as { atestado_id?: string | null }).atestado_id as string) ?? null,
+        encaminhamento_id: encId,
+        atestado_id: atId,
+        codigo_doc:
+          (atId ? codigoPorAtestado.get(atId) : null) ??
+          (encId ? codigoPorEnc.get(encId) : null) ??
+          null,
       } satisfies ConversaResumo;
     });
-    const filtrada = data.incluirFinalizadas
-      ? lista
-      : lista.filter((c) => !c.finalizada_em || c.aguardando);
+    const filtrada =
+      data.incluirFinalizadas || buscando
+        ? lista
+        : lista.filter((c) => !c.finalizada_em || c.aguardando);
     return filtrada.sort((a, b) => {
       if (a.aguardando !== b.aguardando) return Number(b.aguardando) - Number(a.aguardando);
       if (a.aguardando && b.aguardando) {

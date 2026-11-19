@@ -1,6 +1,6 @@
 import { comprimirImagem, lerPdfComoDataUrl } from "@/lib/imagem-chat";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, CheckCheck, Copy, CreditCard, Eye, EyeOff, FileText, MessageCircle, Paperclip, Send } from "lucide-react";
+import { Camera, CheckCheck, Copy, CreditCard, Eye, EyeOff, FileText, MessageCircle, Paperclip, Search, Send } from "lucide-react";
 import { AvisoNotificacoes } from "@/components/site/AvisoNotificacoes";
 import { AnexoPdfChat } from "@/components/site/AnexoPdfChat";
 import { EditorDocumentoEncaminhamento } from "@/components/admin/EditorDocumentoEncaminhamento";
@@ -63,6 +63,8 @@ type FiltroFila = "ativas" | "fila" | "minhas" | "finalizadas";
 export function ChatEquipe() {
   const [conversas, setConversas] = useState<ConversaResumo[]>([]);
   const [filtro, setFiltro] = useState<FiltroFila>("ativas");
+  const [buscaInput, setBuscaInput] = useState("");
+  const [busca, setBusca] = useState("");
   const [ativa, setAtiva] = useState<string | null>(null);
   const [msgs, setMsgs] = useState<MensagemChat[]>([]);
   const [texto, setTexto] = useState("");
@@ -82,22 +84,34 @@ export function ChatEquipe() {
   const fim = useRef<HTMLDivElement>(null);
   const fotoRef = useRef<HTMLInputElement>(null);
   const pdfRef = useRef<HTMLInputElement>(null);
+  const buscaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  async function recarregarLista() {
+  async function recarregarLista(termo = busca) {
     const c = await listarConversas({
-      data: { incluirFinalizadas: filtro === "finalizadas" },
+      data: {
+        incluirFinalizadas: filtro === "finalizadas" || termo.trim().length >= 2,
+        busca: termo.trim(),
+      },
     });
     setConversas(c);
     setErro("");
   }
 
   useEffect(() => {
-    const carregar = () => void recarregarLista().catch((e) => setErro((e as Error).message));
+    if (buscaTimer.current) clearTimeout(buscaTimer.current);
+    buscaTimer.current = setTimeout(() => setBusca(buscaInput.trim()), 350);
+    return () => {
+      if (buscaTimer.current) clearTimeout(buscaTimer.current);
+    };
+  }, [buscaInput]);
+
+  useEffect(() => {
+    const carregar = () => void recarregarLista(busca).catch((e) => setErro((e as Error).message));
     void carregar();
     const id = setInterval(carregar, 5000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtro]);
+  }, [filtro, busca]);
 
   useEffect(() => {
     if (!ativa) {
@@ -129,12 +143,16 @@ export function ChatEquipe() {
     }
   }
 
+  const buscando = busca.trim().length >= 2;
+
   const listaFiltrada = useMemo(() => {
+    // Busca ignora o filtro de abas para achar o paciente mesmo finalizado / fora da fila.
+    if (buscando) return conversas;
     if (filtro === "fila") return conversas.filter((c) => c.aguardando && !c.finalizada_em);
     if (filtro === "minhas") return conversas.filter((c) => c.operador_codigo && !c.aguardando && !c.finalizada_em);
     if (filtro === "finalizadas") return conversas.filter((c) => Boolean(c.finalizada_em));
     return conversas.filter((c) => !c.finalizada_em);
-  }, [conversas, filtro]);
+  }, [conversas, filtro, buscando]);
 
   const naFila = conversas.filter((c) => c.aguardando && !c.finalizada_em).length;
   const atual = conversas.find((c) => c.id === ativa);
@@ -297,12 +315,27 @@ export function ChatEquipe() {
             <p className="font-bold">Conversas</p>
             <p className="text-[11px] text-slate-500">
               {listaFiltrada.length} · {naFila} na fila
+              {buscando ? " · busca" : ""}
             </p>
+            <label className="relative mt-2 block">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={buscaInput}
+                onChange={(e) => setBuscaInput(e.target.value)}
+                placeholder="Nome ou código do documento"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-8 pr-3 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:ring-1 focus:ring-teal-500"
+              />
+            </label>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto bg-white">
             {erro && <p className="p-4 text-sm text-red-600">{erro}</p>}
             {!erro && listaFiltrada.length === 0 && (
-              <p className="p-4 text-sm text-slate-500">Nenhuma conversa neste filtro.</p>
+              <p className="p-4 text-sm text-slate-500">
+                {buscando
+                  ? "Nenhuma conversa com esse nome ou código."
+                  : "Nenhuma conversa neste filtro."}
+              </p>
             )}
             {listaFiltrada.map((c) => (
               <button
@@ -352,6 +385,7 @@ export function ChatEquipe() {
                   </div>
                   <p className="mt-0.5 truncate text-[10px] text-slate-400">
                     {rotuloCanal(c.canal)}
+                    {c.codigo_doc ? ` · ${c.codigo_doc}` : ""}
                     {c.personalizado ? " · Personalizado" : ""}
                     {c.finalizada_em
                       ? " · Finalizada"
