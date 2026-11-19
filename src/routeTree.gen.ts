@@ -12,10 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as BlogRouteImport } from './routes/blog'
 import { Route as ConviteRouteImport } from './routes/convite'
 import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as GuiaRouteImport } from './routes/guia'
-import { Route as BlogRouteImport } from './routes/blog'
 import { Route as InfosRouteImport } from './routes/infos'
 import { Route as PipaRouteImport } from './routes/pipa'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
@@ -45,6 +45,11 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlogRoute = BlogRouteImport.update({
+  id: '/blog',
+  path: '/blog',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConviteRoute = ConviteRouteImport.update({
   id: '/convite',
   path: '/convite',
@@ -58,11 +63,6 @@ const CookiesRoute = CookiesRouteImport.update({
 const GuiaRoute = GuiaRouteImport.update({
   id: '/guia',
   path: '/guia',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BlogRoute = BlogRouteImport.update({
-  id: '/blog',
-  path: '/blog',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InfosRoute = InfosRouteImport.update({
@@ -139,10 +139,10 @@ const ApiPublicWebhooksHubpayRoute = ApiPublicWebhooksHubpayRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/blog': typeof BlogRoute
   '/convite': typeof ConviteRoute
   '/cookies': typeof CookiesRoute
   '/guia': typeof GuiaRoute
-  '/blog': typeof BlogRoute
   '/infos': typeof InfosRoute
   '/pipa': typeof PipaRoute
   '/privacidade': typeof PrivacidadeRoute
@@ -161,10 +161,10 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/blog': typeof BlogRoute
   '/convite': typeof ConviteRoute
   '/cookies': typeof CookiesRoute
   '/guia': typeof GuiaRoute
-  '/blog': typeof BlogRoute
   '/infos': typeof InfosRoute
   '/pipa': typeof PipaRoute
   '/privacidade': typeof PrivacidadeRoute
@@ -185,10 +185,10 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/blog': typeof BlogRoute
   '/convite': typeof ConviteRoute
   '/cookies': typeof CookiesRoute
   '/guia': typeof GuiaRoute
-  '/blog': typeof BlogRoute
   '/infos': typeof InfosRoute
   '/pipa': typeof PipaRoute
   '/privacidade': typeof PrivacidadeRoute
@@ -209,10 +209,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/blog'
     | '/convite'
     | '/cookies'
     | '/guia'
-    | '/blog'
     | '/infos'
     | '/pipa'
     | '/privacidade'
@@ -231,10 +231,10 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/blog'
     | '/convite'
     | '/cookies'
     | '/guia'
-    | '/blog'
     | '/infos'
     | '/pipa'
     | '/privacidade'
@@ -254,10 +254,10 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/blog'
     | '/convite'
     | '/cookies'
     | '/guia'
-    | '/blog'
     | '/infos'
     | '/pipa'
     | '/privacidade'
@@ -278,10 +278,10 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  BlogRoute: typeof BlogRoute
   ConviteRoute: typeof ConviteRoute
   CookiesRoute: typeof CookiesRoute
   GuiaRoute: typeof GuiaRoute
-  BlogRoute: typeof BlogRoute
   InfosRoute: typeof InfosRoute
   PipaRoute: typeof PipaRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
@@ -320,6 +320,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/blog': {
+      id: '/blog'
+      path: '/blog'
+      fullPath: '/blog'
+      preLoaderRoute: typeof BlogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/convite': {
       id: '/convite'
       path: '/convite'
@@ -339,13 +346,6 @@ declare module '@tanstack/react-router' {
       path: '/guia'
       fullPath: '/guia'
       preLoaderRoute: typeof GuiaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blog': {
-      id: '/blog'
-      path: '/blog'
-      fullPath: '/blog'
-      preLoaderRoute: typeof BlogRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/infos': {
@@ -464,10 +464,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  BlogRoute: BlogRoute,
   ConviteRoute: ConviteRoute,
   CookiesRoute: CookiesRoute,
   GuiaRoute: GuiaRoute,
-  BlogRoute: BlogRoute,
   InfosRoute: InfosRoute,
   PipaRoute: PipaRoute,
   PrivacidadeRoute: PrivacidadeRoute,
