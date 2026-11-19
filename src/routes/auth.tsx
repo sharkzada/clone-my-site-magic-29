@@ -52,16 +52,36 @@ function msgAuth(raw: string) {
   if (e.includes("already registered") || e.includes("user already")) {
     return "Este e-mail já tem conta. Entre com a senha ou use “Esqueci a senha”.";
   }
-  if (e.includes("password should be") || e.includes("at least")) {
+  if (
+    e.includes("weak") ||
+    e.includes("easy to guess") ||
+    e.includes("pwned") ||
+    e.includes("breached") ||
+    e.includes("not strong") ||
+    (e.includes("password") && e.includes("please"))
+  ) {
+    return "Senha muito fraca ou comum. Use letras e números (ex.: Casa2024).";
+  }
+  if (e.includes("password should be") || (e.includes("password") && e.includes("at least"))) {
     return "A senha precisa ter pelo menos 6 caracteres.";
   }
-  if (e.includes("email not confirmed") || e.includes("confirm")) {
+  if (e.includes("email not confirmed")) {
     return "Confirme o e-mail pelo link que enviamos antes de entrar.";
   }
   if (e.includes("rate limit") || e.includes("too many")) {
     return "Muitas tentativas. Aguarde um minuto e tente de novo.";
   }
   return raw;
+}
+
+function senhaAceitavel(s: string): string | null {
+  if (s.length < 6) return "A senha precisa ter pelo menos 6 caracteres.";
+  const simples = /^(123456|12345678|password|senha|qwerty|abc123|111111|000000)$/i;
+  if (simples.test(s)) return "Senha muito simples. Use letras e números juntos.";
+  if (!/[a-zA-Z]/.test(s) || !/[0-9]/.test(s)) {
+    return "Use pelo menos uma letra e um número na senha.";
+  }
+  return null;
 }
 
 function Auth() {
@@ -195,8 +215,9 @@ function Auth() {
       }
 
       if (modo === "cadastrar") {
-        if (senha.length < 6) {
-          setMsg("A senha precisa ter pelo menos 6 caracteres.");
+        const falhaSenha = senhaAceitavel(senha);
+        if (falhaSenha) {
+          setMsg(falhaSenha);
           return;
         }
         if (senha !== senha2) {
@@ -250,7 +271,7 @@ function Auth() {
   const ocupado = carregando || entrando;
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#e8f5f1]">
+    <main className="relative min-h-screen overflow-x-hidden bg-[#e8f5f1]">
       <div
         aria-hidden
         className="pointer-events-none absolute -left-24 -top-24 size-72 rounded-full bg-teal-400/25 blur-3xl"
@@ -260,7 +281,7 @@ function Auth() {
         className="pointer-events-none absolute -bottom-20 -right-16 size-80 rounded-full bg-emerald-300/30 blur-3xl"
       />
 
-      <div className="relative mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-10">
+      <div className="relative mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-10 pb-16">
         <div className="mb-6 flex justify-center">
           <BrandLogo variante="completo" />
         </div>
@@ -349,9 +370,14 @@ function Auth() {
                   minLength={6}
                   value={senha}
                   onChange={(e) => setSenha(e.target.value)}
-                  placeholder={modo === "cadastrar" ? "Mínimo 6 caracteres" : "Sua senha"}
+                  placeholder={modo === "cadastrar" ? "Letras e números, mín. 6" : "Sua senha"}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:ring-1 focus:ring-teal-500"
                 />
+                {modo === "cadastrar" && (
+                  <span className="mt-1 block text-[11px] leading-snug text-slate-500">
+                    Ex.: Casa2024 — evite senhas óbvias como 123456.
+                  </span>
+                )}
               </label>
             )}
             {modo === "cadastrar" && (
@@ -368,6 +394,17 @@ function Auth() {
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:ring-1 focus:ring-teal-500"
                 />
               </label>
+            )}
+
+            {(msg || okMsg) && (
+              <p
+                role="alert"
+                className={`rounded-xl px-3 py-2 text-center text-sm font-medium ${
+                  msg ? "bg-red-50 text-red-700" : "bg-teal-50 text-teal-800"
+                }`}
+              >
+                {msg || okMsg}
+              </p>
             )}
 
             <button
@@ -437,9 +474,6 @@ function Auth() {
               </button>
             </>
           )}
-
-          {okMsg && <p className="mt-3 text-center text-sm font-medium text-teal-700">{okMsg}</p>}
-          {msg && <p className="mt-3 text-center text-sm font-medium text-red-600">{msg}</p>}
 
           <Link
             to="/guia"

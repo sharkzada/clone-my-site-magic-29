@@ -742,6 +742,8 @@ export function ChatAtendimento({
     !embutido &&
     (caminho.startsWith("/pipa") ||
       caminho.startsWith("/minha-conta") ||
+      caminho.startsWith("/auth") ||
+      caminho.startsWith("/reset-password") ||
       ehPaginaInstitucional(caminho) ||
       ePortalConsulta(caminho))
   )
