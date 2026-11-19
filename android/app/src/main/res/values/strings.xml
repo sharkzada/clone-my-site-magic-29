@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Clicou Consulta</string>
+    <string name="title_activity_main">Clicou Consulta</string>
+    <string name="package_name">br.com.clicouconsulta.app</string>
+    <string name="custom_url_scheme">br.com.clicouconsulta.app</string>
+</resources>

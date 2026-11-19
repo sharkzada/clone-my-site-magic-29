@@ -2,14 +2,15 @@
   "name": "Clicou Consulta",
   "short_name": "Clicou Consulta",
   "description": "Atendimento médico hospitalar: atestados, chat, indicações e saques — com notificações no celular.",
-  "start_url": "/minha-conta",
+  "id": "/",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0f5c4c",
   "theme_color": "#0f5c4c",
   "lang": "pt-BR",
-  "categories": ["medical", "health", "finance"],
+  "categories": ["medical", "health"],
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
