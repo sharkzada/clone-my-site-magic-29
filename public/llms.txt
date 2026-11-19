@@ -1,4 +1,4 @@
-# ValidDoc Saúde
+﻿# Clicou Consulta
 
 > Telemedicina com profissionais de CRM ativo. Avaliamos cada caso com cuidado e orientamos o que for clinicamente indicado para o bem-estar do paciente.
 
@@ -13,7 +13,7 @@
 - Cookies: https://validqrcode.online/cookies
 
 ## Sobre
-ValidDoc (ValidDoc Saúde) oferece atendimento médico online para condições de baixa complexidade. Médicos com CRM ativo avaliam cada paciente de forma individual. A conduta pode incluir orientação, acompanhamento ou documentação médica quando clinicamente indicada.
+Clicou Consulta oferece atendimento médico online para condições de baixa complexidade. Médicos com CRM ativo avaliam cada paciente de forma individual. A conduta pode incluir orientação, acompanhamento ou documentação médica quando clinicamente indicada.
 
 ## Contato
 - Site: https://validqrcode.online

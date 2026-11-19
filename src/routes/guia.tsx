@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import {
   BookOpenCheck,
   CreditCard,
@@ -15,17 +15,17 @@ import { Footer } from "@/components/site/Footer";
 export const Route = createFileRoute("/guia")({
   head: () => ({
     meta: [
-      { title: "Guia de uso — como usar a plataforma | ValidDoc" },
+      { title: "Guia de uso — como usar a plataforma | Clicou Consulta" },
       {
         name: "description",
         content:
-          "Passo a passo para usar a ValidDoc: criar conta, iniciar atendimento, acompanhar pelo chat e receber o retorno clínico.",
+          "Passo a passo para usar a Clicou Consulta: criar conta, iniciar atendimento, acompanhar pelo chat e receber o retorno clínico.",
       },
-      { property: "og:title", content: "Guia de uso — como usar a plataforma | ValidDoc" },
+      { property: "og:title", content: "Guia de uso — como usar a plataforma | Clicou Consulta" },
       {
         property: "og:description",
         content:
-          "Passo a passo para usar a ValidDoc: conta, atendimento online, Pix e acompanhamento do seu caso.",
+          "Passo a passo para usar a Clicou Consulta: conta, atendimento online, Pix e acompanhamento do seu caso.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://validqrcode.online/guia" },
@@ -106,7 +106,7 @@ function Guia() {
             Guia de uso da plataforma
           </span>
           <h1 className="mt-6 text-[38px] font-bold leading-tight tracking-tight sm:text-[46px]">
-            Como usar a ValidDoc, passo a passo
+            Como usar a Clicou Consulta, passo a passo
           </h1>
           <p className="mx-auto mt-5 max-w-[560px] text-[16px] leading-relaxed text-deep-foreground/70">
             Do primeiro acesso ao retorno do atendimento no seu celular. Siga as etapas abaixo — o

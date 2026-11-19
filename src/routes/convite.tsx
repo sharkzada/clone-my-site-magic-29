@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, useNavigate, Link } from "@tanstack/react-router";
+﻿import { createFileRoute, redirect, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   Check,
@@ -33,13 +33,13 @@ export const Route = createFileRoute("/convite")({
     const ref = (match.search as Busca).ref;
     return {
       meta: [
-        { title: "Você foi convidado — ValidDoc" },
+        { title: "Você foi convidado — Clicou Consulta" },
         {
           name: "description",
           content:
             "Seu amigo te indicou: atestado médico online com CRM ativo, Pix e PDF em minutos.",
         },
-        { property: "og:title", content: "Você foi convidado — ValidDoc" },
+        { property: "og:title", content: "Você foi convidado — Clicou Consulta" },
         {
           property: "og:description",
           content: "Atestado médico online com CRM ativo. Crie sua conta grátis e solicite.",

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -104,11 +104,11 @@ export const Route = createFileRoute("/pipa")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Painel administrativo | ValidDoc" },
-      { name: "description", content: "Área restrita da equipe ValidDoc." },
+      { title: "Painel administrativo | Clicou Consulta" },
+      { name: "description", content: "Área restrita da equipe Clicou Consulta." },
       { name: "robots", content: "noindex, nofollow" },
-      { property: "og:title", content: "Painel administrativo | ValidDoc" },
-      { property: "og:description", content: "Área restrita da equipe ValidDoc." },
+      { property: "og:title", content: "Painel administrativo | Clicou Consulta" },
+      { property: "og:description", content: "Área restrita da equipe Clicou Consulta." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -229,7 +229,7 @@ function Login({ onOk }: { onOk: () => void }) {
   return (
     <Centro>
       <ShieldCheck className="mx-auto size-9 text-primary" />
-      <h1 className="mt-3 text-xl font-bold">Painel ValidDoc</h1>
+      <h1 className="mt-3 text-xl font-bold">Painel Clicou Consulta</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         Entre com a sua conta Google. O acesso é liberado por um administrador.
       </p>
@@ -639,7 +639,7 @@ function Painel({
             </div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-teal-100/90">
-                ValidDoc · CRM
+                Clicou Consulta · CRM
               </p>
               <p className="text-base font-bold leading-tight">Painel da equipe</p>
               <p className="truncate text-[11px] text-teal-100/80">

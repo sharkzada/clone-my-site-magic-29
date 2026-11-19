@@ -1,6 +1,6 @@
-{
-  "name": "ValidDoc Saúde",
-  "short_name": "ValidDoc Saúde",
+﻿{
+  "name": "Clicou Consulta",
+  "short_name": "Clicou Consulta",
   "description": "Atendimento médico hospitalar: atestados, chat, indicações e saques — com notificações no celular.",
   "start_url": "/minha-conta",
   "scope": "/",

@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+﻿import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Bell,
@@ -43,9 +43,9 @@ import { BrandLogo, MARCA } from "@/components/site/BrandLogo";
 export const Route = createFileRoute("/_authenticated/minha-conta")({
   head: () => ({
     meta: [
-      { title: "Minha conta — ValidDoc" },
+      { title: "Minha conta — Clicou Consulta" },
       { name: "description", content: "Histórico de atestados, saldo e link de indicação." },
-      { property: "og:title", content: "Minha conta — ValidDoc" },
+      { property: "og:title", content: "Minha conta — Clicou Consulta" },
       { property: "og:description", content: "Histórico de atestados, saldo e link de indicação." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

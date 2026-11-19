@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+﻿import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { FormularioSolicitacao } from "@/components/site/FormularioSolicitacao";
 import { buscarOperador, type Operador } from "@/lib/operadores.functions";
@@ -7,13 +7,13 @@ export const Route = createFileRoute("/consultar/$codigo")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Atendimento personalizado | ValidDoc" },
+      { title: "Atendimento personalizado | Clicou Consulta" },
       {
         name: "description",
         content:
           "Preencha seus dados neste atendimento personalizado e receba seu atestado médico com acompanhamento direto do seu atendente.",
       },
-      { property: "og:title", content: "Atendimento personalizado | ValidDoc" },
+      { property: "og:title", content: "Atendimento personalizado | Clicou Consulta" },
       {
         property: "og:description",
         content: "Formulário de atendimento personalizado para emissão do seu atestado médico.",

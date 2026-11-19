@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+﻿import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   BookOpenCheck,
@@ -26,9 +26,9 @@ export const Route = createFileRoute("/auth")({
   },
   head: () => ({
     meta: [
-      { title: "Entrar ou criar conta — ValidDoc" },
+      { title: "Entrar ou criar conta — Clicou Consulta" },
       { name: "description", content: "Crie sua conta grátis com Google e solicite atestado médico online." },
-      { property: "og:title", content: "Entrar ou criar conta — ValidDoc" },
+      { property: "og:title", content: "Entrar ou criar conta — Clicou Consulta" },
       { property: "og:description", content: "Conta grátis, documentos salvos e atendimento médico online." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

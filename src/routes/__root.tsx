@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+﻿import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
@@ -87,17 +87,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
-      { name: "apple-mobile-web-app-title", content: "ValidDoc" },
-      { title: "Atendimento Médico Online | Cuidado e Bem-estar | ValidDoc" },
+      { name: "apple-mobile-web-app-title", content: "Clicou Consulta" },
+      { title: "Atendimento Médico Online | Cuidado e Bem-estar | Clicou Consulta" },
       {
         name: "description",
         content:
           "Telemedicina com profissionais de CRM ativo. Avaliamos cada caso com cuidado e orientamos o que for clinicamente indicado para o seu bem-estar.",
       },
-      { name: "author", content: "ValidDoc" },
+      { name: "author", content: "Clicou Consulta" },
       {
         property: "og:title",
-        content: "Atendimento Médico Online | Cuidado e Bem-estar | ValidDoc",
+        content: "Atendimento Médico Online | Cuidado e Bem-estar | Clicou Consulta",
       },
       {
         property: "og:description",
@@ -106,13 +106,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://validqrcode.online/" },
-      { property: "og:site_name", content: "ValidDoc Saúde" },
+      { property: "og:site_name", content: "Clicou Consulta" },
       { property: "og:locale", content: "pt_BR" },
       { property: "og:image", content: "https://validqrcode.online/icon-512.png" },
       { property: "og:image:width", content: "512" },
       { property: "og:image:height", content: "512" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Atendimento Médico Online | Cuidado e Bem-estar | ValidDoc" },
+      { name: "twitter:title", content: "Atendimento Médico Online | Cuidado e Bem-estar | Clicou Consulta" },
       {
         name: "twitter:description",
         content:
@@ -144,7 +144,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "@graph": [
             {
               "@type": "Organization",
-              name: "ValidDoc Saúde",
+              name: "Clicou Consulta",
               url: "https://validqrcode.online/",
               logo: "https://validqrcode.online/icon-512.png",
               description:
@@ -152,7 +152,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             },
             {
               "@type": "WebSite",
-              name: "ValidDoc Saúde",
+              name: "Clicou Consulta",
               url: "https://validqrcode.online/",
               inLanguage: "pt-BR",
               potentialAction: {
@@ -163,7 +163,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             },
             {
               "@type": "MedicalBusiness",
-              name: "ValidDoc Saúde",
+              name: "Clicou Consulta",
               url: "https://validqrcode.online/",
               image: "https://validqrcode.online/icon-512.png",
               areaServed: "BR",

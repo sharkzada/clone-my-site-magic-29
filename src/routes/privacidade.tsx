@@ -1,10 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import { Lista, PaginaLegal, Secao } from "@/components/site/PaginaLegal";
 import { useSiteConfig } from "@/lib/site-config";
 
-const TITULO = "Política de Privacidade | ValidDoc Atestados";
+const TITULO = "Política de Privacidade | Clicou Consulta";
 const DESCRICAO =
-  "Como a ValidDoc coleta, usa, compartilha e protege os seus dados pessoais e de saúde, conforme a LGPD (Lei nº 13.709/2018).";
+  "Como a Clicou Consulta coleta, usa, compartilha e protege os seus dados pessoais e de saúde, conforme a LGPD (Lei nº 13.709/2018).";
 
 export const Route = createFileRoute("/privacidade")({
   component: Privacidade,
@@ -33,7 +33,7 @@ function Privacidade() {
     >
       <Secao titulo="1. Quem é o controlador dos dados">
         <p>
-          A ValidDoc Atestados é a controladora dos dados pessoais tratados neste site. Contato para
+          A Clicou Consulta é a controladora dos dados pessoais tratados neste site. Contato para
           assuntos de privacidade e encarregado (DPO): <strong>{config.email}</strong> — telefone{" "}
           <strong>{config.telefone}</strong>.
         </p>

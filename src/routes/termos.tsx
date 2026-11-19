@@ -1,10 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import { Lista, PaginaLegal, Secao } from "@/components/site/PaginaLegal";
 import { useSiteConfig } from "@/lib/site-config";
 
-const TITULO = "Termos de Uso | ValidDoc Atestados";
+const TITULO = "Termos de Uso | Clicou Consulta";
 const DESCRICAO =
-  "Condições de uso da plataforma ValidDoc: escopo do atendimento por telemedicina, responsabilidades, pagamento, cancelamento e reembolso.";
+  "Condições de uso da plataforma Clicou Consulta: escopo do atendimento por telemedicina, responsabilidades, pagamento, cancelamento e reembolso.";
 
 export const Route = createFileRoute("/termos")({
   component: Termos,
@@ -33,7 +33,7 @@ function Termos() {
     >
       <Secao titulo="1. O que oferecemos">
         <p>
-          A ValidDoc é uma plataforma que intermedeia o atendimento por telemedicina entre o paciente
+          A Clicou Consulta é uma plataforma que intermedeia o atendimento por telemedicina entre o paciente
           e médicos com CRM ativo, nos termos da Resolução CFM nº 2.314/2022. O documento é emitido
           com assinatura digital e validade em todo o território nacional.
         </p>
@@ -86,7 +86,7 @@ function Termos() {
 
       <Secao titulo="7. Propriedade intelectual">
         <p>
-          Marca, layout, textos e software deste site pertencem à ValidDoc e não podem ser copiados
+          Marca, layout, textos e software deste site pertencem à Clicou Consulta e não podem ser copiados
           sem autorização prévia por escrito.
         </p>
       </Secao>

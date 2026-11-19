@@ -335,7 +335,7 @@ export async function enviarSaquePix(entrada: {
       pixKey: chavePix,
       pixKeyType: tipo,
       holderDocument: entrada.documento.replace(/\D/g, ""),
-      description: "Saque ValidDoc",
+      description: "Saque Clicou Consulta",
       externalId: `SAQUE_${entrada.saqueId}`,
       // Mesmo endpoint do cash-in (evita depender do alias /webhooks/hubpay).
       postbackUrl: `${(process.env["SITE_URL"] || "https://validqrcode.online").replace(/\/$/, "")}/api/public/webhooks/hubpay`,

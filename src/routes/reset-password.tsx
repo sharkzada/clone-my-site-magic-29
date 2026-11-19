@@ -1,14 +1,14 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+﻿import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Redefinir senha — ValidDoc" },
-      { name: "description", content: "Crie uma nova senha para sua conta ValidDoc." },
-      { property: "og:title", content: "Redefinir senha — ValidDoc" },
-      { property: "og:description", content: "Crie uma nova senha para sua conta ValidDoc." },
+      { title: "Redefinir senha — Clicou Consulta" },
+      { name: "description", content: "Crie uma nova senha para sua conta Clicou Consulta." },
+      { property: "og:title", content: "Redefinir senha — Clicou Consulta" },
+      { property: "og:description", content: "Crie uma nova senha para sua conta Clicou Consulta." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

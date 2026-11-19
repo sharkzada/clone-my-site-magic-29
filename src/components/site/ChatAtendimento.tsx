@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Camera, ChevronLeft, ClipboardList, FileText, Headset, Loader2, LogOut, MessageCircle, Moon, Paperclip, Send, Sparkles as Estrela, Sun, UserPlus, X } from "lucide-react";
 import { criarEncaminhamento } from "@/lib/encaminhamentos.functions";
@@ -302,7 +302,7 @@ export function ChatAtendimento({
     if (ultimaEquipe.current !== undefined && ultima && ultima !== ultimaEquipe.current) {
       const nova = equipe[equipe.length - 1]!;
       if (!abertoRef.current || document.hidden) {
-        notificar(nova.autor_nome || "Atendimento ValidDoc", nova.texto.slice(0, 120) || "📷 Foto");
+        notificar(nova.autor_nome || "Atendimento Clicou Consulta", nova.texto.slice(0, 120) || "📷 Foto");
       }
       if (!abertoRef.current) setNaoLidas((n) => n + 1);
     }

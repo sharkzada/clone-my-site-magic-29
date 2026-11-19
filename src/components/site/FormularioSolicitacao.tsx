@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+﻿import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
@@ -299,7 +299,7 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
             "",
           ]
         : []),
-      "*Nova solicitação de atestado — ValidDoc*",
+      "*Nova solicitação de atestado — Clicou Consulta*",
       `*Código do pedido:* ${codigoFinal}`,
       ...(operador ? [`*Operador:* ${operador.nome} (${operador.regiao})`] : []),
       "",

@@ -151,7 +151,7 @@ export const iniciarTotp = createServerFn({ method: "POST" })
     }
     const secret = new Secret({ size: 20 });
     const email = (context.claims as { email?: string } | null)?.email ?? "admin";
-    const totp = new TOTP({ issuer: "ValidDoc Admin", label: email, secret });
+    const totp = new TOTP({ issuer: "Clicou Consulta Admin", label: email, secret });
     await supabase
       .from("admin_totp")
       .upsert({ user_id: context.userId, secret: secret.base32, confirmado: false } as never);

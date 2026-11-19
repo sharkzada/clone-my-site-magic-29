@@ -1,4 +1,4 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+﻿import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { capturarRef } from "@/lib/conta-cliente";
@@ -53,7 +53,7 @@ export function Header() {
       }`}
     >
       <div className="mx-auto flex h-[86px] max-w-[1200px] items-center justify-between px-6">
-        <Link to="/" aria-label="ValidDoc Saúde — início" className="min-w-0 shrink">
+        <Link to="/" aria-label="Clicou Consulta — início" className="min-w-0 shrink">
           <BrandLogo variante="compacto" claro={!solid} />
         </Link>
 

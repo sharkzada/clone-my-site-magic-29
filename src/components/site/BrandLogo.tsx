@@ -1,7 +1,7 @@
-/** Marca ValidDoc Saúde — visual hospitalar para header, auth, convite e conta. */
+﻿/** Marca Clicou Consulta — visual hospitalar para header, auth, convite e conta. */
 
 export const MARCA = {
-  nome: "ValidDoc Saúde",
+  nome: "Clicou Consulta",
   tagline: "Atendimento médico hospitalar",
 } as const;
 

@@ -1,4 +1,4 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+﻿import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
   ShieldCheck,
@@ -48,7 +48,7 @@ export const Route = createFileRoute("/")({
   },
   head: () => ({
     meta: [
-      { title: "Atendimento Médico Online | Cuidado e Bem-estar | ValidDoc" },
+      { title: "Atendimento Médico Online | Cuidado e Bem-estar | Clicou Consulta" },
       {
         name: "description",
         content:
@@ -56,7 +56,7 @@ export const Route = createFileRoute("/")({
       },
       {
         property: "og:title",
-        content: "Atendimento Médico Online | Cuidado e Bem-estar | ValidDoc",
+        content: "Atendimento Médico Online | Cuidado e Bem-estar | Clicou Consulta",
       },
       {
         property: "og:description",

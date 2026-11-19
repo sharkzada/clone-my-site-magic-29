@@ -1,9 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import { Lista, PaginaLegal, Secao } from "@/components/site/PaginaLegal";
 
-const TITULO = "Política de Cookies | ValidDoc Atestados";
+const TITULO = "Política de Cookies | Clicou Consulta";
 const DESCRICAO =
-  "Quais cookies o site da ValidDoc utiliza, para que servem e como você pode aceitar, recusar ou alterar as suas preferências a qualquer momento.";
+  "Quais cookies o site da Clicou Consulta utiliza, para que servem e como você pode aceitar, recusar ou alterar as suas preferências a qualquer momento.";
 
 export const Route = createFileRoute("/cookies")({
   component: Cookies,

@@ -1,4 +1,4 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+﻿import { Link, useRouterState } from "@tanstack/react-router";
 import { Phone, Mail, MapPin } from "lucide-react";
 import { useSiteConfig } from "@/lib/site-config";
 import { abrirPreferenciasCookies } from "@/lib/consentimento";
@@ -89,7 +89,7 @@ export function Footer() {
         )}
 
         <div className="mt-6 flex flex-col gap-3 border-t border-deep-foreground/10 pt-6 text-xs text-deep-foreground/50 md:flex-row md:items-center md:justify-between">
-          <p>© {new Date().getFullYear()} ValidDoc Saúde. Todos os direitos reservados.</p>
+          <p>© {new Date().getFullYear()} Clicou Consulta. Todos os direitos reservados.</p>
           <p className="italic md:text-right">
             Telemedicina para condições de baixa complexidade. Não substitui atendimento presencial
             de emergência.
