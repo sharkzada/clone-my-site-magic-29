@@ -61,7 +61,12 @@ function marcaDaTitulo(titulo: string) {
   return `PRÉVIA ${artigo} ${curto}`.toUpperCase();
 }
 
-export function AtestadoPersonalizadoPainel() {
+export function AtestadoPersonalizadoPainel({
+  tituloInicial,
+}: {
+  /** Quando vem de “Novo pedido de exame” etc., já abre com esse tipo. */
+  tituloInicial?: string | null;
+} = {}) {
   const [bases, setBases] = useState<ModeloAtestado[]>([]);
   const [baseId, setBaseId] = useState("");
   const [modelo, setModelo] = useState<ModeloAtestado>(MODELO_PADRAO);
@@ -86,7 +91,9 @@ export function AtestadoPersonalizadoPainel() {
   const [enviando, setEnviando] = useState(false);
   const [msg, setMsg] = useState("");
   const [codigoCriado, setCodigoCriado] = useState("");
-  const [tituloPrincipal, setTituloPrincipal] = useState<string>("ATESTADO MÉDICO");
+  const [tituloPrincipal, setTituloPrincipal] = useState<string>(
+    tituloInicial?.trim() || "ATESTADO MÉDICO",
+  );
   const [adicionais, setAdicionais] = useState<string[]>([]);
   const [novoAdicional, setNovoAdicional] = useState("");
   const inputLogo = useRef<HTMLInputElement>(null);
@@ -120,13 +127,27 @@ export function AtestadoPersonalizadoPainel() {
         setBases(lista);
         if (lista[0]) {
           setBaseId(lista[0].id);
-          const titulo = lista[0].titulo?.trim() || "ATESTADO MÉDICO";
-          setModelo({ ...lista[0], titulo, marca_texto: marcaDaTitulo(titulo) });
+          const titIni = tituloInicial?.trim();
+          const titulo = titIni || lista[0].titulo?.trim() || "ATESTADO MÉDICO";
+          setModelo({
+            ...lista[0],
+            titulo,
+            marca_texto: marcaDaTitulo(titulo),
+            texto_corpo: titIni ? textoCorpoPorTitulo(titIni) : lista[0].texto_corpo,
+          });
           setTituloPrincipal(titulo);
           setAdicionais([]);
         }
       });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const t = tituloInicial?.trim();
+    if (!t) return;
+    aplicarTitulo(t, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tituloInicial]);
 
   function escolherBase(id: string) {
     setBaseId(id);
@@ -266,6 +287,7 @@ export function AtestadoPersonalizadoPainel() {
       medicoCrm: modelo.medico_crm || null,
       medicoUf: modelo.medico_uf || null,
       emitidoEm: p.emitidoEm ? new Date(p.emitidoEm).toISOString() : null,
+      tituloDocumento: modelo.titulo || "ATESTADO MÉDICO",
     }),
     [p, modelo, codigoCriado],
   );

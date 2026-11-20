@@ -32,6 +32,8 @@ export type DadosAtestado = {
   dataEmissao?: string | null;
   emitidoEm?: string | null;
   textoCorpo?: string | null;
+  /** Título / tipo (PEDIDO DE EXAME, RECEITA…) — usado no nome do PDF. */
+  tituloDocumento?: string | null;
 };
 
 const MESES = [

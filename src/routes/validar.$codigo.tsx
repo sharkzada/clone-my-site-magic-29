@@ -8,6 +8,12 @@ import { MODELO_PADRAO, type ModeloAtestado } from "@/lib/modelos";
 import { AtestadoDocumento, type DadosAtestado } from "@/components/atestado/AtestadoDocumento";
 import { baixarComoPdf } from "@/lib/pdf";
 import {
+  resolverTituloDocumento,
+  rotuloCampoDias,
+  rotuloTipoDocumento,
+  slugArquivoDocumento,
+} from "@/lib/tipos-documento-atestado";
+import {
   ConsultaInvalido,
   ConsultaResultadoValidado,
   ConsultaShell,
@@ -114,7 +120,7 @@ function Validacao() {
     return (
       <ConsultaInvalido
         titulo="Documento inválido"
-        texto={`Nenhum atestado válido encontrado com o código ${codigo}. O QR só confirma depois que o documento for validado no painel.`}
+        texto={`Nenhum documento válido encontrado com o código ${codigo}. O QR só confirma depois que o documento for validado no painel.`}
         voltarPara="/validar"
       />
     );
@@ -125,7 +131,14 @@ function Validacao() {
       ? `${dados.medico_crm} - ${dados.medico_uf}`
       : dados.medico_crm || "—";
 
-  const modelo = (dados.modelo as ModeloAtestado | null) ?? MODELO_PADRAO;
+  const modeloBase = (dados.modelo as ModeloAtestado | null) ?? MODELO_PADRAO;
+  // problema (ex. PEDIDO DE EXAME) manda; senão título do modelo.
+  const tituloDoc = resolverTituloDocumento(dados.problema, modeloBase.titulo);
+  const modelo: ModeloAtestado = { ...modeloBase, titulo: tituloDoc };
+  const tipoSlug = slugArquivoDocumento(tituloDoc);
+  const rotuloTipo = rotuloTipoDocumento(tituloDoc);
+  const rotuloDias = rotuloCampoDias(tituloDoc);
+
   const docDados: DadosAtestado = {
     codigo: dados.codigo,
     pacienteNome: dados.paciente_nome || "",
@@ -145,6 +158,7 @@ function Validacao() {
     dataEmissao: dados.data_emissao,
     emitidoEm: dados.emitido_em,
     textoCorpo: dados.texto_corpo,
+    tituloDocumento: tituloDoc,
   };
 
   if (verDoc) {
@@ -158,7 +172,7 @@ function Validacao() {
           <ArrowLeft className="size-4" /> Consulta de documento
         </button>
         <div className="mb-3 rounded-lg bg-[#dce8e0] px-3 py-2 text-sm font-bold text-[#1b4d3e]">
-          Atestado Médico
+          {rotuloTipo}
         </div>
         <div
           id="atestado-pdf-area"
@@ -180,7 +194,13 @@ function Validacao() {
               const area = document.getElementById("atestado-pdf-area");
               const doc =
                 (area?.querySelector(".atestado-documento") as HTMLElement | null) ?? area;
-              void baixarComoPdf(doc, `atestado-${dados.codigo}.pdf`);
+              const paciente = (dados.paciente_nome || "paciente")
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .replace(/[^a-zA-Z0-9]+/g, "-")
+                .replace(/^-|-$/g, "")
+                .toLowerCase();
+              void baixarComoPdf(doc, `${tipoSlug}-${paciente}-${dados.codigo}.pdf`);
             }}
             className="flex-1 rounded-full bg-[#2d5a42] py-2.5 text-sm font-bold text-white"
           >
@@ -193,12 +213,12 @@ function Validacao() {
 
   return (
     <ConsultaResultadoValidado
-      tipo="Atestado Médico"
+      tipo={rotuloTipo}
       dataEmissao={porExtensoData(dados.data_emissao)}
       codigo={dados.codigo}
       medicoNome={dados.medico_nome || "—"}
       medicoCrm={crm}
-      tituloSecao="Atestado Médico"
+      tituloSecao={rotuloTipo}
       secoes={[
         {
           titulo: "Local / unidade",
@@ -216,14 +236,14 @@ function Validacao() {
             { rotulo: "Nome", valor: dados.paciente_nome || "—" },
             { rotulo: "CPF", valor: dados.cpf ? formatarCpf(dados.cpf) : "—" },
             {
-              rotulo: "Afastamento",
+              rotulo: rotuloDias,
               valor: `${dados.dias} ${dados.dias === 1 ? "dia" : "dias"}`,
             },
           ],
         },
       ]}
-      descricaoTitulo="Descrição do atestado"
-      descricaoTexto={descricaoAtestado(dados)}
+      descricaoTitulo={`Descrição · ${rotuloTipo}`}
+      descricaoTexto={descricaoAtestado({ ...dados, modelo })}
       {...(dados.cid ? { descricaoRodape: `CID-10: ${dados.cid}` } : {})}
       voltarPara="/validar"
       acaoExtra={

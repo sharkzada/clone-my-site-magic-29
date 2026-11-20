@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Download, FileDown, Loader2 } from "lucide-react";
 import { toBlob } from "html-to-image";
 import { baixarComoPdf } from "@/lib/pdf";
+import { slugArquivoDocumento } from "@/lib/tipos-documento-atestado";
 import { AtestadoDocumento, type DadosAtestado } from "./AtestadoDocumento";
 import type { ModeloAtestado } from "@/lib/modelos";
 
@@ -35,6 +36,11 @@ export function PreviaAtestado({
     .replace(/[^a-zA-Z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .toLowerCase();
+
+  const tipoSlug = slugArquivoDocumento(
+    modelo?.titulo || dados.tituloDocumento || "ATESTADO MÉDICO",
+  );
+  const baseNome = `${tipoSlug}-${nomeArquivo || "paciente"}`;
 
   const codigoReal = String(dados.codigo ?? "").toUpperCase();
   const ehPrevia =
@@ -77,7 +83,7 @@ export function PreviaAtestado({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `atestado-${nomeArquivo || "paciente"}-${dados.codigo}.png`;
+    a.download = `${baseNome}-${dados.codigo}.png`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -134,7 +140,7 @@ export function PreviaAtestado({
               onClick={() =>
                 void baixarComoPdf(
                   refMarca.current,
-                  `previa-SEM-VALIDAR-${nomeArquivo || "paciente"}.pdf`,
+                  `previa-SEM-VALIDAR-${baseNome}.pdf`,
                 )
               }
               className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
@@ -154,10 +160,7 @@ export function PreviaAtestado({
           <button
             type="button"
             onClick={() =>
-              void baixarComoPdf(
-                refFinal.current,
-                `documento-${nomeArquivo || "paciente"}-${dados.codigo}.pdf`,
-              )
+              void baixarComoPdf(refFinal.current, `${baseNome}-${dados.codigo}.pdf`)
             }
             className="inline-flex items-center gap-2 rounded-full bg-gold px-4 py-2 text-sm font-semibold text-deep"
           >

@@ -444,6 +444,8 @@ function Painel({
   const [criando, setCriando] = useState(false);
   const [aviso, setAviso] = useState("");
   const [aba, setAba] = useState<AbaChave>("como-usar");
+  /** Título pré-selecionado ao abrir Personalizado a partir do histórico. */
+  const [tituloPersonalizado, setTituloPersonalizado] = useState<string | null>(null);
   const nomesOperadores = useNomesOperadores();
   // Área de operadores guarda credenciais bancárias: só o dono do sistema enxerga.
   const podeVerOperadores = email.trim().toLowerCase() === DONO_OPERADORES;
@@ -629,7 +631,7 @@ function Painel({
     void carregar();
   }
 
-  async function trocarAba(chave: AbaChave) {
+  async function trocarAba(chave: AbaChave, tituloPers?: string | null) {
     if (chave === "saques" && aba !== "saques") {
       try {
         const codigo = await pedirCodigo2fa("Abrir saques de afiliados");
@@ -643,6 +645,9 @@ function Painel({
     if (meta) {
       setPagina(1);
       setTipoDocumento(meta.tipo);
+    }
+    if (chave === "personalizado") {
+      setTituloPersonalizado(tituloPers ?? null);
     }
     setAba(chave);
 
@@ -770,7 +775,9 @@ function Painel({
         {aba === "site" && podeVerOperadores && <ConteudoSite ehAdmin={ehAdmin} />}
         {aba === "personalizavel" && podeVerOperadores && <ModelosPainel ehAdmin={ehAdmin} />}
         {aba === "atestado-rj" && <AtestadoRjPainel />}
-        {aba === "personalizado" && <AtestadoPersonalizadoPainel />}
+        {aba === "personalizado" && (
+          <AtestadoPersonalizadoPainel tituloInicial={tituloPersonalizado} />
+        )}
         {aba === "encaminhamentos" && <EncaminhamentosPainel />}
         {aba === "operadores" && (podeVerOperadores || ehOperador) && (
           <OperadoresPainel restrito={!podeVerOperadores} />
@@ -856,10 +863,18 @@ function Painel({
               </button>
             )}
             <button
-              onClick={() => setCriando(true)}
+              type="button"
+              onClick={() => {
+                const tit = metaHistorico?.tituloPersonalizado;
+                if (tit) {
+                  void trocarAba("personalizado", tit);
+                  return;
+                }
+                setCriando(true);
+              }}
               className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
             >
-              <Plus className="size-4" /> Novo atestado
+              <Plus className="size-4" /> {metaHistorico?.botaoNovo ?? "Novo atestado"}
             </button>
           </div>
 
@@ -1062,6 +1077,7 @@ function Painel({
               dataEmissao: previa.data_emissao,
               emitidoEm: previa.emitido_em ?? null,
               textoCorpo: previa.texto_corpo ?? null,
+              tituloDocumento: previa.problema ?? modeloPrevia?.titulo ?? null,
             }}
           />
         </Modal>
