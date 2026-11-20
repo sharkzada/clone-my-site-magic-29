@@ -22,8 +22,9 @@ export const ABAS_HISTORICO_DOC = [
   {
     chave: "hist-atestado",
     rotulo: "Atestados",
-    tipo: "ATESTADO MÉDICO",
-    tituloPainel: "Histórico · Atestado médico",
+    // Site (condição clínica) + personalizado "ATESTADO MÉDICO" — não os outros tipos.
+    tipo: "__atestado__",
+    tituloPainel: "Histórico · Atestados",
   },
   {
     chave: "hist-declaracao",

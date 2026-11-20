@@ -258,8 +258,8 @@ export const consultarAtestado = createServerFn({ method: "GET" })
     };
   });
 
-const TIPOS_DOC_FILTRO = [
-  "ATESTADO MÉDICO",
+/** Títulos personalizados que NÃO são o atestado “clássico” do site. */
+const TIPOS_DOC_OUTROS = [
   "DECLARAÇÃO DE COMPARECIMENTO",
   "ATESTADO DE ACOMPANHAMENTO",
   "RECEITA MÉDICA",
@@ -267,6 +267,8 @@ const TIPOS_DOC_FILTRO = [
   "LAUDO MÉDICO",
   "RELATÓRIO MÉDICO",
 ] as const;
+
+const TIPOS_DOC_FILTRO = ["ATESTADO MÉDICO", ...TIPOS_DOC_OUTROS] as const;
 
 export const listarAtestados = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -276,7 +278,10 @@ export const listarAtestados = createServerFn({ method: "POST" })
       status?: string;
       pagina?: number;
       conferido?: boolean;
-      /** Título do documento (ex. PEDIDO DE EXAME) ou `__site__` = solicitações do formulário. */
+      /**
+       * Título (ex. PEDIDO DE EXAME), `__atestado__` = site + ATESTADO MÉDICO,
+       * ou `__site__` = só solicitações do formulário (sem título personalizado).
+       */
       tipoDocumento?: string | null;
     }) => ({
       busca: String(input.busca ?? "").slice(0, 80),
@@ -304,7 +309,13 @@ export const listarAtestados = createServerFn({ method: "POST" })
         `paciente_nome.ilike.${termo},codigo.ilike.${termo},telefone.ilike.${termo},cpf.ilike.${termo}`,
       );
     }
-    if (data.tipoDocumento === "__site__") {
+    if (data.tipoDocumento === "__atestado__") {
+      // Pedidos do site (Outros, CID…) + personalizado "ATESTADO MÉDICO".
+      // Exclui declaração, receita, exame, laudo, relatório, acompanhamento.
+      for (const t of TIPOS_DOC_OUTROS) {
+        query = query.not("problema", "ilike", `${t}%`);
+      }
+    } else if (data.tipoDocumento === "__site__") {
       for (const t of TIPOS_DOC_FILTRO) {
         query = query.not("problema", "ilike", `${t}%`);
       }
