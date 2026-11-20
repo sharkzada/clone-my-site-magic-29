@@ -157,6 +157,9 @@ export function useSiteConfig() {
           ...row,
           // Se o banco ainda não tem ID, usa o padrão do código.
           clarity_id: String(row.clarity_id ?? "").trim() || CONFIG_PADRAO.clarity_id,
+          google_ads_id: String(row.google_ads_id ?? "").trim() || CONFIG_PADRAO.google_ads_id,
+          google_ads_label:
+            String(row.google_ads_label ?? "").trim() || CONFIG_PADRAO.google_ads_label,
         });
       });
     return () => {
