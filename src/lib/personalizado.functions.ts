@@ -104,7 +104,8 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
     (input: {
-      clienteId: string;
+      /** Opcional: documentos feitos fora do site (WhatsApp etc.) podem ficar sem conta. */
+      clienteId?: string | null;
       paciente: {
         nome: string; cpf: string; nascimento: string; telefone: string; cidade: string; estado: string;
         dias: number; inicio: string; cid: string; emitidoEm: string;
@@ -114,14 +115,17 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
       /** Se true, libera sem Pix (cortesia / já pago fora). */
       pago?: boolean;
     }) => {
-      if (!input?.clienteId) throw new Error("Selecione o paciente.");
+      const clienteId = String(input?.clienteId ?? "").trim() || null;
       if (!input.paciente?.nome?.trim()) throw new Error("Informe o nome do paciente.");
       const valor = Math.min(9999, Math.max(0, Number(input.valor) || 0));
       const pago = !!input.pago;
-      if (!pago && valor < 1) throw new Error("Informe o valor a cobrar antes de enviar a prévia (mín. R$ 1).");
+      // Com conta + cobrança no chat: precisa valor. Sem conta: só histórico/Validar (sem Pix).
+      if (clienteId && !pago && valor < 1) {
+        throw new Error("Informe o valor a cobrar antes de enviar a prévia (mín. R$ 1).");
+      }
       const logo = String(input.modelo?.["logo_url"] ?? "");
       if (logo.length > 700_000) throw new Error("A logo é muito grande. Use uma imagem menor.");
-      return { ...input, valor, pago };
+      return { ...input, clienteId, valor, pago };
     },
   )
   .handler(async ({ data, context }) => {
@@ -129,8 +133,13 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
     const db = await clienteAdmin();
     const operador = await codigoOperador(db, papeis, context.claims);
 
-    const { data: cliente } = await db.from("clientes").select("user_id,nome").eq("user_id", data.clienteId).maybeSingle();
-    if (!cliente) throw new Error("Paciente não encontrado.");
+    const clienteId = data.clienteId;
+    let clienteNome: string | null = null;
+    if (clienteId) {
+      const { data: cliente } = await db.from("clientes").select("user_id,nome").eq("user_id", clienteId).maybeSingle();
+      if (!cliente) throw new Error("Paciente não encontrado.");
+      clienteNome = cliente.nome;
+    }
 
     const t = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
     const modelo: Record<string, unknown> = {};
@@ -166,6 +175,7 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
     const textoCorpo = t(modelo["texto_corpo"], 4000) || null;
     // Sem "já pago": entra em Pendentes/Solicitados pra equipe Validar (QR só libera depois).
     // Com "já pago": valida na hora (trigger auto_validar + campos abaixo) e o QR funciona.
+    // Sem conta + já pago: ainda assim pode ir pendente se quiser revisão — aqui respeita pago.
     const statusInicial = pago ? "validado" : "pendente";
     const { data: linha, error } = await db
       .from("atestados")
@@ -188,7 +198,7 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
         data_emissao: (Number.isNaN(emitido.getTime()) ? new Date() : emitido).toISOString().slice(0, 10),
         valor,
         modelo_id: (novoModelo as { id: string }).id,
-        cliente_id: data.clienteId,
+        cliente_id: clienteId,
         operador_codigo: operador,
         status: statusInicial,
         conferido: false,
@@ -215,80 +225,81 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
     const codigo = (linha as { codigo: string }).codigo;
     const statusFinal = String((linha as { status?: string }).status ?? statusInicial);
 
-    // Conversa do canal atestado — liga o pedido pra o card de prévia + Pagar aparecer no chat.
-    let { data: conversa } = await db
-      .from("conversas")
-      .select("id")
-      .eq("cliente_id", data.clienteId)
-      .eq("canal", "atestado")
-      .order("ultima_mensagem_em", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (!conversa) {
-      const { data: nova, error: eConv } = await db
+    // Chat só quando há conta no site.
+    if (clienteId) {
+      let { data: conversa } = await db
         .from("conversas")
-        .insert({
-          cliente_id: data.clienteId,
-          nome: cliente.nome || t(p.nome, 60),
-          canal: "atestado",
-          operador_codigo: operador,
-          aguardando_atendente: false,
-        } as never)
         .select("id")
-        .single();
-      if (eConv || !nova) {
-        // Fallback sem canal (schema antigo).
-        const { data: nova2 } = await db
+        .eq("cliente_id", clienteId)
+        .eq("canal", "atestado")
+        .order("ultima_mensagem_em", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!conversa) {
+        const { data: nova, error: eConv } = await db
           .from("conversas")
           .insert({
-            cliente_id: data.clienteId,
-            nome: cliente.nome || t(p.nome, 60),
+            cliente_id: clienteId,
+            nome: clienteNome || t(p.nome, 60),
+            canal: "atestado",
             operador_codigo: operador,
+            aguardando_atendente: false,
           } as never)
           .select("id")
           .single();
-        conversa = nova2;
-      } else {
-        conversa = nova;
+        if (eConv || !nova) {
+          const { data: nova2 } = await db
+            .from("conversas")
+            .insert({
+              cliente_id: clienteId,
+              nome: clienteNome || t(p.nome, 60),
+              operador_codigo: operador,
+            } as never)
+            .select("id")
+            .single();
+          conversa = nova2;
+        } else {
+          conversa = nova;
+        }
       }
-    }
 
-    if (conversa) {
-      const agora = new Date().toISOString();
-      await db
-        .from("conversas")
-        .update({
-          atestado_id: atestadoId,
-          ultima_mensagem_em: agora,
-          aguardando_atendente: false,
-          finalizada_em: null,
-          operador_codigo: operador,
-        } as never)
-        .eq("id", conversa.id);
+      if (conversa) {
+        const agora = new Date().toISOString();
+        await db
+          .from("conversas")
+          .update({
+            atestado_id: atestadoId,
+            ultima_mensagem_em: agora,
+            aguardando_atendente: false,
+            finalizada_em: null,
+            operador_codigo: operador,
+          } as never)
+          .eq("id", conversa.id);
 
-      const { data: op } = operador
-        ? await db.from("operadores").select("nome").ilike("codigo", operador).maybeSingle()
-        : { data: null };
-      const brl = valor.toFixed(2).replace(".", ",");
-      const texto =
-        pago || statusFinal === "validado"
-          ? `✅ Seu documento personalizado (código ${codigo}) já está liberado! Abra Minha conta → Atestados para ver e baixar o PDF. O QR Code já valida.`
-          : `📄 Seu documento personalizado (código ${codigo}) está pronto.\n\nValor: R$ ${brl}\n\nConfira a prévia abaixo. Se estiver tudo certo, toque em Pagar agora — o Pix é desse valor. Assim que pagar (ou a equipe validar), o original libera e o QR passa a validar.`;
-      await db.from("mensagens_chat").insert({
-        conversa_id: conversa.id,
-        autor: "equipe",
-        autor_nome: (op?.nome as string) ?? "Atendimento",
-        texto,
-      } as never);
+        const { data: op } = operador
+          ? await db.from("operadores").select("nome").ilike("codigo", operador).maybeSingle()
+          : { data: null };
+        const brl = valor.toFixed(2).replace(".", ",");
+        const texto =
+          pago || statusFinal === "validado"
+            ? `✅ Seu documento personalizado (código ${codigo}) já está liberado! Abra Minha conta → Atestados para ver e baixar o PDF. O QR Code já valida.`
+            : `📄 Seu documento personalizado (código ${codigo}) está pronto.\n\nValor: R$ ${brl}\n\nConfira a prévia abaixo. Se estiver tudo certo, toque em Pagar agora — o Pix é desse valor. Assim que pagar (ou a equipe validar), o original libera e o QR passa a validar.`;
+        await db.from("mensagens_chat").insert({
+          conversa_id: conversa.id,
+          autor: "equipe",
+          autor_nome: (op?.nome as string) ?? "Atendimento",
+          texto,
+        } as never);
+      }
     }
 
     const { registrarLog } = await import("./logs.server");
     await registrarLog({
       evento: "atestado.personalizado",
-      descricao: `Atestado personalizado ${codigo} enviado para ${p.nome} (R$ ${valor.toFixed(2)}) — ${statusFinal}`,
+      descricao: `Atestado personalizado ${codigo} (${tituloDoc}) para ${p.nome} (R$ ${valor.toFixed(2)}) — ${statusFinal}${clienteId ? "" : " · sem conta"}`,
       entidade: "atestados",
       entidade_id: codigo,
-      meta: { operador, pago, valor, status: statusFinal },
+      meta: { operador, pago, valor, status: statusFinal, titulo: tituloDoc, semConta: !clienteId },
     });
-    return { codigo, valor, pago, status: statusFinal };
+    return { codigo, valor, pago, status: statusFinal, titulo: tituloDoc, semConta: !clienteId };
   });

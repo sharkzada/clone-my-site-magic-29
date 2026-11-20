@@ -90,6 +90,7 @@ import { useNomesOperadores } from "@/lib/operadores";
 
 import { CampoCid } from "@/components/CampoCid";
 import { CampoUf, CampoCidade } from "@/components/CampoBusca";
+import { FILTROS_HISTORICO_DOC } from "@/lib/tipos-documento-atestado";
 
 import {
   STATUS_LABEL,
@@ -371,7 +372,7 @@ const STATUS_CORES: Record<AtestadoStatus, string> = {
 const ABAS = [
   { chave: "como-usar", rotulo: "Como usar o painel" },
   { chave: "chat", rotulo: "Chat CRM" },
-  { chave: "atestados", rotulo: "Atestados" },
+  { chave: "atestados", rotulo: "Histórico" },
   { chave: "solicitados", rotulo: "Pendentes" },
   { chave: "encaminhamentos", rotulo: "Documentos" },
   { chave: "avisos", rotulo: "Avisos" },
@@ -418,6 +419,8 @@ function Painel({
   const [pagina, setPagina] = useState(1);
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState("");
+  /** Filtro por tipo de documento (PEDIDO DE EXAME, RECEITA…); null = todos. */
+  const [tipoDocumento, setTipoDocumento] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [resumo, setResumo] = useState({
     total: 0,
@@ -526,7 +529,9 @@ function Painel({
   async function carregar(silencioso = false) {
     if (!silencioso) setCarregando(true);
     try {
-      const r = await listarAtestados({ data: { busca, status: filtro, pagina } });
+      const r = await listarAtestados({
+        data: { busca, status: filtro, pagina, tipoDocumento },
+      });
       setItens(r.itens as unknown as AtestadoRegistro[]);
       setTotal(r.total);
       const novoResumo = await resumoAtestados();
@@ -553,7 +558,7 @@ function Painel({
   useEffect(() => {
     void carregar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pagina, filtro]);
+  }, [pagina, filtro, tipoDocumento]);
 
   // Atualização automática: realtime + polling + retorno de foco
   useEffect(() => {
@@ -752,7 +757,13 @@ function Painel({
         >
 
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="mr-auto text-lg font-bold">Atestados</h2>
+            <div className="mr-auto">
+              <h2 className="text-lg font-bold">Histórico de documentos</h2>
+              <p className="text-xs text-muted-foreground">
+                Atestados, pedidos de exame, receitas e demais — Validar, prévia e impressão nos
+                mesmos botões.
+              </p>
+            </div>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -798,6 +809,28 @@ function Painel({
             </button>
           </div>
 
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {FILTROS_HISTORICO_DOC.map((f) => {
+              const ativo = tipoDocumento === f.tipo;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => {
+                    setPagina(1);
+                    setTipoDocumento(f.tipo);
+                  }}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    ativo
+                      ? "bg-primary text-primary-foreground"
+                      : "border border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                  }`}
+                >
+                  {f.rotulo}
+                </button>
+              );
+            })}
+          </div>
 
           {aviso && (
             <p className="mt-4 rounded-xl bg-primary/10 px-4 py-2 text-xs text-primary">{aviso}</p>
@@ -810,7 +843,7 @@ function Painel({
                   <th className="px-3 py-2">CÓDIGO</th>
                   <th className="px-3 py-2">PACIENTE</th>
                   <th className="px-3 py-2">TELEFONE</th>
-                  <th className="px-3 py-2">CONDIÇÃO</th>
+                  <th className="px-3 py-2">TIPO / CONDIÇÃO</th>
                   <th className="px-3 py-2">DIAS</th>
                   <th className="px-3 py-2">STATUS</th>
                   <th className="px-3 py-2 text-right">AÇÕES</th>
@@ -912,7 +945,7 @@ function Painel({
                 {!itens.length && (
                   <tr>
                     <td colSpan={7} className="px-3 py-10 text-center text-muted-foreground">
-                      Nenhum atestado encontrado.
+                      Nenhum documento encontrado neste filtro.
                     </td>
                   </tr>
                 )}
@@ -2106,7 +2139,7 @@ function Solicitados({
 
   async function conferir(item: AtestadoRegistro) {
     await marcarConferido({ data: { id: item.id, conferido: true } });
-    setMsg(`Atestado ${item.codigo} conferido. Ele saiu de Solicitados e segue na aba Atestados.`);
+    setMsg(`Documento ${item.codigo} conferido. Saiu de Pendentes e segue no Histórico.`);
     await carregar();
     onMudou();
   }

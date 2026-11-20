@@ -205,18 +205,23 @@ export function AtestadoPersonalizadoPainel() {
   }
 
   const valorNum = Number(String(valor).replace(/\./g, "").replace(",", ".")) || 0;
-  const previaPronta = Boolean(cliente && p.nome.trim() && (pago || valorNum >= 1));
+  const semConta = !cliente;
+  const previaPronta = Boolean(
+    p.nome.trim() && (semConta || pago || valorNum >= 1),
+  );
 
   async function enviar() {
     setMsg("");
-    if (!cliente) return setMsg("Busque o paciente pela lupa (CPF) e selecione na lista.");
-    if (!pago && valorNum < 1) return setMsg("Informe o valor a cobrar antes de enviar a prévia.");
+    if (!p.nome.trim()) return setMsg("Informe o nome do paciente.");
+    if (cliente && !pago && valorNum < 1) {
+      return setMsg("Informe o valor a cobrar antes de enviar a prévia.");
+    }
     setEnviando(true);
     try {
       const { id: _id, nome: _n, padrao: _p, ordem: _o, visivel: _v, ...campos } = modelo;
       const r = await enviarPersonalizado({
         data: {
-          clienteId: cliente.user_id,
+          clienteId: cliente?.user_id ?? null,
           paciente: p,
           modelo: campos as unknown as Record<string, string | boolean | string[] | number | null>,
           valor: valorNum,
@@ -224,11 +229,20 @@ export function AtestadoPersonalizadoPainel() {
         },
       });
       setCodigoCriado(r.codigo);
-      setMsg(
-        pago || r.status === "validado"
-          ? `Documento ${r.codigo} liberado na conta de ${cliente.nome || cliente.email}. Histórico do paciente + QR já validam.`
-          : `Pedido ${r.codigo} criado em Solicitados/Pendentes (R$ ${r.valor.toFixed(2).replace(".", ",")}). Valide ali para o QR funcionar, ou o paciente paga no chat.`,
-      );
+      const tipo = r.titulo || modelo.titulo || "documento";
+      if (r.semConta) {
+        setMsg(
+          pago || r.status === "validado"
+            ? `${tipo} ${r.codigo} liberado. Está no Histórico (filtro «${tipo.split(" + ")[0]}») — QR já valida.`
+            : `${tipo} ${r.codigo} criado sem conta. Abra Histórico → filtro do tipo e use Validar / Prévia / Imprimir.`,
+        );
+      } else {
+        setMsg(
+          pago || r.status === "validado"
+            ? `Documento ${r.codigo} liberado na conta de ${cliente?.nome || cliente?.email}. Histórico + QR já validam.`
+            : `Pedido ${r.codigo} (${tipo}) em Pendentes (R$ ${r.valor.toFixed(2).replace(".", ",")}). Valide no Histórico para o QR funcionar, ou o paciente paga no chat.`,
+        );
+      }
     } catch (e) {
       setMsg((e as Error).message);
     } finally {
@@ -275,21 +289,25 @@ export function AtestadoPersonalizadoPainel() {
             <Wand2 className="size-5 text-primary" /> Documento personalizado
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Busque o paciente → escolha o tipo (atestado, declaração, receita, exame…) → envie. O
-            documento entra no histórico do paciente como o atestado.{" "}
+            Escolha o tipo (atestado, pedido de exame, receita…) e envie. O documento aparece no
+            Histórico filtrado pelo tipo — com Validar, Prévia, Imprimir etc.{" "}
             <b>Não baixe o PDF antes de enviar</b> — a prévia usa código PREVIA00 e o QR não
             valida.
           </p>
 
-          <p className="mt-4 text-sm font-semibold">1. Paciente (lupa / CPF)</p>
-          <div className="mt-1 flex gap-2">
+          <p className="mt-4 text-sm font-semibold">1. Paciente</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Conta no site é opcional: se veio por WhatsApp ou outro canal, preencha só os dados
+            abaixo e salve — depois valide no Histórico.
+          </p>
+          <div className="mt-2 flex gap-2">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={termo}
                 onChange={(e) => onTermoChange(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && void buscar()}
-                placeholder="Digite o CPF (ou nome / e-mail)"
+                placeholder="Buscar conta (CPF, nome ou e-mail) — opcional"
                 className="w-full rounded-xl border border-border bg-background py-2.5 pl-10 pr-3 text-sm outline-none focus:border-primary"
               />
             </div>
@@ -317,15 +335,19 @@ export function AtestadoPersonalizadoPainel() {
               ))}
             </ul>
           )}
-          {cliente && (
+          {cliente ? (
             <p className="mt-2 rounded-xl bg-primary/10 px-3 py-2 text-sm">
-              Selecionado: <b>{cliente.nome || cliente.email}</b> ({cliente.email})
+              Conta: <b>{cliente.nome || cliente.email}</b> ({cliente.email})
               <button type="button" onClick={() => setCliente(null)} className="ml-2 text-xs underline">
-                trocar
+                remover conta (só dados do doc)
               </button>
             </p>
+          ) : (
+            <p className="mt-2 rounded-xl border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+              Sem conta vinculada — o documento só fica no Histórico da equipe (filtro pelo título,
+              ex. Pedido de Exame).
+            </p>
           )}
-          <p className="mt-2 text-xs text-muted-foreground">O paciente precisa ter conta no site (login).</p>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="block sm:col-span-2">
@@ -513,14 +535,15 @@ export function AtestadoPersonalizadoPainel() {
         </section>
 
         <section className="rounded-2xl border-2 border-primary/30 bg-background p-5 shadow-sm">
-          <p className="text-sm font-semibold">3. Valor e envio da prévia</p>
+          <p className="text-sm font-semibold">3. Valor e envio</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Defina o valor <b>antes</b> de mandar. O paciente recebe a prévia no chat e, ao tocar em Pagar, gera o Pix
-            desse valor.
+            {semConta
+              ? "Sem conta: o documento vai para o Histórico. Use Validar / Prévia / Imprimir lá (ou marque «já pago» para liberar o QR na hora)."
+              : "Com conta: o paciente recebe a prévia no chat e, ao tocar em Pagar, gera o Pix desse valor."}
           </p>
 
           <label className="mt-3 block text-sm font-semibold">
-            Valor a cobrar (R$)
+            Valor {semConta ? "(opcional)" : "a cobrar"} (R$)
             <input
               value={valor}
               onChange={(e) => setValor(e.target.value)}
@@ -533,7 +556,7 @@ export function AtestadoPersonalizadoPainel() {
 
           <label className="mt-3 flex items-center gap-2 text-sm">
             <input type="checkbox" checked={pago} onChange={(e) => setPago(e.target.checked)} />
-            Já pago / cortesia (libera sem Pix)
+            Já pago / cortesia (libera sem Pix — QR valida na hora)
           </label>
 
           <button
@@ -543,9 +566,15 @@ export function AtestadoPersonalizadoPainel() {
             className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3.5 text-sm font-bold text-primary-foreground disabled:opacity-50"
           >
             {enviando ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-            {pago ? "Enviar documento liberado" : "Enviar prévia ao paciente (com Pagar)"}
+            {pago
+              ? "Salvar documento liberado"
+              : semConta
+                ? "Salvar no Histórico (para Validar)"
+                : "Enviar prévia ao paciente (com Pagar)"}
           </button>
-          {!cliente && <p className="mt-2 text-xs text-amber-700">Selecione o paciente pela lupa.</p>}
+          {!p.nome.trim() && (
+            <p className="mt-2 text-xs text-amber-700">Informe o nome no documento para habilitar.</p>
+          )}
           {cliente && !pago && valorNum < 1 && (
             <p className="mt-2 text-xs text-amber-700">Informe o valor para habilitar o envio.</p>
           )}

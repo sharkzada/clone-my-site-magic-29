@@ -258,14 +258,34 @@ export const consultarAtestado = createServerFn({ method: "GET" })
     };
   });
 
+const TIPOS_DOC_FILTRO = [
+  "ATESTADO MÉDICO",
+  "DECLARAÇÃO DE COMPARECIMENTO",
+  "ATESTADO DE ACOMPANHAMENTO",
+  "RECEITA MÉDICA",
+  "PEDIDO DE EXAME",
+  "LAUDO MÉDICO",
+  "RELATÓRIO MÉDICO",
+] as const;
+
 export const listarAtestados = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { busca?: string; status?: string; pagina?: number; conferido?: boolean }) => ({
-    busca: String(input.busca ?? "").slice(0, 80),
-    status: String(input.status ?? "").slice(0, 20),
-    pagina: Math.max(1, Number(input.pagina) || 1),
-    conferido: typeof input.conferido === "boolean" ? input.conferido : null,
-  }))
+  .inputValidator(
+    (input: {
+      busca?: string;
+      status?: string;
+      pagina?: number;
+      conferido?: boolean;
+      /** Título do documento (ex. PEDIDO DE EXAME) ou `__site__` = solicitações do formulário. */
+      tipoDocumento?: string | null;
+    }) => ({
+      busca: String(input.busca ?? "").slice(0, 80),
+      status: String(input.status ?? "").slice(0, 20),
+      pagina: Math.max(1, Number(input.pagina) || 1),
+      conferido: typeof input.conferido === "boolean" ? input.conferido : null,
+      tipoDocumento: String(input.tipoDocumento ?? "").trim().slice(0, 80) || null,
+    }),
+  )
   .handler(async ({ data, context }) => {
     await exigirEquipe(context.supabase, context.userId);
     const supabase = await clienteAdmin();
@@ -283,6 +303,13 @@ export const listarAtestados = createServerFn({ method: "POST" })
       query = query.or(
         `paciente_nome.ilike.${termo},codigo.ilike.${termo},telefone.ilike.${termo},cpf.ilike.${termo}`,
       );
+    }
+    if (data.tipoDocumento === "__site__") {
+      for (const t of TIPOS_DOC_FILTRO) {
+        query = query.not("problema", "ilike", `${t}%`);
+      }
+    } else if (data.tipoDocumento) {
+      query = query.ilike("problema", `${data.tipoDocumento}%`);
     }
     const { data: linhas, count, error } = await query;
     if (error) throw new Error("Falha ao carregar atestados.");
