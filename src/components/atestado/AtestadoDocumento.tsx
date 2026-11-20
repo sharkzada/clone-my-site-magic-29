@@ -5,6 +5,7 @@ import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
 import { logoHospital } from "@/lib/hospitais";
 import { preencher, useModeloAtestado, type ModeloAtestado } from "@/lib/modelos";
 import { SeloIcpQualificada } from "@/components/documento/SeloIcpQualificada";
+import { textoLegalDocumento } from "@/lib/texto-legal-documento";
 
 export type DadosAtestado = {
   codigo: string;
@@ -166,6 +167,7 @@ export function AtestadoDocumento({
     : preencher(modelo.texto_corpo, valores);
 
   const titulo = modelo.titulo?.trim() || "ATESTADO MÉDICO";
+  const legal = textoLegalDocumento(titulo);
   const dataHoraAssinatura = emissaoCompleta(dados);
   const linha = { margin: 0, padding: 0 } as const;
 
@@ -395,14 +397,8 @@ export function AtestadoDocumento({
             paddingBottom: "0.2cqw",
           }}
         >
-          <p style={linha}>
-            Atestado médico assinado digitalmente por {medico} em {dataHoraAssinatura}, conforme MP
-            nº 2.200-2/2001, Resolução Nº CFM 2.299/2021 e Resolução CFM Nº 2.381/2024.
-          </p>
-          <p style={{ ...linha, marginTop: "0.65cqw" }}>
-            A exibição do CID no atestado médico foi solicitada pelo paciente (ou representante
-            legal), conforme Art. 5º CFM 1658/02.
-          </p>
+          <p style={linha}>{legal.assinatura(medico, dataHoraAssinatura)}</p>
+          <p style={{ ...linha, marginTop: "0.65cqw" }}>{legal.complemento}</p>
           <p style={{ ...linha, marginTop: "0.5cqw" }}>Acesse o documento em:</p>
           <p
             style={{

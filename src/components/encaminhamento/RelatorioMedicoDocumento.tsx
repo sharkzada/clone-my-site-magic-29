@@ -8,6 +8,7 @@ import {
 } from "@/lib/encaminhamento-tipos";
 import { logoHospital } from "@/lib/hospitais";
 import { SeloIcpQualificada } from "@/components/documento/SeloIcpQualificada";
+import { textoLegalDocumento } from "@/lib/texto-legal-documento";
 
 export type DadosRelatorio = Pick<
   Encaminhamento,
@@ -102,14 +103,7 @@ export function RelatorioMedicoDocumento({
   })}`;
   const tipoDoc = normalizarTipoDocumento(dados.tipo_documento);
   const tituloDoc = rotuloTipoDocumento(tipoDoc);
-  const rotuloAssinatura =
-    tipoDoc === "RECEITA MÉDICA"
-      ? "Receita médica"
-      : tipoDoc === "SOLICITAÇÃO DE EXAME"
-        ? "Solicitação de exame"
-        : tipoDoc === "ENCAMINHAMENTO MÉDICO"
-          ? "Encaminhamento médico"
-          : "Relatório Médico";
+  const legal = textoLegalDocumento(tipoDoc);
 
   const linha = {
     margin: 0,
@@ -353,12 +347,9 @@ export function RelatorioMedicoDocumento({
           }}
         >
           <p style={linha}>
-            {rotuloAssinatura} assinado digitalmente por {dados.medico_nome} em {dataHoraAssinatura},
-            conforme MP nº 2.200-2/2001, Resolução Nº CFM 2.299/2021 e Resolução CFM Nº 2.381/2024.
+            {legal.assinatura(dados.medico_nome, dataHoraAssinatura)}
           </p>
-          <p style={{ ...linha, marginTop: "0.65cqw" }}>
-            O documento médico poderá ser validado em https://validar.iti.gov.br.
-          </p>
+          <p style={{ ...linha, marginTop: "0.65cqw" }}>{legal.complemento}</p>
           <p style={{ ...linha, marginTop: "0.5cqw" }}>Acesse o documento em:</p>
           <p
             style={{
