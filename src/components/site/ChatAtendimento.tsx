@@ -19,6 +19,7 @@ import { ePortalConsulta } from "@/lib/portal-consulta";
 import { ehPaginaInstitucional } from "@/lib/pagina-institucional";
 import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
 import { MarcaIcone, MARCA } from "@/components/site/BrandLogo";
+import { abrirWhatsappAtendimento, linkWhatsappAtendimento, useSiteConfig } from "@/lib/site-config";
 
 /** Cabeçalho clínico do chat (hoje uma médica; depois pode vir do plantão). */
 const MEDICA_CHAT = {
@@ -105,7 +106,7 @@ const TEMAS = {
 } as const;
 
 type Canal = "atestado" | "suporte" | "encaminhamento";
-type Bot = { id: string; texto: string; acao?: "formulario" | "atendente" };
+type Bot = { id: string; texto: string; acao?: "formulario" | "atendente" | "whatsapp" };
 
 type Pergunta = { chave: string; rotulo: string; texto: string; opcoes?: string[]; multi?: boolean; pular?: boolean };
 const PERGUNTAS_BASE: Pergunta[] = [
@@ -169,7 +170,12 @@ export function ChatAtendimento({
   onSair?: () => void;
 }) {
   const caminho = useRouterState({ select: (s) => s.location.pathname });
+  const config = useSiteConfig();
   const [aberto, setAberto] = useState(embutido);
+
+  function chamarWhatsappDoutora(texto?: string) {
+    abrirWhatsappAtendimento(config, texto);
+  }
   const [tema, setTema] = useState<TemaChat>(() => {
     if (typeof window === "undefined") return "claro";
     return localStorage.getItem(CHAVE_TEMA_CHAT) === "escuro" ? "escuro" : "claro";
@@ -345,25 +351,22 @@ export function ChatAtendimento({
     void chamar().catch(() => {});
   }
 
-  const falarComAtendente = useCallback(async () => {
-    setEnviando(true);
-    try {
-      await chamar(aguardando ? undefined : "Quero falar com um atendente.", true);
-      setBot((b) => [
-        ...b,
-        {
-          id: crypto.randomUUID(),
-          texto:
-            "Pronto! Você entrou na fila de atendimento. 🔔 Um atendente já foi avisado e vai responder aqui mesmo em instantes. Ative as notificações para não perder a resposta.",
-        },
-      ]);
-    } finally {
-      setEnviando(false);
-    }
-  }, [chamar, aguardando]);
+  const falar = (texto: string, meu = false, acao?: Bot["acao"]) =>
+    setBot((b) => [...b, { id: crypto.randomUUID(), texto: meu ? texto + "\u0000" : texto, acao }]);
 
-  const falar = (texto: string, meu = false) =>
-    setBot((b) => [...b, { id: crypto.randomUUID(), texto: meu ? texto + "\u0000" : texto }]);
+  /** Atendimento humano vai para o WhatsApp da doutora (DDD 21), não para a fila do webchat. */
+  const falarComAtendente = useCallback(() => {
+    chamarWhatsappDoutora("Olá, Dra.! Preciso de atendimento. Vim pelo site.");
+    setBot((b) => [
+      ...b,
+      {
+        id: crypto.randomUUID(),
+        texto:
+          "Atendimento humano é pelo WhatsApp da doutora 💚 Já abri a conversa. Se não abrir, toque no botão abaixo.",
+        acao: "whatsapp" as const,
+      },
+    ]);
+  }, [config]);
 
   async function exigirConta(): Promise<boolean> {
     if (embutido) return true;
@@ -376,54 +379,21 @@ export function ChatAtendimento({
     return false;
   }
 
-  /** Suporte médico: atende primeiro e, se precisar, encaminha para o médico. */
-  const falarComSuporteMedico = useCallback(async () => {
-    if (!embutido) {
-      const { data: s } = await supabase.auth.getSession();
-      if (!s.session) {
-        setLogado(false);
-        setBot((b) => [
-          ...b,
-          {
-            id: crypto.randomUUID(),
-            texto: "Para falar com o suporte médico, crie sua conta (e-mail ou Google, grátis). 🔐",
-          },
-        ]);
-        return;
-      }
-      setLogado(true);
-    }
+  /** Suporte médico → WhatsApp da doutora. */
+  const falarComSuporteMedico = useCallback(() => {
+    chamarWhatsappDoutora(
+      "Olá, Dra.! Vim pelo site Clicou Consulta e gostaria de atendimento / suporte médico.",
+    );
     setRoteiro(null);
-    setBot([]);
-    if (canalRef.current !== "suporte") {
-      canalRef.current = "suporte";
-      setCanal("suporte");
-      setMsgs([]);
-      ultimaEquipe.current = undefined;
-      divisorPronto.current = false;
-      vistoEm.current = localStorage.getItem("validdoc_visto_suporte") ?? "";
-      setDivisorId(null);
-    }
-    setEnviando(true);
-    try {
-      await chamar(
-        aguardando
-          ? undefined
-          : "Quero falar com o suporte médico. Após o atendimento, peço encaminhamento ao médico se for o caso.",
-        true,
-      );
-      setBot((b) => [
-        ...b,
-        {
-          id: crypto.randomUUID(),
-          texto:
-            "Pronto! 🩺 Você entrou na fila do suporte médico. Um atendente responde aqui em instantes; se precisar, ele encaminha sua conversa para o médico. Ative as notificações para não perder a resposta.",
-        },
-      ]);
-    } finally {
-      setEnviando(false);
-    }
-  }, [chamar, aguardando, embutido]);
+    setBot([
+      {
+        id: crypto.randomUUID(),
+        texto:
+          "Perfeito! O atendimento é pelo WhatsApp da doutora (21) 97924-0665. Já abri o WhatsApp pra você — se não abriu, toque no botão verde. 💚\n\nA conta no site continua pra solicitar atestado, exames e documentos.",
+        acao: "whatsapp",
+      },
+    ]);
+  }, [config]);
 
   async function iniciar(tipo: "padrao" | "personalizado" | "encaminhamento") {
     if (!(await exigirConta())) {
@@ -731,7 +701,7 @@ export function ChatAtendimento({
       if (iniciarTipo === "encaminhamento") {
         void iniciar("encaminhamento");
       } else if (iniciarTipo === "suporte_medico") {
-        void falarComSuporteMedico();
+        falarComSuporteMedico();
       } else {
         trocarCanal("atestado");
         void iniciar("padrao");
@@ -934,11 +904,24 @@ export function ChatAtendimento({
                 ))}
               {b.acao === "atendente" && (
                 <button
-                  onClick={() => void falarComAtendente()}
-                  className="mt-2 block w-full rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"
+                  onClick={() => falarComAtendente()}
+                  className="mt-2 block w-full rounded-xl bg-[#25D366] px-3 py-2 text-xs font-semibold text-white"
                 >
-                  Falar com suporte médico agora
+                  Chamar no WhatsApp
                 </button>
+              )}
+              {b.acao === "whatsapp" && (
+                <a
+                  href={linkWhatsappAtendimento(
+                    config,
+                    "Olá, Dra.! Vim pelo site Clicou Consulta e gostaria de atendimento médico.",
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-3 py-2.5 text-xs font-bold text-white"
+                >
+                  Abrir WhatsApp da doutora
+                </a>
               )}
             </div>
           ),
@@ -953,7 +936,16 @@ export function ChatAtendimento({
             onNovo={() => opcao("fazer")}
             onPersonalizado={() => opcao("personalizado")}
             onEncaminhamento={() => opcao("encaminhamento")}
-            onIncorreto={() => void chamar(`⚠️ A prévia do pedido ${pedido.codigo} não está correta. Preciso de ajuda de um atendente.`, true).catch(() => {})}
+            onIncorreto={() => {
+              chamarWhatsappDoutora(
+                `Olá, Dra.! A prévia do pedido ${pedido.codigo} não está correta. Preciso de ajuda.`,
+              );
+              falar(
+                "Ok! Abri o WhatsApp da doutora pra corrigir a prévia. Se não abriu, use o botão abaixo.",
+                false,
+                "whatsapp",
+              );
+            }}
           />
         )}
         {canal === "encaminhamento" &&
@@ -1146,9 +1138,9 @@ export function ChatAtendimento({
           <button
             type="button"
             onClick={() => opcao("suporte_medico")}
-            className={`flex w-full items-center justify-center gap-1.5 rounded-full border px-3 py-2.5 text-sm font-semibold ${t.btnTer}`}
+            className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#25D366] px-3 py-2.5 text-sm font-semibold text-white"
           >
-            <Headset className="size-4" /> Falar com suporte médico
+            <Headset className="size-4" /> Chamar no WhatsApp
           </button>
           <button
             type="button"
@@ -1159,14 +1151,14 @@ export function ChatAtendimento({
           </button>
         </div>
       )}
-      {canal === "suporte" && !roteiro && !aguardando && (
+      {canal === "suporte" && !roteiro && (
         <div className={`border-t px-2 pt-2 pb-1 ${t.acaoBox}`}>
           <button
             type="button"
             onClick={() => opcao("suporte_medico")}
-            className={`flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-sm font-semibold ${t.btnPrim}`}
+            className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#25D366] px-3 py-2.5 text-sm font-semibold text-white"
           >
-            <Headset className="size-4" /> Entrar na fila do suporte médico
+            <Headset className="size-4" /> Chamar no WhatsApp da doutora
           </button>
         </div>
       )}
@@ -1250,40 +1242,44 @@ export function ChatAtendimento({
         {painel}
       </div>
     );
+  const urlWpp = linkWhatsappAtendimento(
+    config,
+    "Olá, Dra.! Vim pelo site Clicou Consulta e gostaria de atendimento médico.",
+  );
+
+  // No site (fora da conta): o botão verde abre o WhatsApp real da doutora.
   return (
     <div className="fixed bottom-6 right-6 z-[80] flex flex-col items-end gap-3">
-      {aberto && painel}
-      {!aberto && (
-        <div className="flex flex-col items-end gap-2">
-          {precisaConta && (
-            <button
-              type="button"
-              onClick={() => setAberto(true)}
-              className="max-w-[260px] animate-in fade-in slide-in-from-bottom-2 rounded-2xl bg-background px-4 py-3 text-left shadow-xl ring-2 ring-primary/30"
-            >
-              <p className="text-[13px] font-extrabold leading-snug text-foreground">
-                Precisa de atendimento médico?
-              </p>
-              <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                Online · CRM ativo · crie sua conta grátis pra começar
-              </p>
-            </button>
-          )}
-          <button
-            onClick={() => setAberto(true)}
-            aria-label="Abrir chat de atendimento"
-            className="relative flex size-16 items-center justify-center rounded-full bg-[#25D366] text-white shadow-2xl transition-transform hover:scale-110"
-          >
-            {/* Logo oficial WhatsApp */}
-            <svg viewBox="0 0 24 24" className="size-9" aria-hidden fill="currentColor">
-              <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.435 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z" />
-            </svg>
-            {naoLidas > 0 && (
-              <span className="absolute -right-1 -top-1 flex min-w-6 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-bold text-destructive-foreground">
-                {naoLidas}
-              </span>
-            )}
-          </button>
+      <div className="flex flex-col items-end gap-2">
+        <a
+          href={urlWpp}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="max-w-[260px] animate-in fade-in slide-in-from-bottom-2 rounded-2xl bg-background px-4 py-3 text-left shadow-xl ring-2 ring-[#25D366]/40"
+        >
+          <p className="text-[13px] font-extrabold leading-snug text-foreground">
+            Precisa de atendimento médico?
+          </p>
+          <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+            Chame no WhatsApp · CRM ativo · resposta da doutora
+          </p>
+        </a>
+        <a
+          href={urlWpp}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Chamar no WhatsApp da doutora"
+          className="relative flex size-16 items-center justify-center rounded-full bg-[#25D366] text-white shadow-2xl transition-transform hover:scale-110"
+        >
+          <svg viewBox="0 0 24 24" className="size-9" aria-hidden fill="currentColor">
+            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.435 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z" />
+          </svg>
+        </a>
+      </div>
+      {/* Mantém o painel montado só se algo externo abrir o chat (ex.: pós-pedido). */}
+      {aberto && (
+        <div className="fixed inset-0 z-[81] flex items-end justify-end bg-black/20 p-3 sm:items-end sm:p-6">
+          <div className="relative w-full max-w-md">{painel}</div>
         </div>
       )}
     </div>

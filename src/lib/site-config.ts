@@ -123,6 +123,20 @@ export function linkWhatsapp(config: SiteConfig) {
   return `https://wa.me/${numero}?text=${encodeURIComponent(config.whatsapp_mensagem)}`;
 }
 
+/** WhatsApp da doutora para atendimento humano (DDD 21). */
+export function linkWhatsappAtendimento(config: SiteConfig, texto?: string) {
+  const numero = (config.whatsapp_numero || "5521979240665").replace(/\D/g, "");
+  const msg =
+    texto?.trim() ||
+    "Olá, Dra.! Vim pelo site Clicou Consulta e gostaria de atendimento médico.";
+  return `https://wa.me/${numero}?text=${encodeURIComponent(msg)}`;
+}
+
+export function abrirWhatsappAtendimento(config: SiteConfig, texto?: string) {
+  if (typeof window === "undefined") return;
+  window.open(linkWhatsappAtendimento(config, texto), "_blank", "noopener,noreferrer");
+}
+
 export function formatarTotal(n: number) {
   return n.toLocaleString("pt-BR");
 }

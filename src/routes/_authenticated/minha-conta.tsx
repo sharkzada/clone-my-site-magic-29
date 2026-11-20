@@ -39,6 +39,7 @@ import {
 import { listarMeusCupons, resgatarCupom, type MeuCupom } from "@/lib/cupons.functions";
 import { OnboardingBoasVindas } from "@/components/site/OnboardingBoasVindas";
 import { BrandLogo, MARCA } from "@/components/site/BrandLogo";
+import { abrirWhatsappAtendimento, useSiteConfig } from "@/lib/site-config";
 
 export const Route = createFileRoute("/_authenticated/minha-conta")({
   head: () => ({
@@ -96,6 +97,7 @@ const NAV: { id: Aba; rotulo: string; Icon: typeof Home }[] = [
 
 function Conta() {
   const navigate = useNavigate();
+  const config = useSiteConfig();
   const [conta, setConta] = useState<MinhaConta | null | undefined>(undefined);
   const [copiado, setCopiado] = useState(false);
   const [aba, setAba] = useState<Aba>("inicio");
@@ -119,9 +121,10 @@ function Conta() {
   }
 
   function abrirSuporteMedico() {
-    setIniciarChatTipo("suporte_medico");
-    setAba("chat");
-    setIniciarChatTick((t) => t + 1);
+    abrirWhatsappAtendimento(
+      config,
+      "Olá, Dra.! Vim pela minha conta no site e gostaria de atendimento médico.",
+    );
   }
 
   // Baselines pra detectar mudança sem depender de setState no efeito (evita reiniciar o poll).
@@ -401,11 +404,11 @@ function Conta() {
                 <button
                   type="button"
                   onClick={abrirSuporteMedico}
-                  className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-4 text-left"
+                  className="rounded-2xl border border-[#25D366]/40 bg-[#25D366]/10 px-3 py-4 text-left"
                 >
-                  <MessageCircle className="mb-2 size-5 text-slate-700" />
-                  <p className="text-sm font-bold">Suporte</p>
-                  <p className="mt-0.5 text-[11px] text-slate-500">Falar agora</p>
+                  <MessageCircle className="mb-2 size-5 text-[#128C7E]" />
+                  <p className="text-sm font-bold text-[#075E54]">WhatsApp</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">Falar com a doutora</p>
                 </button>
                 <button
                   type="button"
@@ -540,10 +543,10 @@ function Conta() {
               <button
                 type="button"
                 onClick={abrirSuporteMedico}
-                className="block w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-left"
+                className="block w-full rounded-2xl border border-[#25D366]/40 bg-[#25D366]/10 px-4 py-4 text-left"
               >
-                <p className="text-sm font-bold">Falar com suporte médico</p>
-                <p className="mt-0.5 text-xs text-slate-500">Atendente humano no chat</p>
+                <p className="text-sm font-bold text-[#075E54]">Chamar no WhatsApp</p>
+                <p className="mt-0.5 text-xs text-slate-500">Atendimento humano com a doutora (21)</p>
               </button>
             </div>
           </section>

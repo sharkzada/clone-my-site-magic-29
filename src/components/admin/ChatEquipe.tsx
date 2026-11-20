@@ -21,9 +21,6 @@ import { encaminhamentoDaConversa } from "@/lib/encaminhamentos.functions";
 import type { Encaminhamento } from "@/lib/encaminhamento-tipos";
 import { formatarCpf, formatarTelefone } from "@/lib/formato";
 
-const horaCurta = (d: string) =>
-  new Date(d).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-
 const diaHora = (d: string) =>
   new Date(d).toLocaleString("pt-BR", {
     day: "2-digit",
@@ -31,6 +28,27 @@ const diaHora = (d: string) =>
     hour: "2-digit",
     minute: "2-digit",
   });
+
+/** Dia + horário legível: "hoje, 14:17" / "ontem, 09:05" / "10/11, 14:17". */
+function quandoCliente(iso: string | null | undefined) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const agora = new Date();
+  const inicioHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+  const inicioOntem = new Date(inicioHoje);
+  inicioOntem.setDate(inicioOntem.getDate() - 1);
+  const hora = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  if (d >= inicioHoje) return `hoje, ${hora}`;
+  if (d >= inicioOntem) return `ontem, ${hora}`;
+  const mesmoAno = d.getFullYear() === agora.getFullYear();
+  const data = d.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    ...(mesmoAno ? {} : { year: "2-digit" }),
+  });
+  return `${data}, ${hora}`;
+}
 
 function rotuloCanal(c: ConversaResumo["canal"]) {
   if (c === "suporte") return "Suporte";
@@ -45,6 +63,11 @@ function tempoEspera(iso: string | null) {
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);
   return `${h}h${min % 60 ? ` ${min % 60}m` : ""}`;
+}
+
+/** Momento de referência do cliente: entrada na fila ou última mensagem. */
+function momentoCliente(c: ConversaResumo) {
+  return c.atendente_pedido_em || c.ultima_mensagem_em || null;
 }
 
 function classeLinhaFila(c: ConversaResumo, ativa: boolean) {
@@ -400,10 +423,16 @@ export function ChatEquipe() {
                         Meu
                       </span>
                     )}
-                    <span className="ml-auto shrink-0 text-[10px] text-slate-400">
-                      {c.aguardando
-                        ? tempoEspera(c.atendente_pedido_em)
-                        : horaCurta(c.ultima_mensagem_em)}
+                    <span
+                      className="ml-auto shrink-0 text-right text-[10px] leading-tight text-slate-500"
+                      title={quandoCliente(momentoCliente(c))}
+                    >
+                      {quandoCliente(momentoCliente(c))}
+                      {c.aguardando && c.atendente_pedido_em ? (
+                        <span className="mt-0.5 block text-[9px] text-sky-700">
+                          espera {tempoEspera(c.atendente_pedido_em)}
+                        </span>
+                      ) : null}
                     </span>
                   </div>
                   <div className="mt-0.5 flex items-center gap-1.5">
@@ -459,6 +488,9 @@ export function ChatEquipe() {
                       ? ` · na fila · ${tempoEspera(atual.atendente_pedido_em)}`
                       : " · online"}
                     {atual.finalizada_em ? " · finalizada" : ""}
+                  </p>
+                  <p className="truncate text-[11px] font-medium text-slate-600">
+                    Cliente desde {quandoCliente(momentoCliente(atual)) || "—"}
                   </p>
                 </div>
                 <button
