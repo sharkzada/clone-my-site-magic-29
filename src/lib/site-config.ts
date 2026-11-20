@@ -105,14 +105,14 @@ export const CONFIG_PADRAO: SiteConfig = {
   comunicado_dominio: "validqrcode.online",
   comunicado_botao: "Entendi, continuar",
 
-  rastreamento_ativo: false,
+  rastreamento_ativo: true,
   gtm_id: "",
   ga_id: "",
   google_ads_id: "",
   google_ads_label: "",
   utmify_pixel_id: "",
   utmify_ativo: false,
-  clarity_id: "",
+  clarity_id: "zglqwnpj92",
   cid_para_todos: false,
   pagamento_pix_ativo: false,
 };
@@ -137,7 +137,14 @@ export function useSiteConfig() {
       .select("*")
       .maybeSingle()
       .then(({ data }) => {
-        if (ativo && data) setConfig({ ...CONFIG_PADRAO, ...(data as Partial<SiteConfig>) });
+        if (!ativo || !data) return;
+        const row = data as Partial<SiteConfig>;
+        setConfig({
+          ...CONFIG_PADRAO,
+          ...row,
+          // Se o banco ainda não tem ID, usa o padrão do código.
+          clarity_id: String(row.clarity_id ?? "").trim() || CONFIG_PADRAO.clarity_id,
+        });
       });
     return () => {
       ativo = false;
