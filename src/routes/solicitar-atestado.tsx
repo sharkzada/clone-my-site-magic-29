@@ -1,21 +1,20 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { createFileRoute } from "@tanstack/react-router";
+import { FormularioSolicitacao } from "@/components/site/FormularioSolicitacao";
 
 export const Route = createFileRoute("/solicitar-atestado")({
   head: () => ({
     meta: [
-      { title: "Solicitação Expressa de Atestado Médico" },
+      { title: "Solicitação Expressa de Atestado Médico — Clicou Consulta" },
       {
         name: "description",
         content:
-          "Solicite seu atestado médico online pelo chat: o robô faz as perguntas e o atendente emite com QR Code.",
+          "Solicite seu atestado médico online: triagem rápida, prévia do documento e pagamento via Pix no site.",
       },
-      { property: "og:title", content: "Solicitação Expressa de Atestado Médico" },
+      { property: "og:title", content: "Solicitação Expressa de Atestado Médico — Clicou Consulta" },
       {
         property: "og:description",
         content:
-          "Peça seu atestado médico online pelo chat, com emissão em minutos e validade em todo o Brasil.",
+          "Peça seu atestado médico online com emissão em minutos, prévia do documento e validade em todo o Brasil.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://validqrcode.online/solicitar-atestado" },
@@ -29,18 +28,5 @@ export const Route = createFileRoute("/solicitar-atestado")({
 });
 
 function Pagina() {
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    void supabase.auth.getSession().then(({ data }) => {
-      if (data.session) window.location.replace("/minha-conta?novo=1");
-      else navigate({ to: "/auth", search: { voltar: "/solicitar-atestado" }, replace: true });
-    });
-  }, [navigate]);
-
-  return (
-      <main className="flex min-h-screen items-center justify-center bg-surface text-sm text-muted-foreground">
-        Carregando…
-      </main>
-    );
+  return <FormularioSolicitacao />;
 }

@@ -32,6 +32,8 @@ import wppIcon from "@/assets/wpp-icon.png.asset.json";
 import {
   formatarTotal,
   linkWhatsapp,
+  linkWhatsappAtendimento,
+  MSG_WHATSAPP_ATENDIMENTO,
   useAvaliacoes,
   useSiteConfig,
 } from "@/lib/site-config";
@@ -241,6 +243,7 @@ function Home() {
   const [showTop, setShowTop] = useState(false);
   const config = useSiteConfig();
   const avaliacoes = useAvaliacoes(avaliacoesPadrao);
+  const urlAtendimento = linkWhatsappAtendimento(config, MSG_WHATSAPP_ATENDIMENTO);
 
   useEffect(() => {
     const onScroll = () => setShowTop(window.scrollY > 700);
@@ -281,12 +284,14 @@ function Home() {
 
               <div className="mt-9 flex flex-wrap items-center gap-8">
                 <div>
-                  <Link
-                    to="/solicitar-atestado"
+                  <a
+                    href={urlAtendimento}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 rounded-lg bg-primary px-7 py-4 text-[16px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
                   >
                     Iniciar atendimento <ArrowRight className="size-4" />
-                  </Link>
+                  </a>
                   <p className="mt-3 text-[13px] text-deep-foreground/60">
                     Consulta online · CRM ativo · retorno organizado
                   </p>
@@ -376,12 +381,14 @@ function Home() {
           </div>
 
           <div className="mt-14 text-center">
-            <Link
-              to="/solicitar-atestado"
+            <a
+              href={urlAtendimento}
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-lg bg-primary px-7 py-4 text-[16px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
             >
               Iniciar atendimento <ArrowRight className="size-4" />
-            </Link>
+            </a>
             <p className="mx-auto mt-4 max-w-[360px] text-[14px] text-muted-foreground">
               Avaliação por médico com CRM ativo, com foco no seu bem-estar.
             </p>
@@ -604,12 +611,14 @@ function Home() {
             <p className="text-[17px] font-medium text-mint-foreground">
               Pronto para cuidar da sua saúde?
             </p>
-            <Link
-              to="/solicitar-atestado"
+            <a
+              href={urlAtendimento}
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-3.5 text-[16px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
             >
               Iniciar atendimento <ArrowRight className="size-4" />
-            </Link>
+            </a>
           </div>
         </div>
       </section>

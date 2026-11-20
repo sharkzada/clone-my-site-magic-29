@@ -129,8 +129,8 @@ function Auth() {
       window.location.replace(u.pathname + u.search);
       return;
     }
-    if (destino === "/solicitar-atestado") {
-      window.location.replace("/minha-conta?novo=1");
+    if (destino === "/solicitar-atestado" || destino.startsWith("/solicitar-atestado")) {
+      window.location.replace("/solicitar-atestado");
       return;
     }
     if (destino.startsWith("/minha-conta")) {

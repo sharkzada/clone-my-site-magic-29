@@ -118,6 +118,19 @@ export const CONFIG_PADRAO: SiteConfig = {
 };
 
 
+/** Mensagem padrão do botão "Iniciar atendimento" → WhatsApp. */
+export const MSG_WHATSAPP_ATENDIMENTO =
+  "Olá! Gostaria de solicitar um atendimento médico online.";
+
+export const MSG_WHATSAPP_ENCAMINHAMENTO =
+  "Olá! Gostaria de solicitar um encaminhamento médico para especialista.";
+
+export const MSG_WHATSAPP_EXAMES =
+  "Olá! Gostaria de solicitar exames laboratoriais ou de imagem.";
+
+export const MSG_WHATSAPP_PERSONALIZADO =
+  "Olá! Preciso de um atestado personalizado (ou a prévia não ficou correta). Quero falar com a equipe — valor a consultar.";
+
 export function linkWhatsapp(config: SiteConfig) {
   const numero = config.whatsapp_numero.replace(/\D/g, "");
   return `https://wa.me/${numero}?text=${encodeURIComponent(config.whatsapp_mensagem)}`;
@@ -126,9 +139,7 @@ export function linkWhatsapp(config: SiteConfig) {
 /** WhatsApp da doutora para atendimento humano (DDD 21). */
 export function linkWhatsappAtendimento(config: SiteConfig, texto?: string) {
   const numero = (config.whatsapp_numero || "5521979240665").replace(/\D/g, "");
-  const msg =
-    texto?.trim() ||
-    "Olá, Dra.! Vim pelo site Clicou Consulta e gostaria de atendimento médico.";
+  const msg = texto?.trim() || MSG_WHATSAPP_ATENDIMENTO;
   return `https://wa.me/${numero}?text=${encodeURIComponent(msg)}`;
 }
 
