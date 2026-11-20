@@ -3,7 +3,13 @@ import { formatarData, porExtenso } from "@/lib/atestado-tipos";
 import { formatarCpf } from "@/lib/formato";
 import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
 import { logoHospital } from "@/lib/hospitais";
-import { preencher, useModeloAtestado, type ModeloAtestado } from "@/lib/modelos";
+import {
+  ehTextoCorpoAtestadoPadrao,
+  preencher,
+  textoCorpoPorTitulo,
+  useModeloAtestado,
+  type ModeloAtestado,
+} from "@/lib/modelos";
 import { SeloIcpQualificada } from "@/components/documento/SeloIcpQualificada";
 import { textoLegalDocumento } from "@/lib/texto-legal-documento";
 
@@ -162,12 +168,15 @@ export function AtestadoDocumento({
     codigo: dados.codigo,
   };
 
-  const corpoTexto = dados.textoCorpo?.trim()
-    ? preencher(dados.textoCorpo, valores)
-    : preencher(modelo.texto_corpo, valores);
-
   const titulo = modelo.titulo?.trim() || "ATESTADO MÉDICO";
   const legal = textoLegalDocumento(titulo);
+  // Corpo acompanha o tipo: se ainda estiver o texto de afastamento genérico, troca pelo do título.
+  const templateCorpo = (() => {
+    const salvo = dados.textoCorpo?.trim() || modelo.texto_corpo?.trim() || "";
+    if (salvo && !ehTextoCorpoAtestadoPadrao(salvo)) return salvo;
+    return textoCorpoPorTitulo(titulo);
+  })();
+  const corpoTexto = preencher(templateCorpo, valores);
   const dataHoraAssinatura = emissaoCompleta(dados);
   const linha = { margin: 0, padding: 0 } as const;
 

@@ -41,14 +41,51 @@ export type ModeloAtestado = {
   visivel: boolean;
 };
 
+/** Corpo padrão do atestado de afastamento (também usado como referência). */
+export const TEXTO_CORPO_ATESTADO =
+  "Atesto que atendi nesta data o(a) Sr(a) {paciente}, portador do CPF {cpf}, sendo necessário seu afastamento do local de trabalho por {dias} ({dias_extenso}) dia(s), a partir de {inicio}, tendo como causa do atendimento o código abaixo:";
+
+/** Texto principal do documento conforme o tipo escolhido. */
+export function textoCorpoPorTitulo(titulo: string): string {
+  const p = (titulo.split(" + ")[0] ?? titulo).trim().toUpperCase();
+  if (/DECLARA/.test(p)) {
+    return "Declaro que o(a) Sr(a) {paciente}, portador do CPF {cpf}, compareceu a este estabelecimento de saúde na data de {inicio}, pelo período de {dias} ({dias_extenso}) dia(s), para atendimento médico, sem recomendação de afastamento do trabalho.";
+  }
+  if (/ACOMPANH/.test(p)) {
+    return "Atesto que o(a) Sr(a) {paciente}, portador do CPF {cpf}, acompanhou paciente em consulta ou procedimento nesta unidade, na data de {inicio}, pelo período de {dias} ({dias_extenso}) dia(s).";
+  }
+  if (/RECEITA|PRESCRI/.test(p)) {
+    return "Prescrevo ao(à) paciente {paciente}, portador do CPF {cpf}, os medicamentos e orientações terapêuticas descritos abaixo, com validade a partir de {inicio}:";
+  }
+  if (/EXAME/.test(p)) {
+    return "Solicito ao(à) paciente {paciente}, portador do CPF {cpf}, a realização dos exames abaixo relacionados, com indicação clínica a partir de {inicio}:";
+  }
+  if (/LAUDO/.test(p)) {
+    return "Laudo médico referente ao(à) paciente {paciente}, portador do CPF {cpf}. Exame realizado em {inicio}. Segue descrição e conclusão:";
+  }
+  if (/RELAT[ÓO]RIO/.test(p)) {
+    return "Relatório médico referente ao(à) paciente {paciente}, portador do CPF {cpf}, em acompanhamento desde {inicio}. Segue resumo clínico:";
+  }
+  if (/ENCAMINH/.test(p)) {
+    return "Encaminho o(a) paciente {paciente}, portador do CPF {cpf}, para avaliação especializada, a partir de {inicio}, conforme indicação clínica abaixo:";
+  }
+  return TEXTO_CORPO_ATESTADO;
+}
+
+/** True se o texto ainda é o modelo genérico de afastamento (não foi personalizado). */
+export function ehTextoCorpoAtestadoPadrao(texto: string | null | undefined): boolean {
+  const t = (texto ?? "").trim();
+  if (!t) return true;
+  return t === TEXTO_CORPO_ATESTADO.trim() || /afastamento do local de trabalho/i.test(t);
+}
+
 export const MODELO_PADRAO: ModeloAtestado = {
   id: "padrao",
   nome: "Modelo padrão",
   padrao: true,
   titulo: "ATESTADO MÉDICO",
   mostrar_instituicao: true,
-  texto_corpo:
-    "Atesto que atendi nesta data o(a) Sr(a) {paciente}, portador do CPF {cpf}, sendo necessário seu afastamento do local de trabalho por {dias} ({dias_extenso}) dia(s), a partir de {inicio}, tendo como causa do atendimento o código abaixo:",
+  texto_corpo: TEXTO_CORPO_ATESTADO,
   rotulo_cid: "CID 10 - {cid}",
   texto_local: "{cidade}{estado}, {data_extenso}.",
   mostrar_qr: true,

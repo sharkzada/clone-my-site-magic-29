@@ -5,7 +5,13 @@ import { PreviaAtestado } from "@/components/atestado/PreviaAtestado";
 import { CampoCid } from "@/components/CampoCid";
 import { formatarCpf, formatarTelefone } from "@/lib/formato";
 import { HOSPITAIS } from "@/lib/hospitais";
-import { MODELO_PADRAO, matrizDoHospital, normalizarModelo, type ModeloAtestado } from "@/lib/modelos";
+import {
+  MODELO_PADRAO,
+  matrizDoHospital,
+  normalizarModelo,
+  textoCorpoPorTitulo,
+  type ModeloAtestado,
+} from "@/lib/modelos";
 import { buscarPacientes, enviarPersonalizado, type PacienteEncontrado } from "@/lib/personalizado.functions";
 
 const hoje = () => new Date().toISOString().slice(0, 10);
@@ -90,7 +96,13 @@ export function AtestadoPersonalizadoPainel() {
     const titulo = montarTitulo(principal, extras);
     setTituloPrincipal(principal);
     setAdicionais(extras);
-    setModelo((x) => ({ ...x, titulo, marca_texto: marcaDaTitulo(titulo) }));
+    setModelo((x) => ({
+      ...x,
+      titulo,
+      marca_texto: marcaDaTitulo(titulo),
+      // Troca o texto principal para o modelo do tipo escolhido.
+      texto_corpo: textoCorpoPorTitulo(principal),
+    }));
   }
 
   useEffect(() => {
