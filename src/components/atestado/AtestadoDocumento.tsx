@@ -124,11 +124,7 @@ export function AtestadoDocumento({
   }
 
   useEffect(() => {
-    // Prévia (PREVIA00) não gera QR “válido” — evita PDF com código falso.
-    if (/PREVIA/i.test(dados.codigo)) {
-      setQr("");
-      return;
-    }
+    // Sempre desenha o QR na prévia (layout). PREVIA00 continua inválido em /validar.
     import("qrcode")
       .then(({ default: QRCode }) =>
         QRCode.toDataURL(urlConsulta, {
@@ -140,7 +136,7 @@ export function AtestadoDocumento({
       )
       .then(setQr)
       .catch(() => setQr(""));
-  }, [urlConsulta, dados.codigo]);
+  }, [urlConsulta]);
 
   const emissao = dados.dataEmissao ?? new Date().toISOString().slice(0, 10);
   // Atestado sempre com a mesma médica do encaminhamento.
