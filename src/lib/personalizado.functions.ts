@@ -303,3 +303,122 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
     });
     return { codigo, valor, pago, status: statusFinal, titulo: tituloDoc, semConta: !clienteId };
   });
+
+const TEXTO_PEDIDO_ANA_CLARA = `Solicito ao(à) paciente {paciente}, portador do CPF {cpf}, a realização dos exames abaixo relacionados, com indicação clínica a partir de {inicio}:
+
+Exame solicitado: Ultrassonografia da tireoide com Doppler colorido.
+
+Indicação clínica: Paciente com queixa de disfagia, alteração da voz e sensação de peso/compressão em região cervical, associada a aumento de volume tireoidiano. Solicito ultrassonografia da tireoide com Doppler colorido para avaliação de alterações estruturais e sinais de compressão.`;
+
+/**
+ * Recria o Pedido de Exame da Ana Clara (PDF baixado como PREVIA00 — nunca entrou no histórico).
+ * Idempotente: se já existir pelo CPF + PEDIDO DE EXAME, devolve o código existente.
+ */
+export const recriarPedidoAnaClara = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const papeis = await exigirEquipe(context.supabase, context.userId);
+    const db = await clienteAdmin();
+    const operador = await codigoOperador(db, papeis, context.claims);
+
+    const cpf = "20562929711";
+    const cpfFmt = "205.629.297-11";
+    const { data: existentes } = await db
+      .from("atestados")
+      .select("id,codigo,status,cpf")
+      .or(`cpf.eq.${cpf},cpf.eq.${cpfFmt}`)
+      .ilike("problema", "PEDIDO DE EXAME%")
+      .order("created_at", { ascending: false })
+      .limit(5);
+
+    const vivo = (existentes ?? []).find((e) => !/PREVIA/i.test(String(e.codigo ?? "")));
+    if (vivo) {
+      return {
+        codigo: String(vivo.codigo),
+        status: String(vivo.status ?? "validado"),
+        criado: false as const,
+      };
+    }
+
+    const { data: novoModelo, error: eModelo } = await db
+      .from("modelos_atestado")
+      .insert({
+        nome: "Personalizado · Ana Clara Barbosa Ferreira",
+        padrao: false,
+        visivel: false,
+        ordem: 999,
+        titulo: "PEDIDO DE EXAME",
+        mostrar_instituicao: true,
+        texto_corpo: TEXTO_PEDIDO_ANA_CLARA,
+        hospital_nome: "UPA",
+        medico_nome: "VERÔNICA HÜHNE DE VASCONCELLOS",
+        medico_crm: "52-1106937",
+        medico_uf: "RJ",
+        mostrar_qr: true,
+        mostrar_codigo: true,
+        mostrar_assinatura: true,
+        marca_texto: "PRÉVIA DO SEU EXAME",
+        regiao: "RJ",
+      } as never)
+      .select("id")
+      .single();
+    if (eModelo) throw new Error("Não foi possível salvar o modelo do pedido de exame.");
+
+    let codigoNovo = gerarCodigoAtestado();
+    for (let i = 0; i < 5; i++) {
+      const { data: existe } = await db.from("atestados").select("id").eq("codigo", codigoNovo).maybeSingle();
+      if (!existe) break;
+      codigoNovo = gerarCodigoAtestado();
+    }
+
+    const emitido = new Date("2026-11-20T12:00:00-03:00");
+    const { data: linha, error } = await db
+      .from("atestados")
+      .insert({
+        codigo: codigoNovo,
+        paciente_nome: "Ana Clara Barbosa Ferreira",
+        cpf,
+        nascimento: "2001-04-27",
+        telefone: "-",
+        cidade: "Niterói",
+        estado: "RJ",
+        dias: 1,
+        inicio_sintomas: "2026-11-20",
+        cid: "E07.9",
+        hospital: "UPA",
+        medico_nome: "VERÔNICA HÜHNE DE VASCONCELLOS",
+        medico_crm: "52-1106937",
+        medico_uf: "RJ",
+        emitido_em: emitido.toISOString(),
+        data_emissao: "2026-11-20",
+        valor: 0,
+        modelo_id: (novoModelo as { id: string }).id,
+        cliente_id: null,
+        operador_codigo: operador,
+        status: "validado",
+        conferido: true,
+        problema: "PEDIDO DE EXAME",
+        texto_corpo: TEXTO_PEDIDO_ANA_CLARA,
+        sintomas: [],
+        extras: ["personalizado"],
+        pagamento_status: "pago",
+        pago_em: emitido.toISOString(),
+        validado_em: emitido.toISOString(),
+        validado_por: context.userId,
+        regiao: "RJ",
+      } as never)
+      .select("id,codigo,status")
+      .single();
+    if (error) throw new Error(`Não foi possível recriar o pedido. ${error.message}`);
+
+    const codigo = (linha as { codigo: string }).codigo;
+    const { registrarLog } = await import("./logs.server");
+    await registrarLog({
+      evento: "atestado.personalizado",
+      descricao: `Pedido de exame Ana Clara recriado a partir do PDF PREVIA00 → ${codigo}`,
+      entidade: "atestados",
+      entidade_id: codigo,
+      meta: { origem: "pdf-previa00", paciente: "Ana Clara Barbosa Ferreira" },
+    });
+    return { codigo, status: "validado" as const, criado: true as const };
+  });

@@ -11,23 +11,67 @@ export const TIPOS_DOC_ATESTADO = [
 
 export type TipoDocAtestado = (typeof TIPOS_DOC_ATESTADO)[number];
 
-/** Abas/filtros do histórico admin. */
-export const FILTROS_HISTORICO_DOC: { id: string; rotulo: string; tipo: string | null }[] = [
-  { id: "todos", rotulo: "Todos", tipo: null },
-  { id: "site", rotulo: "Do site", tipo: "__site__" },
-  ...TIPOS_DOC_ATESTADO.map((t) => ({
-    id: t.toLowerCase().replace(/\s+/g, "-"),
-    rotulo: t
-      .replace("ATESTADO MÉDICO", "Atestado")
-      .replace("DECLARAÇÃO DE COMPARECIMENTO", "Declaração")
-      .replace("ATESTADO DE ACOMPANHAMENTO", "Acompanhamento")
-      .replace("RECEITA MÉDICA", "Receita")
-      .replace("PEDIDO DE EXAME", "Exame")
-      .replace("LAUDO MÉDICO", "Laudo")
-      .replace("RELATÓRIO MÉDICO", "Relatório"),
-    tipo: t,
-  })),
-];
+/** Abas do painel: uma por tipo + “Todos”. */
+export const ABAS_HISTORICO_DOC = [
+  {
+    chave: "hist-todos",
+    rotulo: "Todos docs",
+    tipo: null as string | null,
+    tituloPainel: "Histórico de documentos",
+  },
+  {
+    chave: "hist-atestado",
+    rotulo: "Atestados",
+    tipo: "ATESTADO MÉDICO",
+    tituloPainel: "Histórico · Atestado médico",
+  },
+  {
+    chave: "hist-declaracao",
+    rotulo: "Declarações",
+    tipo: "DECLARAÇÃO DE COMPARECIMENTO",
+    tituloPainel: "Histórico · Declaração de comparecimento",
+  },
+  {
+    chave: "hist-acompanhamento",
+    rotulo: "Acompanhamento",
+    tipo: "ATESTADO DE ACOMPANHAMENTO",
+    tituloPainel: "Histórico · Atestado de acompanhamento",
+  },
+  {
+    chave: "hist-receita",
+    rotulo: "Receitas",
+    tipo: "RECEITA MÉDICA",
+    tituloPainel: "Histórico · Receita médica",
+  },
+  {
+    chave: "hist-exame",
+    rotulo: "Pedidos de exame",
+    tipo: "PEDIDO DE EXAME",
+    tituloPainel: "Histórico · Pedido de exame",
+  },
+  {
+    chave: "hist-laudo",
+    rotulo: "Laudos",
+    tipo: "LAUDO MÉDICO",
+    tituloPainel: "Histórico · Laudo médico",
+  },
+  {
+    chave: "hist-relatorio",
+    rotulo: "Relatórios",
+    tipo: "RELATÓRIO MÉDICO",
+    tituloPainel: "Histórico · Relatório médico",
+  },
+] as const;
+
+export type AbaHistoricoChave = (typeof ABAS_HISTORICO_DOC)[number]["chave"];
+
+export function abaHistoricoPorChave(chave: string) {
+  return ABAS_HISTORICO_DOC.find((a) => a.chave === chave) ?? null;
+}
+
+export function ehAbaHistorico(chave: string): chave is AbaHistoricoChave {
+  return ABAS_HISTORICO_DOC.some((a) => a.chave === chave);
+}
 
 export function principalTipoDocumento(problemaOuTitulo: string | null | undefined): string {
   return (String(problemaOuTitulo ?? "").split(" + ")[0] ?? "").trim().toUpperCase();

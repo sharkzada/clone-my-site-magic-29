@@ -90,7 +90,8 @@ import { useNomesOperadores } from "@/lib/operadores";
 
 import { CampoCid } from "@/components/CampoCid";
 import { CampoUf, CampoCidade } from "@/components/CampoBusca";
-import { FILTROS_HISTORICO_DOC } from "@/lib/tipos-documento-atestado";
+import { abaHistoricoPorChave, ehAbaHistorico } from "@/lib/tipos-documento-atestado";
+import { recriarPedidoAnaClara } from "@/lib/personalizado.functions";
 
 import {
   STATUS_LABEL,
@@ -372,7 +373,14 @@ const STATUS_CORES: Record<AtestadoStatus, string> = {
 const ABAS = [
   { chave: "como-usar", rotulo: "Como usar o painel" },
   { chave: "chat", rotulo: "Chat CRM" },
-  { chave: "atestados", rotulo: "Histórico" },
+  { chave: "hist-todos", rotulo: "Todos docs" },
+  { chave: "hist-atestado", rotulo: "Atestados" },
+  { chave: "hist-declaracao", rotulo: "Declarações" },
+  { chave: "hist-acompanhamento", rotulo: "Acompanhamento" },
+  { chave: "hist-receita", rotulo: "Receitas" },
+  { chave: "hist-exame", rotulo: "Pedidos de exame" },
+  { chave: "hist-laudo", rotulo: "Laudos" },
+  { chave: "hist-relatorio", rotulo: "Relatórios" },
   { chave: "solicitados", rotulo: "Pendentes" },
   { chave: "encaminhamentos", rotulo: "Documentos" },
   { chave: "avisos", rotulo: "Avisos" },
@@ -596,7 +604,7 @@ function Painel({
       document.removeEventListener("visibilitychange", aoFocar);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pagina, filtro, busca]);
+  }, [pagina, filtro, busca, tipoDocumento]);
 
 
   async function mudarStatus(item: AtestadoRegistro, status: AtestadoStatus) {
@@ -631,8 +639,30 @@ function Painel({
         return;
       }
     }
+    const meta = abaHistoricoPorChave(chave);
+    if (meta) {
+      setPagina(1);
+      setTipoDocumento(meta.tipo);
+    }
     setAba(chave);
+
+    // PDF PREVIA00 da Ana Clara nunca entrou no banco — recria ao abrir a aba.
+    if (chave === "hist-exame") {
+      void recriarPedidoAnaClara({})
+        .then((r) => {
+          if (r.criado) {
+            toast.success(`Pedido de exame Ana Clara recriado: ${r.codigo}`);
+            void carregar();
+          } else {
+            setAviso(`Pedido Ana Clara já no histórico: ${r.codigo}`);
+          }
+        })
+        .catch((e) => toast.error((e as Error).message));
+    }
   }
+
+  const metaHistorico = abaHistoricoPorChave(aba);
+  const mostrandoHistorico = ehAbaHistorico(aba);
 
   return (
     <div className="min-h-screen bg-[#e8f5f1]">
@@ -753,15 +783,17 @@ function Painel({
         {aba === "acessos" && ehAdmin && podeVerOperadores && <Acessos />}
 
         <div
-          className={`mt-6 rounded-2xl bg-background p-5 shadow-sm ${aba === "atestados" ? "" : "hidden"}`}
+          className={`mt-6 rounded-2xl bg-background p-5 shadow-sm ${mostrandoHistorico ? "" : "hidden"}`}
         >
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="mr-auto">
-              <h2 className="text-lg font-bold">Histórico de documentos</h2>
+              <h2 className="text-lg font-bold">
+                {metaHistorico?.tituloPainel ?? "Histórico de documentos"}
+              </h2>
               <p className="text-xs text-muted-foreground">
-                Atestados, pedidos de exame, receitas e demais — Validar, prévia e impressão nos
-                mesmos botões.
+                Mesmos botões do atestado: Validar, Prévia, Copiar, Conferir, Imprimir, Editar,
+                Excluir.
               </p>
             </div>
             <form
@@ -801,35 +833,34 @@ function Painel({
             >
               <RefreshCw className={`size-4 ${carregando ? "animate-spin" : ""}`} /> Atualizar
             </button>
+            {aba === "hist-exame" && (
+              <button
+                type="button"
+                onClick={() =>
+                  void recriarPedidoAnaClara({})
+                    .then((r) => {
+                      toast.success(
+                        r.criado
+                          ? `Pedido Ana Clara criado: ${r.codigo}`
+                          : `Já existia: ${r.codigo}`,
+                      );
+                      setBusca("Ana Clara");
+                      setPagina(1);
+                      void carregar();
+                    })
+                    .catch((e) => toast.error((e as Error).message))
+                }
+                className="inline-flex items-center gap-2 rounded-full border border-amber-500/50 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900"
+              >
+                Recriar Ana Clara (PDF)
+              </button>
+            )}
             <button
               onClick={() => setCriando(true)}
               className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
             >
               <Plus className="size-4" /> Novo atestado
             </button>
-          </div>
-
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {FILTROS_HISTORICO_DOC.map((f) => {
-              const ativo = tipoDocumento === f.tipo;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => {
-                    setPagina(1);
-                    setTipoDocumento(f.tipo);
-                  }}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                    ativo
-                      ? "bg-primary text-primary-foreground"
-                      : "border border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground"
-                  }`}
-                >
-                  {f.rotulo}
-                </button>
-              );
-            })}
           </div>
 
           {aviso && (
