@@ -207,6 +207,10 @@ export const consultarAtestado = createServerFn({ method: "GET" })
       .replace(/\s+/g, ""),
   }))
   .handler(async ({ data }) => {
+    // Código de prévia do painel — nunca é documento real.
+    if (/PREVIA/i.test(data.codigo) || data.codigo === "CFMP-AT-PREVIA00") {
+      return null;
+    }
     const supabase = await clienteAdmin();
     const { data: linha } = await supabase
       .from("atestados")

@@ -36,6 +36,13 @@ export function PreviaAtestado({
     .replace(/^-|-$/g, "")
     .toLowerCase();
 
+  const codigoReal = String(dados.codigo ?? "").toUpperCase();
+  const ehPrevia =
+    previa ||
+    !validado ||
+    /PREVIA/i.test(codigoReal) ||
+    codigoReal === "CFMP-AT-PREVIA00";
+
   useEffect(() => {
     if (!copiarAoAbrir) return;
     const t = setTimeout(() => void copiar(ref.current, "Prévia protegida"), 600);
@@ -80,6 +87,12 @@ export function PreviaAtestado({
       <p className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold">
         Paciente: {dados.pacienteNome || "—"} · Código: {dados.codigo}
       </p>
+      {ehPrevia && (
+        <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-900">
+          Prévia — o QR desta tela <b>não valida</b>. Envie o documento ao paciente (código real) e
+          só então baixe o PDF final.
+        </p>
+      )}
       {msg && (
         <div
           className={`flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold ${
@@ -105,7 +118,7 @@ export function PreviaAtestado({
             Copiar prévia protegida
           </button>
         )}
-        {!validado && (
+        {ehPrevia && (
           <>
             <button
               type="button"
@@ -121,12 +134,12 @@ export function PreviaAtestado({
               onClick={() =>
                 void baixarComoPdf(
                   refMarca.current,
-                  `atestado-previa-${nomeArquivo || "paciente"}-${dados.codigo}.pdf`,
+                  `previa-SEM-VALIDAR-${nomeArquivo || "paciente"}.pdf`,
                 )
               }
               className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
             >
-              <FileDown className="size-4" /> Baixar PDF com marca d&apos;água
+              <FileDown className="size-4" /> Baixar prévia (QR não valida)
             </button>
           </>
         )}
@@ -137,18 +150,29 @@ export function PreviaAtestado({
         >
           <Download className="size-4" /> Baixar imagem
         </button>
-        <button
-          type="button"
-          onClick={() =>
-            void baixarComoPdf(
-              refFinal.current,
-              `atestado-${nomeArquivo || "paciente"}-${dados.codigo}.pdf`,
-            )
-          }
-          className="inline-flex items-center gap-2 rounded-full bg-gold px-4 py-2 text-sm font-semibold text-deep"
-        >
-          <FileDown className="size-4" /> Baixar PDF
-        </button>
+        {!ehPrevia ? (
+          <button
+            type="button"
+            onClick={() =>
+              void baixarComoPdf(
+                refFinal.current,
+                `documento-${nomeArquivo || "paciente"}-${dados.codigo}.pdf`,
+              )
+            }
+            className="inline-flex items-center gap-2 rounded-full bg-gold px-4 py-2 text-sm font-semibold text-deep"
+          >
+            <FileDown className="size-4" /> Baixar PDF final
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled
+            title="Envie o documento primeiro para gerar o código real"
+            className="inline-flex items-center gap-2 rounded-full bg-muted px-4 py-2 text-sm font-semibold text-muted-foreground opacity-60"
+          >
+            <FileDown className="size-4" /> PDF final (envie antes)
+          </button>
+        )}
         {acoes}
       </div>
 

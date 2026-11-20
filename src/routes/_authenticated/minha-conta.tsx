@@ -502,13 +502,14 @@ function Conta() {
 
         {aba === "historico" && (
           <section className="rounded-2xl bg-white p-4 shadow-sm">
-            <h2 className="text-base font-bold">Meus atestados</h2>
+            <h2 className="text-base font-bold">Meus documentos</h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Aqui só ficam os atestados para pagar ou baixar. Pedidos e documentos do chat ficam com o médico.
+              Atestados, declarações, receitas, exames, laudos e relatórios — pague e baixe o PDF
+              aqui. O QR só valida depois que o documento estiver liberado.
             </p>
             {conta.atestados.length === 0 ? (
               <div className="mt-3 rounded-xl bg-slate-50 p-4 text-center">
-                <p className="text-sm text-slate-500">Nenhum atestado ainda.</p>
+                <p className="text-sm text-slate-500">Nenhum documento ainda.</p>
                 <BotaoNovoAtestado
                   onIniciar={novoAtestado}
                   className="mt-3 inline-block rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white"
@@ -521,9 +522,14 @@ function Conta() {
                 {conta.atestados.map((a) => (
                   <li key={a.codigo} className="flex flex-wrap items-center gap-2 py-3 text-sm">
                     <div className="mr-auto min-w-0">
-                      <p className="font-mono text-xs font-bold">{a.codigo}</p>
+                      <p className="text-xs font-bold uppercase text-teal-800">
+                        {a.problema?.trim() || "Atestado médico"}
+                      </p>
+                      <p className="font-mono text-[11px] font-bold text-slate-700">{a.codigo}</p>
                       <p className="text-[11px] text-slate-500">
-                        {new Date(a.created_at).toLocaleDateString("pt-BR")} · {a.dias} dia(s) · {brl(a.valor)}
+                        {new Date(a.created_at).toLocaleDateString("pt-BR")} · {a.dias} dia(s) ·{" "}
+                        {brl(a.valor)}
+                        {a.status === "validado" ? " · Validado" : " · Aguardando validação"}
                       </p>
                     </div>
                     {a.pagamento_status === "pago" ? (

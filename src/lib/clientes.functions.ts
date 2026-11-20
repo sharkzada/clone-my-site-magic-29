@@ -475,6 +475,7 @@ export type MinhaConta = {
     dias: number;
     valor: number;
     hospital: string | null;
+    problema: string | null;
     created_at: string;
   }[];
   documentos: DocumentoHistoricoItem[];
@@ -508,7 +509,7 @@ export const minhaConta = createServerFn({ method: "POST" })
           .limit(1000),
         supabase
           .from("atestados")
-          .select("codigo,status,pagamento_status,dias,valor,hospital,created_at")
+          .select("codigo,status,pagamento_status,dias,valor,hospital,problema,created_at")
           .eq("cliente_id", context.userId)
           .order("created_at", { ascending: false })
           .limit(100),

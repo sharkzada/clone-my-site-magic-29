@@ -275,7 +275,10 @@ export function AtestadoPersonalizadoPainel() {
             <Wand2 className="size-5 text-primary" /> Documento personalizado
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Busque o paciente pelo CPF → monte a prévia → defina o valor → envie. No chat ele vê a prévia e paga.
+            Busque o paciente → escolha o tipo (atestado, declaração, receita, exame…) → envie. O
+            documento entra no histórico do paciente como o atestado.{" "}
+            <b>Não baixe o PDF antes de enviar</b> — a prévia usa código PREVIA00 e o QR não
+            valida.
           </p>
 
           <p className="mt-4 text-sm font-semibold">1. Paciente (lupa / CPF)</p>
