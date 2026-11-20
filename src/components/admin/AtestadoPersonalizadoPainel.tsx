@@ -214,7 +214,7 @@ export function AtestadoPersonalizadoPainel() {
     setEnviando(true);
     try {
       const { id: _id, nome: _n, padrao: _p, ordem: _o, visivel: _v, ...campos } = modelo;
-      const { codigo, valor: vEnv } = await enviarPersonalizado({
+      const r = await enviarPersonalizado({
         data: {
           clienteId: cliente.user_id,
           paciente: p,
@@ -223,11 +223,11 @@ export function AtestadoPersonalizadoPainel() {
           pago,
         },
       });
-      setCodigoCriado(codigo);
+      setCodigoCriado(r.codigo);
       setMsg(
-        pago
-          ? `Documento ${codigo} enviado e liberado na conta de ${cliente.nome || cliente.email}.`
-          : `Prévia ${codigo} enviada no chat de ${cliente.nome || cliente.email}. Valor R$ ${vEnv.toFixed(2).replace(".", ",")}. O paciente confere e toca em Pagar.`,
+        pago || r.status === "validado"
+          ? `Documento ${r.codigo} liberado na conta de ${cliente.nome || cliente.email}. Histórico do paciente + QR já validam.`
+          : `Pedido ${r.codigo} criado em Solicitados/Pendentes (R$ ${r.valor.toFixed(2).replace(".", ",")}). Valide ali para o QR funcionar, ou o paciente paga no chat.`,
       );
     } catch (e) {
       setMsg((e as Error).message);

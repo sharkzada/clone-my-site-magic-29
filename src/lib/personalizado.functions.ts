@@ -162,6 +162,11 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
       if (!existe) break;
       codigoNovo = gerarCodigoAtestado();
     }
+    const tituloDoc = t(modelo["titulo"], 80) || "Personalizado";
+    const textoCorpo = t(modelo["texto_corpo"], 4000) || null;
+    // Sem "já pago": entra em Pendentes/Solicitados pra equipe Validar (QR só libera depois).
+    // Com "já pago": valida na hora (trigger auto_validar + campos abaixo) e o QR funciona.
+    const statusInicial = pago ? "validado" : "pendente";
     const { data: linha, error } = await db
       .from("atestados")
       .insert({
@@ -185,19 +190,30 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
         modelo_id: (novoModelo as { id: string }).id,
         cliente_id: data.clienteId,
         operador_codigo: operador,
-        status: "validado",
-        validado_em: new Date().toISOString(),
-        validado_por: context.userId,
+        status: statusInicial,
+        conferido: false,
+        problema: tituloDoc,
+        texto_corpo: textoCorpo,
         sintomas: [],
         extras: ["personalizado"],
         pagamento_status: pago ? "pago" : "nao_iniciado",
-        ...(pago ? { pago_em: new Date().toISOString() } : {}),
+        ...(pago
+          ? {
+              pago_em: new Date().toISOString(),
+              validado_em: new Date().toISOString(),
+              validado_por: context.userId,
+            }
+          : {
+              validado_em: null,
+              validado_por: null,
+            }),
       } as never)
-      .select("id,codigo")
+      .select("id,codigo,status")
       .single();
     if (error) throw new Error(`Não foi possível criar o atestado. ${error.message}`);
     const atestadoId = (linha as { id: string }).id;
     const codigo = (linha as { codigo: string }).codigo;
+    const statusFinal = String((linha as { status?: string }).status ?? statusInicial);
 
     // Conversa do canal atestado — liga o pedido pra o card de prévia + Pagar aparecer no chat.
     let { data: conversa } = await db
@@ -254,9 +270,10 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
         ? await db.from("operadores").select("nome").ilike("codigo", operador).maybeSingle()
         : { data: null };
       const brl = valor.toFixed(2).replace(".", ",");
-      const texto = pago
-        ? `✅ Seu documento personalizado (código ${codigo}) já está liberado! Confira a prévia abaixo e baixe o original.`
-        : `📄 Seu documento personalizado (código ${codigo}) está pronto.\n\nValor: R$ ${brl}\n\nConfira a prévia abaixo. Se estiver tudo certo, toque em Pagar agora — o Pix é desse valor. Assim que pagar, o original libera aqui no chat.`;
+      const texto =
+        pago || statusFinal === "validado"
+          ? `✅ Seu documento personalizado (código ${codigo}) já está liberado! Abra Minha conta → Atestados para ver e baixar o PDF. O QR Code já valida.`
+          : `📄 Seu documento personalizado (código ${codigo}) está pronto.\n\nValor: R$ ${brl}\n\nConfira a prévia abaixo. Se estiver tudo certo, toque em Pagar agora — o Pix é desse valor. Assim que pagar (ou a equipe validar), o original libera e o QR passa a validar.`;
       await db.from("mensagens_chat").insert({
         conversa_id: conversa.id,
         autor: "equipe",
@@ -268,10 +285,10 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
     const { registrarLog } = await import("./logs.server");
     await registrarLog({
       evento: "atestado.personalizado",
-      descricao: `Atestado personalizado ${codigo} enviado para ${p.nome} (R$ ${valor.toFixed(2)})`,
+      descricao: `Atestado personalizado ${codigo} enviado para ${p.nome} (R$ ${valor.toFixed(2)}) — ${statusFinal}`,
       entidade: "atestados",
       entidade_id: codigo,
-      meta: { operador, pago, valor },
+      meta: { operador, pago, valor, status: statusFinal },
     });
-    return { codigo, valor, pago };
+    return { codigo, valor, pago, status: statusFinal };
   });
