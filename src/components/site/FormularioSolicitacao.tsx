@@ -30,6 +30,7 @@ import { gerarPix, statusPagamento } from "@/lib/pagamentos.functions";
 import { aplicarCredito, minhaConta, vincularAtestado } from "@/lib/clientes.functions";
 import { aplicarCupomPedido } from "@/lib/cupons.functions";
 import { prepararContaCliente } from "@/lib/conta-cliente";
+import { liberarContaAposPagamento } from "@/lib/liberar-conta-atestado.functions";
 import { sugerirCid } from "@/lib/cid";
 import {
   abrirWhatsappAtendimento,
@@ -119,8 +120,9 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
       setCepStatus("CEP não encontrado — preencha manualmente.");
       return;
     }
-    setCepStatus(`Endereço encontrado: ${dados.cidade} - ${dados.uf}`);
-    if (dados.endereco) setEndereco(dados.endereco);
+    setCepStatus(`Cidade encontrada: ${dados.cidade} ${dados.uf}`);
+    // No atestado só entram cidade e estado — não grava rua/bairro do CEP.
+    setEndereco("");
     if (dados.uf) setEstado(dados.uf);
     if (dados.cidade) setCidade(dados.cidade);
   }
@@ -143,12 +145,20 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
   const [pagoStatus, setPagoStatus] = useState("nao_iniciado");
   const [copiado, setCopiado] = useState(false);
   const [falhaPix, setFalhaPix] = useState(false);
+  const [acessoConta, setAcessoConta] = useState<{
+    email: string;
+    senha: string;
+    mensagem: string;
+  } | null>(null);
+  const [liberandoConta, setLiberandoConta] = useState(false);
+  const [erroLiberacao, setErroLiberacao] = useState("");
+  const liberacaoFeita = useRef(false);
 
   useEffect(() => {
     if (operador?.codigo) localStorage.setItem("validdoc_op", operador.codigo);
   }, [operador?.codigo]);
 
-  // Acompanha o pagamento no site (sem forçar WhatsApp).
+  // Acompanha o pagamento no site (confirmação automática, igual ao chat).
   useEffect(() => {
     if (!pix || !codigo || pagoStatus === "pago") return;
     const timer = setInterval(() => {
@@ -156,7 +166,6 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
     }, 5000);
     return () => clearInterval(timer);
   }, [pix, codigo, pagoStatus]);
-
 
   const base = useMemo(
     () => OPCOES_DIAS.find((o) => o.dias === dias)?.preco ?? 39.9,
@@ -171,12 +180,13 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
   );
 
 
+  const emailOk = email.trim().includes("@") && email.trim().includes(".");
   const podeAvancar = [
     !!problema,
     !!diagnostico,
     sintomas.length > 0,
     !!inicio,
-    !!telefone && !!cidade && !!estado && cpfValido(cpf),
+    !!telefone && !!cidade && !!estado && cpfValido(cpf) && emailOk,
     aceitaTermos && cienteCrm,
   ][step];
 
@@ -203,6 +213,34 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
   const [descontoAplicado, setDescontoAplicado] = useState(0);
   const [cupomCodigo, setCupomCodigo] = useState("");
   const [cupomMsg, setCupomMsg] = useState("");
+  const [mostrarCampoCupom, setMostrarCampoCupom] = useState(false);
+
+  // Após Pix confirmado: gera senha (ou só redireciona se já estiver logado).
+  useEffect(() => {
+    if (pagoStatus !== "pago" || !codigo || liberacaoFeita.current) return;
+    liberacaoFeita.current = true;
+    try {
+      sessionStorage.setItem("validdoc_ir_historico", "1");
+      sessionStorage.setItem("validdoc_auth_voltar", "/minha-conta?aba=historico");
+    } catch {
+      /* ignore */
+    }
+    if (logado) {
+      void vincularAtestado({ data: { codigo } }).catch(() => undefined);
+      return;
+    }
+    setLiberandoConta(true);
+    setErroLiberacao("");
+    void liberarContaAposPagamento({ data: { codigo } })
+      .then((r) => {
+        setAcessoConta({ email: r.email, senha: r.senha, mensagem: r.mensagem });
+      })
+      .catch((e) => {
+        liberacaoFeita.current = false;
+        setErroLiberacao((e as Error).message || "Não foi possível gerar o acesso. Fale no WhatsApp.");
+      })
+      .finally(() => setLiberandoConta(false));
+  }, [pagoStatus, codigo, logado]);
 
   useEffect(() => {
     let ativo = true;
@@ -253,7 +291,7 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
         hospital: hospitalFinal,
         extras,
         valor: total,
-        cid: configSite.cid_para_todos || extras.includes("cid") ? cidSugerido || "" : "",
+        cid: cidSugerido || "",
         operador_codigo: operador?.codigo ?? null,
         regiao: operador?.regiao ?? "SP",
       },
@@ -289,7 +327,7 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
   function abrirWhatsappPedido(codigoFinal: string, motivo: "pago" | "personalizado" | "incorreto" | "ajuda" = "ajuda") {
     const cabeca =
       motivo === "pago"
-        ? "Olá! Paguei o Pix do atestado e quero enviar o comprovante / confirmar a liberação."
+        ? "Olá! Paguei o Pix do atestado e não consegui entrar na conta / baixar o PDF. Preciso de suporte."
         : motivo === "personalizado"
           ? MSG_WHATSAPP_PERSONALIZADO
           : motivo === "incorreto"
@@ -317,7 +355,7 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
         extras,
         valor: total,
         dias,
-        cid: configSite.cid_para_todos || extras.includes("cid") ? cidSugerido || "" : "",
+        cid: cidSugerido || "",
       },
     });
     eventoGoogle("pedido_finalizado", {
@@ -336,6 +374,10 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
       setErroEnvio("CPF inválido. Corrija o CPF para continuar.");
       return;
     }
+    if (!emailOk) {
+      setErroEnvio("Informe um e-mail válido — ele será usado para acessar o atestado após o pagamento.");
+      return;
+    }
     setEnviando(true);
     try {
       const codigoFinal = await registrarPedido();
@@ -345,44 +387,40 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
       } catch {
         /* não bloqueia o pagamento */
       }
-      if (configSite.pagamento_pix_ativo) {
-        try {
-          if (logado && cupomCodigo.trim()) {
-            try {
-              const r = await aplicarCupomPedido({
-                data: { pedidoCodigo: codigoFinal, cupomCodigo: cupomCodigo.trim() },
-              });
-              setCupomMsg(`Cupom ${r.codigo}: −${r.percentual}% (−R$ ${r.desconto.toFixed(2).replace(".", ",")})`);
-              setDescontoAplicado((d) => d + r.desconto);
-            } catch (e) {
-              setCupomMsg((e as Error).message);
-              setErroEnvio((e as Error).message);
-              setEnviando(false);
-              return;
-            }
+      try {
+        if (logado && cupomCodigo.trim()) {
+          try {
+            const r = await aplicarCupomPedido({
+              data: { pedidoCodigo: codigoFinal, cupomCodigo: cupomCodigo.trim() },
+            });
+            setCupomMsg(`Cupom ${r.codigo}: −${r.percentual}% (−R$ ${r.desconto.toFixed(2).replace(".", ",")})`);
+            setDescontoAplicado((d) => d + r.desconto);
+          } catch (e) {
+            setCupomMsg((e as Error).message);
+            setErroEnvio((e as Error).message);
+            setEnviando(false);
+            return;
           }
-          if (logado && usarCredito && descontoAplicado === 0) {
-            try {
-              const r = await aplicarCredito({ data: { codigo: codigoFinal } });
-              setDescontoAplicado((d) => d + r.desconto);
-            } catch {
-              /* segue sem desconto */
-            }
-          }
-          const pix = await gerarPix({
-            data: { codigo: codigoFinal, origem: window.location.origin },
-          });
-          setPix({ qrCode: pix.qrCode, qrCodeText: pix.qrCodeText });
-          setPagoStatus(pix.status);
-          setFalhaPix(false);
-        } catch {
-          setFalhaPix(true);
-          setErroEnvio(
-            "Não foi possível gerar o Pix agora. Finalize o pagamento pelo WhatsApp da clínica.",
-          );
         }
-      } else {
-        abrirWhatsappPedido(codigoFinal, "ajuda");
+        if (logado && usarCredito && descontoAplicado === 0) {
+          try {
+            const r = await aplicarCredito({ data: { codigo: codigoFinal } });
+            setDescontoAplicado((d) => d + r.desconto);
+          } catch {
+            /* segue sem desconto */
+          }
+        }
+        const pixGerado = await gerarPix({
+          data: { codigo: codigoFinal, origem: window.location.origin },
+        });
+        setPix({ qrCode: pixGerado.qrCode, qrCodeText: pixGerado.qrCodeText });
+        setPagoStatus(pixGerado.status);
+        setFalhaPix(false);
+      } catch {
+        setFalhaPix(true);
+        setErroEnvio(
+          "Não foi possível gerar o Pix agora. Use o WhatsApp de suporte abaixo.",
+        );
       }
     } catch (e) {
       setErroEnvio((e as Error).message || "Falha ao registrar o pedido.");
@@ -728,13 +766,18 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
                   onChange={setNome}
                   placeholder="Digite seu nome completo"
                 />
-                <Campo
-                  label="E-mail"
-                  value={email}
-                  onChange={setEmail}
-                  type="email"
-                  placeholder="seu@email.com"
-                />
+                <div>
+                  <Campo
+                    label="E-mail *"
+                    value={email}
+                    onChange={setEmail}
+                    type="email"
+                    placeholder="seu@email.com"
+                  />
+                  <p className="mt-1.5 text-sm text-muted-foreground">
+                    Após o Pix, usamos este e-mail com a senha gerada para você baixar o atestado.
+                  </p>
+                </div>
                 <div>
                   <Campo
                     label="Telefone *"
@@ -772,12 +815,6 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
                     )}
                   </label>
                 </div>
-                <Campo
-                  label="Endereço"
-                  value={endereco}
-                  onChange={setEndereco}
-                  placeholder="Rua, número, bairro"
-                />
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="block text-base font-medium">
                     Estado *
@@ -859,10 +896,7 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
                       hospital: hospitalFinal || undefined,
                       dias,
                       inicio,
-                      cid:
-                        configSite.cid_para_todos || extras.includes("cid")
-                          ? cidSugerido || null
-                          : null,
+                      cid: cidSugerido || null,
                     }}
                   />
                 </div>
@@ -962,17 +996,52 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
                 </p>
               </div>
 
-              {logado && !pix && (
-                <label className="block rounded-xl border border-border px-4 py-3 text-sm">
-                  <span className="font-semibold">Cupom de desconto</span>
-                  <input
-                    value={cupomCodigo}
-                    onChange={(e) => setCupomCodigo(e.target.value.toUpperCase())}
-                    placeholder="Ex.: NATAL20"
-                    className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-base uppercase outline-none focus:border-primary"
-                  />
-                  {cupomMsg && <p className="mt-1.5 text-xs text-primary">{cupomMsg}</p>}
-                </label>
+              {!pix && (
+                <div className="space-y-3 rounded-xl border border-border px-4 py-4">
+                  <p className="text-sm font-semibold">Quer desconto?</p>
+                  <p className="text-sm text-muted-foreground">
+                    Peça um cupom pelo WhatsApp — a equipe envia o código pra você.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const linhas = [
+                        "Olá! Quero solicitar um cupom de desconto para o atestado médico.",
+                        "",
+                        ...(nome ? [`*Nome:* ${nome}`] : []),
+                        ...(telefone ? [`*Telefone:* ${telefone}`] : []),
+                        ...(email ? [`*E-mail:* ${email}`] : []),
+                        `*Dias:* ${dias}`,
+                        `*Total:* R$ ${total.toFixed(2).replace(".", ",")}`,
+                      ];
+                      abrirWhatsappAtendimento(configSite, linhas.join("\n"));
+                    }}
+                    className="w-full rounded-full bg-[#25D366] px-5 py-3.5 text-sm font-semibold text-white"
+                  >
+                    Solicitar cupom no WhatsApp
+                  </button>
+                  {logado &&
+                    (!mostrarCampoCupom ? (
+                      <button
+                        type="button"
+                        onClick={() => setMostrarCampoCupom(true)}
+                        className="w-full text-center text-sm font-semibold text-primary underline"
+                      >
+                        Já tenho um cupom
+                      </button>
+                    ) : (
+                      <label className="block text-sm">
+                        <span className="font-semibold">Código do cupom</span>
+                        <input
+                          value={cupomCodigo}
+                          onChange={(e) => setCupomCodigo(e.target.value.toUpperCase())}
+                          placeholder="Ex.: NATAL20"
+                          className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2.5 text-base uppercase outline-none focus:border-primary"
+                        />
+                        {cupomMsg && <p className="mt-1.5 text-xs text-primary">{cupomMsg}</p>}
+                      </label>
+                    ))}
+                </div>
               )}
               {logado && !pix && saldoConta >= minimoConta && saldoConta > 0 && (
                 <label className="flex items-start gap-4 rounded-xl border border-primary bg-primary/10 px-4 py-4 text-base">
@@ -1034,11 +1103,10 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
 
               {!pix && (
                 <div className="space-y-3">
-                  {configSite.pagamento_pix_ativo && (
-                    <p className="animate-pulse text-center text-sm font-bold uppercase tracking-wide text-destructive">
-                      ⚠️ Após o pagamento você pode enviar o comprovante no WhatsApp se precisar
-                    </p>
-                  )}
+                  <p className="text-center text-sm text-muted-foreground">
+                    Pagamento via Pix com confirmação automática nesta tela. Depois você recebe
+                    e-mail e senha para baixar o atestado no histórico.
+                  </p>
                   <button
                     type="button"
                     disabled={!podeAvancar || enviando}
@@ -1046,10 +1114,8 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
                     className="w-full rounded-full bg-primary px-6 py-5 text-lg font-semibold text-primary-foreground transition-opacity disabled:opacity-50"
                   >
                     {enviando
-                      ? "Registrando pedido…"
-                      : configSite.pagamento_pix_ativo
-                        ? `Pagar agora R$ ${total.toFixed(2).replace(".", ",")}`
-                        : "Finalizar no WhatsApp"}
+                      ? "Gerando Pix…"
+                      : `Pagar com Pix R$ ${total.toFixed(2).replace(".", ",")}`}
                   </button>
                 </div>
               )}
@@ -1124,32 +1190,75 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
               )}
 
               {pagoStatus === "pago" && (
-                <div className="space-y-3 rounded-2xl border-2 border-primary bg-primary/10 p-5 text-center">
+                <div className="space-y-4 rounded-2xl border-2 border-primary bg-primary/10 p-5 text-center">
                   <p className="text-base font-bold text-primary">Pagamento confirmado!</p>
-                  <p className="text-sm text-muted-foreground">
-                    Seu pedido está pago. Se a prévia estiver correta, a equipe libera o
-                    documento. Se algo estiver errado ou quiser versão personalizada, chame no
-                    WhatsApp (valor a consultar).
-                  </p>
-                  <Link
-                    to="/minha-conta"
-                    className="block w-full rounded-full bg-primary px-6 py-4 text-base font-semibold text-primary-foreground"
-                  >
-                    Ir para minha conta
-                  </Link>
+                  {liberandoConta && (
+                    <p className="animate-pulse text-sm text-muted-foreground">
+                      Gerando sua senha de acesso…
+                    </p>
+                  )}
+                  {acessoConta && (
+                    <div className="space-y-3 rounded-xl bg-background p-4 text-left">
+                      <p className="text-sm leading-relaxed text-foreground">
+                        {acessoConta.mensagem}
+                      </p>
+                      <div className="space-y-1 text-sm">
+                        <p>
+                          <span className="text-muted-foreground">E-mail:</span>{" "}
+                          <strong className="break-all">{acessoConta.email}</strong>
+                        </p>
+                        <p>
+                          <span className="text-muted-foreground">Senha:</span>{" "}
+                          <strong className="font-mono tracking-wide">{acessoConta.senha}</strong>
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(
+                            `E-mail: ${acessoConta.email}\nSenha: ${acessoConta.senha}`,
+                          );
+                          setCopiado(true);
+                          setTimeout(() => setCopiado(false), 2000);
+                        }}
+                        className="text-sm font-semibold text-primary underline"
+                      >
+                        {copiado ? "Copiado!" : "Copiar e-mail e senha"}
+                      </button>
+                    </div>
+                  )}
+                  {logado && !acessoConta && !liberandoConta && (
+                    <p className="text-sm text-muted-foreground">
+                      Seu pedido está vinculado à conta. Abra o histórico de atestados para
+                      acompanhar e baixar o PDF quando estiver pronto.
+                    </p>
+                  )}
+                  {erroLiberacao && (
+                    <p className="text-sm text-destructive">{erroLiberacao}</p>
+                  )}
+                  {logado ? (
+                    <Link
+                      to="/minha-conta"
+                      search={{ aba: "historico" }}
+                      className="block w-full rounded-full bg-primary px-6 py-4 text-base font-semibold text-primary-foreground"
+                    >
+                      Ver histórico de atestados
+                    </Link>
+                  ) : (
+                    <Link
+                      to="/auth"
+                      search={{ voltar: "/minha-conta?aba=historico" }}
+                      className="block w-full rounded-full bg-primary px-6 py-4 text-base font-semibold text-primary-foreground"
+                    >
+                      Entrar e ver meu atestado
+                    </Link>
+                  )}
                   <button
                     type="button"
                     onClick={() => abrirWhatsappPedido(codigo, "pago")}
                     className="w-full rounded-full bg-[#25D366] px-6 py-4 text-base font-semibold text-white"
                   >
-                    Enviar comprovante no WhatsApp
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => abrirWhatsappPedido(codigo, "incorreto")}
-                    className="text-sm font-semibold text-primary underline"
-                  >
-                    Prévia incorreta ou preciso personalizar
+                    Não consegui acessar — falar no WhatsApp
                   </button>
                 </div>
               )}
@@ -1164,9 +1273,9 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
 
               {!pix && (
                 <p className="text-center text-sm text-muted-foreground">
-                  {configSite.pagamento_pix_ativo
-                    ? `Você paga R$ ${total.toFixed(2).replace(".", ",")} via Pix aqui no site. Personalizado ou correção: WhatsApp da clínica (valor a consultar).`
-                    : `Após registrar, finalize pelo WhatsApp da clínica (R$ ${total.toFixed(2).replace(".", ",")}).`}
+                  Você paga R$ {total.toFixed(2).replace(".", ",")} via Pix aqui no site. A
+                  confirmação é automática; em seguida você recebe a senha para baixar o PDF no
+                  histórico.
                 </p>
               )}
 

@@ -91,7 +91,16 @@ function Auth() {
   const [okMsg, setOkMsg] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [entrando, setEntrando] = useState(false);
-  const [modo, setModo] = useState<Modo>("cadastrar");
+  const veioHistorico =
+    Boolean(voltar?.includes("aba=historico")) ||
+    (() => {
+      try {
+        return sessionStorage.getItem("validdoc_ir_historico") === "1";
+      } catch {
+        return false;
+      }
+    })();
+  const [modo, setModo] = useState<Modo>(veioHistorico ? "entrar" : "cadastrar");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [senha2, setSenha2] = useState("");
@@ -113,10 +122,19 @@ function Auth() {
   async function seguir(criado: boolean) {
     setEntrando(true);
     const destino = lerVoltarSalvo() ?? "/minha-conta";
+    let irHistorico = false;
     try {
+      irHistorico = sessionStorage.getItem("validdoc_ir_historico") === "1";
       sessionStorage.removeItem("validdoc_auth_voltar");
+      if (irHistorico) sessionStorage.removeItem("validdoc_ir_historico");
     } catch {
       /* ignore */
+    }
+
+    // Senha liberada após Pix do atestado → histórico de atestados.
+    if (irHistorico || destino.includes("aba=historico")) {
+      window.location.replace("/minha-conta?aba=historico");
+      return;
     }
 
     const mostrarBoasVindas = criado || !onboardingJaFeito();

@@ -495,7 +495,7 @@ async function criarPedidoDoChat(
       telefone: v("telefone", 30) ?? "-",
       nascimento,
       cep: v("cep", 12),
-      endereco: v("rua", 200),
+      endereco: null,
       cidade: m ? m[1]!.slice(0, 80) : cid.slice(0, 80) || null,
       estado: m ? m[2]!.toUpperCase() : null,
       problema: v("problema", 80),

@@ -135,9 +135,8 @@ export function AtestadoDocumento({
   const uf = MEDICO_PADRAO.medico_uf;
   const inicio = dados.inicio || emissao;
   const nascimento = dados.nascimento ? formatarData(dados.nascimento) : "";
-  // Atestado: endereço sempre o da ficha (rua/cidade/UF que a pessoa informou).
-  const cidadeUf = [dados.cidade?.trim(), dados.estado?.trim()].filter(Boolean).join(" - ");
-  const enderecoLinha = [dados.endereco?.trim(), cidadeUf].filter(Boolean).join(", ");
+  // Atestado: no documento só cidade + UF (ex.: "Belo Horizonte MG") — sem rua/bairro.
+  const enderecoLinha = [dados.cidade?.trim(), dados.estado?.trim()].filter(Boolean).join(" ");
   const logoUrl =
     modelo.logo_url?.trim() ||
     logoHospital(dados.hospital) ||

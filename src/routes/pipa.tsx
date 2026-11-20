@@ -1666,46 +1666,47 @@ function ConteudoSite({ ehAdmin }: { ehAdmin: boolean }) {
       <div className="rounded-2xl bg-background p-5 shadow-sm">
         <h2 className="text-lg font-bold">CID nos atestados</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Define quando o código da doença (CID-10) aparece no documento.
+          O CID-10 é obrigatório em todos os atestados (é o código que indica o problema). O
+          adicional pago “Incluir CID” foi removido.
         </p>
-        <div className="mt-4 grid gap-3">
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 text-sm">
-            <input
-              type="radio"
-              name="cid-modo"
-              className="mt-1"
-              checked={!config.cid_para_todos}
-              onChange={() => setConfig({ ...config, cid_para_todos: false })}
-            />
-            <span>
-              <span className="font-semibold">Somente quem adquirir o adicional</span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">
-                O CID aparece apenas nos pedidos com o adicional “Incluir CID”.
-              </span>
-            </span>
-          </label>
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 text-sm">
-            <input
-              type="radio"
-              name="cid-modo"
-              className="mt-1"
-              checked={config.cid_para_todos}
-              onChange={() => setConfig({ ...config, cid_para_todos: true })}
-            />
-            <span>
-              <span className="font-semibold">Fornecer o CID em todos os atestados</span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">
-                Todos os documentos exibem o CID, mesmo sem o adicional.
-              </span>
-            </span>
-          </label>
+        <div className="mt-4 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
+          <p className="font-semibold text-primary">Ativo: CID em todos os documentos</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            A prévia e o PDF sempre mostram “CID 10 - …” com o código sugerido pelo problema.
+          </p>
         </div>
         <button
-          onClick={() => void salvarContatos()}
-          disabled={salvando}
+          onClick={() => {
+            void (async () => {
+              setSalvando(true);
+              setMsg("");
+              try {
+                const atualizado = { ...config, cid_para_todos: true };
+                setConfig(atualizado);
+                const {
+                  rastreamento_ativo: _a,
+                  gtm_id: _b,
+                  ga_id: _c,
+                  google_ads_id: _d,
+                  google_ads_label: _e,
+                  utmify_pixel_id: _f,
+                  utmify_ativo: _g,
+                  clarity_id: _h,
+                  ...conteudo
+                } = atualizado;
+                await salvarConfigSite({ data: conteudo as unknown as Record<string, unknown> });
+                await carregar();
+                setMsg("CID habilitado em todos os atestados.");
+              } catch (e) {
+                setMsg((e as Error).message);
+              }
+              setSalvando(false);
+            })();
+          }}
+          disabled={salvando || config.cid_para_todos}
           className="mt-5 rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
         >
-          Salvar alterações
+          {config.cid_para_todos ? "CID já está em todos" : "Garantir CID em todos"}
         </button>
       </div>
 

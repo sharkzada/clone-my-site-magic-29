@@ -1,13 +1,10 @@
 ﻿import { Link, useRouterState } from "@tanstack/react-router";
 import { Phone, Mail, MapPin } from "lucide-react";
-import {
-  linkWhatsappAtendimento,
-  MSG_WHATSAPP_ATENDIMENTO,
-  useSiteConfig,
-} from "@/lib/site-config";
+import { useSiteConfig } from "@/lib/site-config";
 import { abrirPreferenciasCookies } from "@/lib/consentimento";
 import { BrandLogo, MARCA } from "@/components/site/BrandLogo";
 import { ehPaginaInstitucional } from "@/lib/pagina-institucional";
+import { abrirMenuAtendimentoWpp } from "@/lib/menu-atendimento-wpp";
 
 /**
  * Home: rodapé completo (CTA + dúvidas + legais).
@@ -19,7 +16,6 @@ export function Footer() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const home = pathname === "/" || pathname === "";
   const institucional = ehPaginaInstitucional(pathname);
-  const urlAtendimento = linkWhatsappAtendimento(config, MSG_WHATSAPP_ATENDIMENTO);
 
   return (
     <footer id="sobre" className="bg-deep text-deep-foreground">
@@ -64,14 +60,13 @@ export function Footer() {
           <div className="mt-12 flex flex-wrap items-center gap-6 border-t border-deep-foreground/10 pt-6 text-sm text-deep-foreground/60">
             {home && (
               <>
-                <a
-                  href={urlAtendimento}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  type="button"
+                  onClick={() => abrirMenuAtendimentoWpp()}
                   className="hover:text-deep-foreground"
                 >
                   Iniciar atendimento
-                </a>
+                </button>
                 <a href="/#duvidas" className="hover:text-deep-foreground">
                   Dúvidas frequentes
                 </a>

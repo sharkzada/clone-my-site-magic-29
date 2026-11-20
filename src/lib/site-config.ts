@@ -52,18 +52,6 @@ export type Adicional = {
 
 export const ADICIONAIS_PADRAO: Adicional[] = [
   {
-    id: "cid",
-    chave: "cid",
-    titulo: "Incluir CID no atestado",
-    descricao:
-      "Código Internacional da doença (CID-10). Recomendado para INSS, empresas grandes e perícias.",
-    preco: 9.99,
-    tag: "",
-    icone: "plus",
-    ordem: 1,
-    visivel: true,
-  },
-  {
     id: "qr",
     chave: "qr",
     titulo: "Verificação Digital com QR Code",
@@ -72,7 +60,7 @@ export const ADICIONAIS_PADRAO: Adicional[] = [
     preco: 9.99,
     tag: "",
     icone: "qr",
-    ordem: 2,
+    ordem: 1,
     visivel: true,
   },
   {
@@ -84,7 +72,7 @@ export const ADICIONAIS_PADRAO: Adicional[] = [
     preco: 39,
     tag: "ECONOMIZE R$19",
     icone: "plus",
-    ordem: 3,
+    ordem: 2,
     visivel: true,
   },
 ];
@@ -108,13 +96,13 @@ export const CONFIG_PADRAO: SiteConfig = {
   rastreamento_ativo: true,
   gtm_id: "",
   ga_id: "",
-  google_ads_id: "",
-  google_ads_label: "",
+  google_ads_id: "AW-18581535035",
+  google_ads_label: "WOHTCLb6t7sdELvyrpxF",
   utmify_pixel_id: "",
   utmify_ativo: false,
   clarity_id: "zglqwnpj92",
-  cid_para_todos: false,
-  pagamento_pix_ativo: false,
+  cid_para_todos: true,
+  pagamento_pix_ativo: true,
 };
 
 
@@ -214,7 +202,10 @@ export function useAdicionais() {
       .then(({ data }) => {
         if (ativo && data && data.length)
           setItens(
-            (data as unknown as Adicional[]).map((a) => ({ ...a, preco: Number(a.preco) })),
+            (data as unknown as Adicional[])
+              // CID é obrigatório no atestado — não vende mais como adicional.
+              .filter((a) => a.chave !== "cid")
+              .map((a) => ({ ...a, preco: Number(a.preco) })),
           );
       });
     return () => {
@@ -222,7 +213,7 @@ export function useAdicionais() {
     };
   }, []);
 
-  return itens;
+  return itens.filter((a) => a.chave !== "cid");
 }
 
 export type PrecoDia = {

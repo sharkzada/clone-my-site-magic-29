@@ -39,12 +39,33 @@ export function eventoGoogle(nome: string, params: Record<string, unknown> = {})
   window.gtag("event", nome, params);
 }
 
+/** Conversão "Contato" (clique WhatsApp: atendimento / encaminhamento / exames). */
+export const GOOGLE_ADS_CONTATO = {
+  id: "AW-18581535035",
+  label: "WOHTCLb6t7sdELvyrpxF",
+} as const;
+
 /** Dispara a conversão configurada no Google Ads (se houver). */
 export function conversaoGoogleAds(config: SiteConfig, valor: number) {
   if (!config.rastreamento_ativo || !config.google_ads_id || !config.google_ads_label) return;
   eventoGoogle("conversion", {
     send_to: `${config.google_ads_id}/${config.google_ads_label}`,
     value: valor,
+    currency: "BRL",
+  });
+}
+
+/**
+ * Conversão de clique no WhatsApp (menu flutuante / Iniciar atendimento).
+ * Usa o rótulo Contato do Google Ads; fallback hard-coded se o painel ainda estiver vazio.
+ */
+export function conversaoContatoWhatsApp(config?: SiteConfig | null) {
+  if (config && !config.rastreamento_ativo) return;
+  const id = (config?.google_ads_id || "").trim() || GOOGLE_ADS_CONTATO.id;
+  const label = (config?.google_ads_label || "").trim() || GOOGLE_ADS_CONTATO.label;
+  eventoGoogle("conversion", {
+    send_to: `${id}/${label}`,
+    value: 1.0,
     currency: "BRL",
   });
 }
@@ -67,9 +88,13 @@ export function Rastreamento() {
       carregarScript(`https://www.googletagmanager.com/gtm.js?id=${config.gtm_id}`);
     }
 
+    const adsId =
+      consentimento.marketing
+        ? (config.google_ads_id || "").trim() || GOOGLE_ADS_CONTATO.id
+        : "";
     const idsGtag = [
       consentimento.analytics ? config.ga_id : "",
-      consentimento.marketing ? config.google_ads_id : "",
+      adsId,
     ].filter(Boolean);
     if (idsGtag.length) {
       carregarScript(`https://www.googletagmanager.com/gtag/js?id=${idsGtag[0]}`);

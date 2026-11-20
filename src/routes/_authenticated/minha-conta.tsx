@@ -42,6 +42,11 @@ import { BrandLogo, MARCA } from "@/components/site/BrandLogo";
 import { abrirWhatsappAtendimento, useSiteConfig } from "@/lib/site-config";
 
 export const Route = createFileRoute("/_authenticated/minha-conta")({
+  validateSearch: (s: Record<string, unknown>): { aba?: string; bemvindo?: string; novo?: string } => ({
+    aba: typeof s.aba === "string" ? s.aba : undefined,
+    bemvindo: typeof s.bemvindo === "string" ? s.bemvindo : undefined,
+    novo: typeof s.novo === "string" ? s.novo : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Minha conta — Clicou Consulta" },
@@ -256,11 +261,30 @@ function Conta() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Boas-vindas (confetes + modais) e/ou já abrir solicitação.
+  // Boas-vindas, histórico pós-Pix ou já abrir solicitação.
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const bemvindo = q.get("bemvindo") === "1";
     const novo = q.get("novo") === "1";
+    const abaQ = q.get("aba");
+    if (abaQ === "historico") {
+      setAba("historico");
+      try {
+        sessionStorage.removeItem("validdoc_ir_historico");
+      } catch {
+        /* ignore */
+      }
+      window.history.replaceState(null, "", "/minha-conta");
+      return;
+    }
+    try {
+      if (sessionStorage.getItem("validdoc_ir_historico") === "1") {
+        sessionStorage.removeItem("validdoc_ir_historico");
+        setAba("historico");
+      }
+    } catch {
+      /* ignore */
+    }
     if (bemvindo) {
       setOnboardingAberto(true);
       if (novo) pendenteNovoAposOnboarding.current = true;

@@ -27,6 +27,8 @@ import {
   MSG_WHATSAPP_EXAMES,
   useSiteConfig,
 } from "@/lib/site-config";
+import { conversaoContatoWhatsApp } from "@/components/site/Rastreamento";
+import { EVT_ABRIR_MENU_WPP } from "@/lib/menu-atendimento-wpp";
 
 /** Cabeçalho clínico do chat (hoje uma médica; depois pode vir do plantão). */
 const MEDICA_CHAT = {
@@ -181,6 +183,12 @@ export function ChatAtendimento({
   const [aberto, setAberto] = useState(embutido);
   const [menuWpp, setMenuWpp] = useState(false);
 
+  useEffect(() => {
+    const abrir = () => setMenuWpp(true);
+    window.addEventListener(EVT_ABRIR_MENU_WPP, abrir);
+    return () => window.removeEventListener(EVT_ABRIR_MENU_WPP, abrir);
+  }, []);
+
   function chamarWhatsappDoutora(texto?: string) {
     abrirWhatsappAtendimento(config, texto);
   }
@@ -281,12 +289,12 @@ export function ChatAtendimento({
       setCepMsg("CEP não encontrado — escolha o estado e a cidade abaixo.");
       return;
     }
-    // CEP preenche cidade e estado sozinhos; rua e bairro vão no endereço do atestado.
+    // CEP preenche só cidade e estado (sem rua/bairro no atestado).
     setCepMsg("");
     setCepValido(formatado);
     setCidadeUfSel(dados.uf);
     setCidadeSel(dados.cidade);
-    setCepRua([dados.logradouro?.trim(), dados.bairro?.trim()].filter(Boolean).join(", "));
+    setCepRua("");
   }
   const fim = useRef<HTMLDivElement>(null);
   const conversaRef = useRef<HTMLDivElement>(null);
@@ -480,10 +488,9 @@ export function ChatAtendimento({
     const v = br || "—";
     falar(v, true);
     const respostas = { ...roteiro.respostas, [pergunta.chave]: v };
-    // O CEP vai no pedido; no atestado o endereço mostra só cidade e estado.
+    // O CEP vai no pedido; cidade/UF no atestado — sem rua/bairro.
     if (pergunta.chave === "cidade" && cepValido) {
       respostas["cep"] = cepValido;
-      if (cepRua) respostas["rua"] = cepRua;
     }
     const proximo = roteiro.passo + 1;
     if (proximo < roteiro.perguntas.length) {
@@ -1266,6 +1273,7 @@ export function ChatAtendimento({
       sub: "Consulta / pronto atendimento geral",
       href: linkWhatsappAtendimento(config, MSG_WHATSAPP_ATENDIMENTO),
       externo: true,
+      conversao: true,
     },
     {
       id: "atestado",
@@ -1273,6 +1281,7 @@ export function ChatAtendimento({
       sub: "Triagem no site · prévia · Pix",
       href: "/solicitar-atestado",
       externo: false,
+      conversao: false,
     },
     {
       id: "encaminhamento",
@@ -1280,6 +1289,7 @@ export function ChatAtendimento({
       sub: "Especialista · WhatsApp",
       href: linkWhatsappAtendimento(config, MSG_WHATSAPP_ENCAMINHAMENTO),
       externo: true,
+      conversao: true,
     },
     {
       id: "exames",
@@ -1287,8 +1297,14 @@ export function ChatAtendimento({
       sub: "Laboratório ou imagem · WhatsApp",
       href: linkWhatsappAtendimento(config, MSG_WHATSAPP_EXAMES),
       externo: true,
+      conversao: true,
     },
   ] as const;
+
+  function aoClicarOpcaoWpp(conversao: boolean) {
+    if (conversao) conversaoContatoWhatsApp(config);
+    setMenuWpp(false);
+  }
 
   // No site: botão verde abre menu (WhatsApp / atestado / exames).
   return (
@@ -1314,7 +1330,7 @@ export function ChatAtendimento({
                       href={item.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      onClick={() => setMenuWpp(false)}
+                      onClick={() => aoClicarOpcaoWpp(item.conversao)}
                       className="block px-4 py-3 text-left transition hover:bg-teal-50"
                     >
                       <p className="text-[13px] font-bold text-foreground">{item.titulo}</p>
@@ -1325,7 +1341,7 @@ export function ChatAtendimento({
                   <li key={item.id}>
                     <Link
                       to={item.href}
-                      onClick={() => setMenuWpp(false)}
+                      onClick={() => aoClicarOpcaoWpp(item.conversao)}
                       className="block px-4 py-3 text-left transition hover:bg-teal-50"
                     >
                       <p className="text-[13px] font-bold text-foreground">{item.titulo}</p>

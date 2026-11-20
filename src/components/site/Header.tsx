@@ -4,11 +4,7 @@ import { Menu, X } from "lucide-react";
 import { capturarRef } from "@/lib/conta-cliente";
 import { BrandLogo } from "@/components/site/BrandLogo";
 import { ehPaginaInstitucional } from "@/lib/pagina-institucional";
-import {
-  linkWhatsappAtendimento,
-  MSG_WHATSAPP_ATENDIMENTO,
-  useSiteConfig,
-} from "@/lib/site-config";
+import { abrirMenuAtendimentoWpp } from "@/lib/menu-atendimento-wpp";
 
 const links = [
   { label: "Como funciona", href: "/#como-funciona" },
@@ -26,11 +22,9 @@ const links = [
  */
 export function Header() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const config = useSiteConfig();
   const home = pathname === "/" || pathname === "";
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const urlWpp = linkWhatsappAtendimento(config, MSG_WHATSAPP_ATENDIMENTO);
 
   useEffect(() => {
     capturarRef();
@@ -91,14 +85,13 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-3">
-          <a
-            href={urlWpp}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={() => abrirMenuAtendimentoWpp()}
             className="hidden rounded-lg bg-primary px-5 py-2.5 text-[15px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 sm:inline-flex"
           >
             Iniciar atendimento
-          </a>
+          </button>
           <button
             onClick={() => setOpen((v) => !v)}
             aria-label="Abrir menu"
@@ -133,15 +126,16 @@ export function Header() {
                 </a>
               ),
             )}
-            <a
-              href={urlWpp}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setOpen(false)}
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                abrirMenuAtendimentoWpp();
+              }}
               className="mt-2 rounded-lg bg-primary px-5 py-2.5 text-center text-[15px] font-semibold text-primary-foreground sm:hidden"
             >
               Iniciar atendimento
-            </a>
+            </button>
           </nav>
         </div>
       )}
