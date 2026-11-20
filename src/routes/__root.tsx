@@ -137,13 +137,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "apple-touch-icon", href: "/icon-192.png" },
     ],
     scripts: [
-      // Google tag (gtag.js) — AW-18581535035 (Tag do Google.txt)
+      // Google tags — GTM + Ads Contato + Ads Visualização de página
+      {
+        async: true,
+        src: "https://www.googletagmanager.com/gtag/js?id=GTM-NRZVKD3Z",
+      },
       {
         async: true,
         src: "https://www.googletagmanager.com/gtag/js?id=AW-18581535035",
       },
       {
-        children: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','AW-18581535035');`,
+        async: true,
+        src: "https://www.googletagmanager.com/gtag/js?id=AW-18565130699",
+      },
+      {
+        children: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','GTM-NRZVKD3Z');gtag('config','AW-18581535035');gtag('config','AW-18565130699');`,
       },
       {
         type: "application/ld+json",

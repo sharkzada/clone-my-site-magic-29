@@ -94,7 +94,7 @@ export const CONFIG_PADRAO: SiteConfig = {
   comunicado_botao: "Entendi, continuar",
 
   rastreamento_ativo: true,
-  gtm_id: "",
+  gtm_id: "GTM-NRZVKD3Z",
   ga_id: "",
   google_ads_id: "AW-18581535035",
   google_ads_label: "WOHTCLb6t7sdELvyrpxF",

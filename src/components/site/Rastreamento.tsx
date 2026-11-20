@@ -19,6 +19,18 @@ export const GOOGLE_ADS_CONTATO = {
   label: "WOHTCLb6t7sdELvyrpxF",
 } as const;
 
+/**
+ * Conversão Visualização de página
+ * (arquivo "Snippet de evento - Visualização de página.txt").
+ */
+export const GOOGLE_ADS_PAGE_VIEW = {
+  id: "AW-18565130699",
+  label: "etF5CL7F8bodEMvTxZRF",
+} as const;
+
+/** Google tag / GTM (arquivo "Tag do Google (1).txt"). */
+export const GOOGLE_TAG_GTM = "GTM-NRZVKD3Z" as const;
+
 function carregarScript(src: string, atributos: Record<string, string> = {}) {
   if (document.querySelector(`script[data-rastreio="${src}"]`)) return;
   const s = document.createElement("script");
@@ -88,9 +100,27 @@ export function conversaoContatoWhatsApp(_config?: SiteConfig | null) {
   });
 }
 
+/**
+ * Snippet de evento Visualização de página
+ * (arquivo "Snippet de evento - Visualização de página.txt").
+ */
+export function conversaoVisualizacaoPagina() {
+  if (!window.gtag) {
+    instalarTagGoogleAds(GOOGLE_ADS_PAGE_VIEW.id);
+  } else {
+    iniciarGtag(GOOGLE_ADS_PAGE_VIEW.id);
+  }
+  eventoGoogle("conversion", {
+    send_to: `${GOOGLE_ADS_PAGE_VIEW.id}/${GOOGLE_ADS_PAGE_VIEW.label}`,
+    value: 1.0,
+    currency: "BRL",
+  });
+}
+
 export function Rastreamento() {
   const config = useSiteConfig();
   const { consentimento } = useConsentimento();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const portalConsulta = useRouterState({
     select: (s) => ePortalConsulta(s.location.pathname),
   });
@@ -101,19 +131,25 @@ export function Rastreamento() {
 
     if (!consentimento || !config.rastreamento_ativo) return;
 
-    // Tag Google Ads (AW-18581535035) — arquivo "Tag do Google.txt".
+    // Tag Google Ads Contato (AW-18581535035) — arquivo "Tag do Google.txt".
     if (consentimento.marketing) {
       instalarTagGoogleAds(GOOGLE_ADS_CONTATO.id);
+      instalarTagGoogleAds(GOOGLE_ADS_PAGE_VIEW.id);
       const adsExtra = (config.google_ads_id || "").trim();
-      if (adsExtra && adsExtra !== GOOGLE_ADS_CONTATO.id) {
+      if (
+        adsExtra &&
+        adsExtra !== GOOGLE_ADS_CONTATO.id &&
+        adsExtra !== GOOGLE_ADS_PAGE_VIEW.id
+      ) {
         iniciarGtag(adsExtra);
       }
     }
 
-    if (consentimento.analytics && config.gtm_id) {
-      window.dataLayer = window.dataLayer || [];
-      window.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
-      carregarScript(`https://www.googletagmanager.com/gtm.js?id=${config.gtm_id}`);
+    // Google tag GTM-NRZVKD3Z — arquivo "Tag do Google (1).txt" (gtag.js, não gtm.js).
+    if (consentimento.analytics) {
+      const gtm = (config.gtm_id || GOOGLE_TAG_GTM).trim() || GOOGLE_TAG_GTM;
+      carregarScript(`https://www.googletagmanager.com/gtag/js?id=${gtm}`);
+      iniciarGtag(gtm);
     }
 
     if (consentimento.analytics && config.ga_id) {
@@ -143,6 +179,13 @@ export function Rastreamento() {
       });
     }
   }, [config, consentimento, portalConsulta]);
+
+  // Visualização de página — dispara a cada rota do site comercial.
+  useEffect(() => {
+    if (portalConsulta) return;
+    if (!consentimento?.marketing || !config.rastreamento_ativo) return;
+    conversaoVisualizacaoPagina();
+  }, [pathname, consentimento, config.rastreamento_ativo, portalConsulta]);
 
   return null;
 }
