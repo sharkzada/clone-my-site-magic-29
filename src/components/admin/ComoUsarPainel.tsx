@@ -29,7 +29,7 @@ const PASSOS: Passo[] = [
     titulo: "1. Chat CRM — atendimento ao vivo",
     texto:
       "Aqui entram os pacientes que pediram atendente. Conversas com “Aguardando” estão na fila: clique em Assumir, responda e finalize quando terminar.",
-    dica: "Os chats com nome [EXEMPLO] são só treino — pode abrir e praticar sem medo.",
+    dica: "Azul = paciente novo na fila. Roxo = chat que você já pegou (some para os outros).",
   },
   {
     Icon: ClipboardList,
@@ -84,15 +84,15 @@ export function ComoUsarPainel({ ehAdmin }: { ehAdmin: boolean }) {
   async function limparEExemplos() {
     if (
       !confirm(
-        "Isso apaga TODOS os chats históricos do admin (mensagens e cobranças do chat).\n\nClientes, usuários, atestados e saques NÃO são apagados.\n\nDepois carrega 3 conversas [EXEMPLO] pra treinar. Continuar?",
+        "Isso apaga TODOS os chats históricos do admin (mensagens e cobranças do chat).\n\nClientes, usuários, atestados e saques NÃO são apagados. Continuar?",
       )
     ) {
       return;
     }
     setLimpando(true);
     try {
-      const r = await limparChatsECarregarExemplos();
-      toast.success(`Chats limpos. ${r.exemplos} exemplos carregados — abra a aba Chat CRM.`);
+      await limparChatsECarregarExemplos();
+      toast.success("Chats limpos. Abra a aba Chat CRM.");
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -111,8 +111,8 @@ export function ComoUsarPainel({ ehAdmin }: { ehAdmin: boolean }) {
             Guia rápido pra equipe
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-teal-50/90">
-            Mesma ideia do tutorial do paciente: passos curtos, linguagem simples. Use os exemplos no
-            Chat CRM pra praticar sem atrapalhar clientes reais.
+            Passos curtos pra equipe: pegar chat (some para os outros), encaminhar se precisar e
+            finalizar ao concluir.
           </p>
         </div>
 
@@ -193,8 +193,7 @@ export function ComoUsarPainel({ ehAdmin }: { ehAdmin: boolean }) {
             <Trash2 className="size-5" /> Preparar painel limpo (só admin)
           </h3>
           <p className="mt-2 text-sm text-amber-900/90">
-            Apaga o histórico de chats antigos e deixa só 3 conversas{" "}
-            <b>[EXEMPLO]</b> autoexplicativas na aba Chat CRM. Contas de clientes, atestados e saques
+            Apaga o histórico de chats antigos da aba Chat CRM. Contas de clientes, atestados e saques
             permanecem.
           </p>
           <ul className="mt-3 space-y-1.5 text-xs text-amber-900/80">
@@ -214,7 +213,7 @@ export function ComoUsarPainel({ ehAdmin }: { ehAdmin: boolean }) {
             className="mt-4 inline-flex items-center gap-2 rounded-full bg-teal-800 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
           >
             {limpando ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-            Limpar chats e carregar exemplos
+            Limpar chats
           </button>
         </div>
       )}

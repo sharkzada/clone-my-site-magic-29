@@ -534,10 +534,13 @@ async function escopoEquipe(context: { supabase: any; userId: string; claims: un
   const db = await clienteAdmin();
   const email = String((context.claims as { email?: string })?.email ?? "").toLowerCase();
   const { data } = await db.from("operadores").select("codigo").eq("email", email).maybeSingle();
+  const meu = ((data?.codigo as string) || "").trim() || null;
+  // Admin com perfil de operador usa o mesmo escopo: só fila livre + os próprios.
+  // Assim, quando outro operador pega o chat, some da lista de todos.
   if (papeis.includes("admin"))
-    return { db, codigo: null as string | null, responsavel: ((data?.codigo as string) || "admin") };
-  if (!data) throw new Error("Seu usuário não está vinculado a um operador.");
-  return { db, codigo: data.codigo as string, responsavel: data.codigo as string };
+    return { db, codigo: meu, responsavel: meu || "admin", ehAdmin: true as const };
+  if (!meu) throw new Error("Seu usuário não está vinculado a um operador.");
+  return { db, codigo: meu, responsavel: meu, ehAdmin: false as const };
 }
 
 export const listarConversas = createServerFn({ method: "POST" })
@@ -553,15 +556,21 @@ export const listarConversas = createServerFn({ method: "POST" })
     const termo = data.busca;
     const buscando = termo.length >= 2;
 
+    // Remove conversas de treino [EXEMPLO] (não entram mais na fila).
+    await db.from("conversas").delete().ilike("nome", "[EXEMPLO]%");
+
     let q = db
       .from("conversas")
       .select("*")
       .order("ultima_mensagem_em", { ascending: false })
       .limit(buscando ? 400 : 200);
-    // Operador vê os próprios chats + os que ainda estão na fila sem responsável.
-    // Na busca, admin (sem codigo) já vê tudo; operador mantém o escopo.
+    // Cada um só vê a fila livre + os chats que ele mesmo pegou.
     if (codigo) q = q.or(`operador_codigo.ilike.${codigo},operador_codigo.is.null`);
-    const { data: conversas } = await q;
+    else q = q.is("operador_codigo", null);
+    const { data: conversasBrutas } = await q;
+    const conversas = (conversasBrutas ?? []).filter(
+      (c) => !String(c.nome ?? "").toUpperCase().startsWith("[EXEMPLO]"),
+    );
 
     // Localiza conversas pelo código/nome do documento ligado (atestado ou encaminhamento).
     const idsAtestadoBusca = new Set<string>();
@@ -596,10 +605,10 @@ export const listarConversas = createServerFn({ method: "POST" })
       }
     } else {
       // Enriquecimento leve: códigos dos docs ligados às conversas da lista.
-      const atIds = (conversas ?? [])
+      const atIds = conversas
         .map((c) => (c as { atestado_id?: string | null }).atestado_id)
         .filter(Boolean) as string[];
-      const encIds = (conversas ?? [])
+      const encIds = conversas
         .map((c) => (c as { encaminhamento_id?: string | null }).encaminhamento_id)
         .filter(Boolean) as string[];
       if (atIds.length) {
@@ -616,7 +625,7 @@ export const listarConversas = createServerFn({ method: "POST" })
       }
     }
 
-    let conversasBase = conversas ?? [];
+    let conversasBase = conversas;
     if (buscando && safe.length >= 2) {
       const t = safe.toLowerCase();
       conversasBase = conversasBase.filter((c) => {
@@ -780,6 +789,86 @@ export const assumirConversa = createServerFn({ method: "POST" })
   });
 
 /** Fecha o atendimento: some da fila ativa; paciente solicita de novo pela conta se precisar. */
+/** Lista operadores ativos para o seletor de encaminhamento de chat. */
+export const listarOperadoresChat = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { db, codigo } = await escopoEquipe(context);
+    const { data } = await db
+      .from("operadores")
+      .select("codigo,nome")
+      .eq("ativo", true)
+      .order("nome", { ascending: true });
+    return ((data ?? []) as { codigo: string; nome: string }[])
+      .filter((o) => o.codigo && (!codigo || o.codigo.toLowerCase() !== codigo.toLowerCase()))
+      .map((o) => ({ codigo: o.codigo, nome: o.nome || o.codigo }));
+  });
+
+/** Passa a conversa para outro operador (some da sua lista e aparece na dele). */
+export const transferirConversa = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { conversaId: string; operadorCodigo: string }) => ({
+    conversaId: String(input.conversaId),
+    operadorCodigo: String(input.operadorCodigo ?? "")
+      .trim()
+      .toLowerCase()
+      .slice(0, 24),
+  }))
+  .handler(async ({ data, context }) => {
+    const { db, codigo, responsavel } = await escopoEquipe(context);
+    if (!data.operadorCodigo) throw new Error("Escolha um operador.");
+    const { data: conversa } = await db.from("conversas").select("*").eq("id", data.conversaId).maybeSingle();
+    if (!conversa) throw new Error("Conversa não encontrada.");
+    if ((conversa as { finalizada_em?: string | null }).finalizada_em) {
+      throw new Error("Atendimento já finalizado.");
+    }
+    const dono = (conversa.operador_codigo as string | null) ?? null;
+    if (dono && codigo && dono.toLowerCase() !== codigo.toLowerCase()) {
+      throw new Error("Só quem está com o chat pode encaminhar.");
+    }
+    if (!dono && !codigo && responsavel === "admin") {
+      // admin sem perfil ainda pode transferir da fila
+    } else if (!dono) {
+      // precisa assumir antes, ou transferimos direto da fila
+    }
+    const { data: alvo } = await db
+      .from("operadores")
+      .select("codigo,nome,ativo")
+      .ilike("codigo", data.operadorCodigo)
+      .maybeSingle();
+    if (!alvo || !(alvo as { ativo?: boolean }).ativo) {
+      throw new Error("Operador de destino não encontrado ou inativo.");
+    }
+    const destCodigo = String(alvo.codigo);
+    const destNome = String(alvo.nome || destCodigo);
+    const agora = new Date().toISOString();
+    const { error } = await db
+      .from("conversas")
+      .update({
+        operador_codigo: destCodigo,
+        aguardando_atendente: false,
+        assumida_em: agora,
+        finalizada_em: null,
+        ultima_mensagem_em: agora,
+      } as never)
+      .eq("id", conversa.id);
+    if (error) throw new Error(error.message);
+    const de = await nomeOperador(db, responsavel);
+    await db.from("mensagens_chat").insert({
+      conversa_id: conversa.id,
+      autor: "equipe",
+      autor_nome: "Sistema",
+      texto: `Conversa encaminhada para ${destNome}${de ? ` por ${de}` : ""}.`,
+    } as never);
+    if (conversa.atestado_id) {
+      await db
+        .from("atestados")
+        .update({ operador_codigo: destCodigo.toLowerCase() } as never)
+        .eq("id", conversa.atestado_id);
+    }
+    return { ok: true };
+  });
+
 export const finalizarConversa = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { conversaId: string }) => ({ conversaId: String(input.conversaId) }))

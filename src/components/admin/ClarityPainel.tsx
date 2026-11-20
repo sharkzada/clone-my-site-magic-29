@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { carregarClarity, type ClarityMetrica } from "@/lib/clarity.functions";
+import { useSiteConfig } from "@/lib/site-config";
 
 const ROTULOS: Record<string, string> = {
   Traffic: "Tráfego",
@@ -95,6 +96,7 @@ function Tabela({ linhas }: { linhas: Record<string, string>[] }) {
 }
 
 export function ClarityPainel() {
+  const config = useSiteConfig();
   const [dias, setDias] = useState(1);
   const [dimensao, setDimensao] = useState("");
   const [metricas, setMetricas] = useState<ClarityMetrica[]>([]);
@@ -130,6 +132,52 @@ export function ClarityPainel() {
 
   return (
     <div className="mt-6 space-y-6">
+      {!config.clarity_id ? (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950">
+          <p className="font-bold">Clarity ainda não está ligado neste site</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-[13px] leading-relaxed">
+            <li>
+              Abra{" "}
+              <a
+                href="https://clarity.microsoft.com"
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold underline"
+              >
+                clarity.microsoft.com
+              </a>{" "}
+              e crie um projeto com o domínio do site.
+            </li>
+            <li>Copie o Project ID (Settings → Overview, ou na URL do projeto).</li>
+            <li>
+              No painel, vá em <b>Site / Integrações</b>, cole em{" "}
+              <b>Microsoft Clarity (Project ID)</b> e salve.
+            </li>
+            <li>
+              Confirme que <b>Rastreamento ativo</b> está ligado. O script só carrega se o visitante
+              aceitar cookies de análise.
+            </li>
+          </ol>
+          <p className="mt-3 text-[12px] text-amber-800">
+            Com o ID salvo, as gravações de tela mostram se o paciente abandona o atestado e cai no
+            chat — ideal pra achar esse erro de fluxo.
+          </p>
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
+          Clarity ativo · projeto <code className="font-mono text-xs">{config.clarity_id}</code>
+          {" · "}
+          <a
+            href={`https://clarity.microsoft.com/projects/view/${config.clarity_id}/dashboard`}
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold underline"
+          >
+            abrir gravações
+          </a>
+        </div>
+      )}
+
       <div className="rounded-2xl bg-background p-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="mr-auto text-lg font-bold">Clarity — desempenho e fricção</h2>

@@ -557,8 +557,10 @@ export function ChatAtendimento({
     ].join("\n");
     setEnviando(true);
     try {
-      await chamar(resumo, true, undefined, personalizado, respostas);
-      falar("Prontinho! ✅ Seu pedido foi registrado. Veja abaixo a prévia do atestado e toque em \"Pagar agora\" para gerar o Pix (QR Code e copia e cola). Assim que o pagamento for confirmado, o original assinado aparece aqui no chat.");
+      // Sem entrar na fila do operador: o paciente só precisa pagar o Pix.
+      // Fila de atendente fica para "Suporte médico" / pedido explícito de ajuda.
+      await chamar(resumo, false, undefined, personalizado, respostas);
+      falar("Prontinho! ✅ Seu pedido foi registrado. Veja abaixo a prévia do atestado e toque em \"Pagar agora\" para gerar o Pix (QR Code e copia e cola). Assim que o pagamento for confirmado, o original assinado aparece aqui no chat. Se precisar de ajuda, use Suporte médico.");
     } catch {
       falar("Não consegui enviar agora. Tente de novo em instantes.");
     } finally {

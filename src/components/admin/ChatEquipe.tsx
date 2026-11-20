@@ -1,6 +1,6 @@
 import { comprimirImagem, lerPdfComoDataUrl } from "@/lib/imagem-chat";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Camera, CheckCheck, Copy, CreditCard, Eye, EyeOff, FileText, MessageCircle, Paperclip, Search, Send } from "lucide-react";
+import { Camera, CheckCheck, Copy, CreditCard, Eye, EyeOff, FileText, Forward, MessageCircle, Paperclip, Search, Send } from "lucide-react";
 import { AvisoNotificacoes } from "@/components/site/AvisoNotificacoes";
 import { AnexoPdfChat } from "@/components/site/AnexoPdfChat";
 import { EditorDocumentoEncaminhamento } from "@/components/admin/EditorDocumentoEncaminhamento";
@@ -8,7 +8,9 @@ import {
   assumirConversa,
   finalizarConversa,
   listarConversas,
+  listarOperadoresChat,
   mensagensEquipe,
+  transferirConversa,
   urgenciaFila,
   type ConversaResumo,
   type DadosPacienteChat,
@@ -46,16 +48,12 @@ function tempoEspera(iso: string | null) {
 }
 
 function classeLinhaFila(c: ConversaResumo, ativa: boolean) {
-  if (ativa) return "bg-teal-50";
+  if (ativa) return "bg-teal-100 ring-1 ring-inset ring-teal-400";
   if (c.finalizada_em) return "opacity-55 hover:bg-slate-50";
-  if (c.aguardando) {
-    const u = urgenciaFila(c.atendente_pedido_em);
-    if (u === "urgente") return "bg-red-50 hover:bg-red-100";
-    if (u === "atencao") return "bg-amber-50 hover:bg-amber-100";
-    return "bg-emerald-50 hover:bg-emerald-100";
-  }
-  if (c.nao_lidas > 0) return "bg-emerald-50 hover:bg-slate-50";
-  return "hover:bg-slate-50";
+  // Novo na fila (ninguém pegou) — azul
+  if (c.aguardando || !c.operador_codigo) return "bg-sky-50 hover:bg-sky-100";
+  // Já peguei / em atendimento — roxo
+  return "bg-violet-50 hover:bg-violet-100";
 }
 
 type FiltroFila = "ativas" | "fila" | "minhas" | "finalizadas";
@@ -81,6 +79,10 @@ export function ChatEquipe() {
   const [dadosPaciente, setDadosPaciente] = useState<DadosPacienteChat | null>(null);
   const [verDados, setVerDados] = useState(false);
   const [copiado, setCopiado] = useState("");
+  const [transferirAberto, setTransferirAberto] = useState(false);
+  const [opsTransferir, setOpsTransferir] = useState<{ codigo: string; nome: string }[]>([]);
+  const [opDestino, setOpDestino] = useState("");
+  const [transferindo, setTransferindo] = useState(false);
   const fim = useRef<HTMLDivElement>(null);
   const fotoRef = useRef<HTMLInputElement>(null);
   const pdfRef = useRef<HTMLInputElement>(null);
@@ -269,6 +271,33 @@ export function ChatEquipe() {
     }
   }
 
+  async function abrirTransferir() {
+    setTransferirAberto(true);
+    setOpDestino("");
+    try {
+      setOpsTransferir(await listarOperadoresChat());
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Não foi possível carregar operadores.");
+      setTransferirAberto(false);
+    }
+  }
+
+  async function confirmarTransferir() {
+    if (!ativa || !opDestino) return;
+    setTransferindo(true);
+    try {
+      await transferirConversa({ data: { conversaId: ativa, operadorCodigo: opDestino } });
+      setTransferirAberto(false);
+      setAtiva(null);
+      setMsgs([]);
+      await recarregarLista();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Não foi possível encaminhar.");
+    } finally {
+      setTransferindo(false);
+    }
+  }
+
   const filtros: { id: FiltroFila; rotulo: string; n?: number }[] = [
     { id: "ativas", rotulo: "Ativas" },
     { id: "fila", rotulo: "Na fila", n: naFila },
@@ -298,13 +327,10 @@ export function ChatEquipe() {
         ))}
         <div className="ml-auto flex flex-wrap gap-3 text-[11px] text-slate-500">
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-[#00a884]" /> Fila
+            <span className="size-2.5 rounded-full bg-sky-400" /> Novo / fila
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-amber-500" /> Atenção
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-red-500" /> Urgente
+            <span className="size-2.5 rounded-full bg-violet-500" /> Comigo
           </span>
         </div>
       </div>
@@ -364,9 +390,14 @@ export function ChatEquipe() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2">
                     <span className="truncate font-semibold text-slate-800">{c.nome}</span>
-                    {c.nome.startsWith("[EXEMPLO]") && (
-                      <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-800">
-                        Treino
+                    {!c.operador_codigo && !c.finalizada_em && (
+                      <span className="shrink-0 rounded-full bg-sky-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-sky-800">
+                        Novo
+                      </span>
+                    )}
+                    {c.operador_codigo && !c.finalizada_em && !c.aguardando && (
+                      <span className="shrink-0 rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-violet-800">
+                        Meu
                       </span>
                     )}
                     <span className="ml-auto shrink-0 text-[10px] text-slate-400">
@@ -452,6 +483,15 @@ export function ChatEquipe() {
                     Pegar chat
                   </button>
                 )}
+                {(atual.operador_codigo || atual.aguardando) && !atual.finalizada_em && (
+                  <button
+                    type="button"
+                    onClick={() => void abrirTransferir()}
+                    className="inline-flex items-center gap-1 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    <Forward className="size-3.5" /> Encaminhar
+                  </button>
+                )}
                 {atual.operador_codigo && !atual.finalizada_em && (
                   <>
                     <button
@@ -472,6 +512,49 @@ export function ChatEquipe() {
                   </>
                 )}
               </div>
+
+              {transferirAberto && (
+                <div className="shrink-0 border-b border-slate-200 bg-violet-50 px-3 py-3">
+                  <p className="text-xs font-semibold text-slate-800">Encaminhar conversa</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    Escolha o operador. O chat some da sua lista e aparece na dele.
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <select
+                      value={opDestino}
+                      onChange={(e) => setOpDestino(e.target.value)}
+                      className="min-w-[200px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    >
+                      <option value="">Selecione o operador…</option>
+                      {opsTransferir.map((o) => (
+                        <option key={o.codigo} value={o.codigo}>
+                          {o.nome} ({o.codigo})
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={!opDestino || transferindo}
+                      onClick={() => void confirmarTransferir()}
+                      className="rounded-full bg-violet-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+                    >
+                      {transferindo ? "Enviando…" : "Enviar"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTransferirAberto(false)}
+                      className="rounded-full border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                  {opsTransferir.length === 0 && (
+                    <p className="mt-2 text-[11px] text-amber-700">
+                      Nenhum outro operador ativo cadastrado.
+                    </p>
+                  )}
+                </div>
+              )}
 
               {verDados && (
                 <div className="shrink-0 border-b border-slate-200 bg-white px-3 py-3">
