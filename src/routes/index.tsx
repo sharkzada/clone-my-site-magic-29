@@ -282,15 +282,26 @@ function Home() {
 
               <div className="mt-9 flex flex-wrap items-center gap-8">
                 <div>
-                  <button
-                    type="button"
-                    onClick={() => abrirMenuAtendimentoWpp()}
-                    className="inline-flex items-center gap-2 rounded-lg bg-primary px-7 py-4 text-[16px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-                  >
-                    Iniciar atendimento <ArrowRight className="size-4" />
-                  </button>
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={() => abrirMenuAtendimentoWpp()}
+                      className="inline-flex items-center gap-2 rounded-lg bg-primary px-7 py-4 text-[16px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                    >
+                      Iniciar atendimento <ArrowRight className="size-4" />
+                    </button>
+                    <Link
+                      to="/auth"
+                      className="inline-flex items-center gap-2 rounded-lg border border-deep-foreground/30 bg-deep-foreground/5 px-7 py-4 text-[16px] font-semibold text-deep-foreground transition-opacity hover:opacity-90"
+                    >
+                      Criar conta grátis
+                    </Link>
+                  </div>
                   <p className="mt-3 text-[13px] text-deep-foreground/60">
-                    Consulta online · CRM ativo · retorno organizado
+                    Consulta online · CRM ativo ·{" "}
+                    <Link to="/afiliados" className="underline decoration-gold/60 underline-offset-2">
+                      indique e ganhe
+                    </Link>
                   </p>
                 </div>
 

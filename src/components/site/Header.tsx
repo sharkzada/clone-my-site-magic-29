@@ -9,6 +9,7 @@ import { abrirMenuAtendimentoWpp } from "@/lib/menu-atendimento-wpp";
 const links = [
   { label: "Como funciona", href: "/#como-funciona" },
   { label: "Guia de uso", href: "/guia", rota: true },
+  { label: "Afiliados", href: "/afiliados", rota: true },
   { label: "Saúde & bem-estar", href: "/blog", rota: true },
   { label: "Diferenciais", href: "/#diferenciais" },
   { label: "Opiniões", href: "/#opinioes" },
@@ -41,9 +42,10 @@ export function Header() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  if (!home || ehPaginaInstitucional(pathname)) return null;
+  const paginaMarketing = home || pathname === "/afiliados";
+  if (!paginaMarketing || ehPaginaInstitucional(pathname)) return null;
 
-  const solid = scrolled || open;
+  const solid = scrolled || open || pathname === "/afiliados";
 
   return (
     <header
@@ -84,7 +86,17 @@ export function Header() {
           )}
         </nav>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <Link
+            to="/auth"
+            className={`hidden rounded-lg px-4 py-2.5 text-[15px] font-semibold transition-opacity hover:opacity-80 sm:inline-flex ${
+              solid
+                ? "border border-border text-foreground"
+                : "border border-deep-foreground/25 text-deep-foreground"
+            }`}
+          >
+            Criar conta
+          </Link>
           <button
             type="button"
             onClick={() => abrirMenuAtendimentoWpp()}
@@ -126,6 +138,13 @@ export function Header() {
                 </a>
               ),
             )}
+            <Link
+              to="/auth"
+              onClick={() => setOpen(false)}
+              className="mt-2 rounded-lg border border-border px-5 py-2.5 text-center text-[15px] font-semibold text-foreground sm:hidden"
+            >
+              Criar conta
+            </Link>
             <button
               type="button"
               onClick={() => {

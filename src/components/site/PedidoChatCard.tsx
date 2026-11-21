@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { meuAtestado } from "@/lib/clientes.functions";
 import { AtestadoDocumento, type DadosAtestado } from "@/components/atestado/AtestadoDocumento";
 import { AtestadoAcoes } from "./AtestadoContaItem";
@@ -24,6 +24,8 @@ export function PedidoChatCard({
   onEncaminhamento?: () => void;
   onIncorreto?: () => void;
 }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const acoesRef = useRef<HTMLDivElement>(null);
   const [conferido, setConferido] = useState(false);
   const chavePrevia = `previa-conferida-${codigo}`;
   const [previaOk, setPreviaOk] = useState<"ok" | "erro" | null>(null);
@@ -82,6 +84,34 @@ export function PedidoChatCard({
 
   useEffect(() => { void carregar(); }, [carregar, pago]);
 
+  // Quando a prévia carrega, rola o chat até os botões de conferir / pagar.
+  useEffect(() => {
+    if (!doc || pagoAtual) return;
+    const rolar = () => {
+      const alvo = acoesRef.current ?? rootRef.current;
+      alvo?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+      // Garante que o fim do card (Conferir) fique na área visível do scroll pai.
+      const scroller = rootRef.current?.closest("[data-chat-scroll]") as HTMLElement | null;
+      if (scroller && rootRef.current) {
+        const pad = 24;
+        const bottom = rootRef.current.offsetTop + rootRef.current.offsetHeight;
+        const visivel = scroller.scrollTop + scroller.clientHeight;
+        if (bottom + pad > visivel) {
+          scroller.scrollTo({ top: bottom - scroller.clientHeight + pad, behavior: "smooth" });
+        }
+      }
+    };
+    rolar();
+    const t1 = window.setTimeout(rolar, 350);
+    const t2 = window.setTimeout(rolar, 900);
+    const t3 = window.setTimeout(rolar, 1600);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
+    };
+  }, [doc, codigo, pagoAtual]);
+
   // Enquanto não pagou, confere o status a cada 3s para virar verde na hora.
   useEffect(() => {
     if (!logado || pagoAtual) return;
@@ -97,7 +127,10 @@ export function PedidoChatCard({
   }, [logado, pagoAtual, carregar]);
 
   return (
-    <div className="mr-6 space-y-2 rounded-2xl border border-primary/30 bg-background p-3 text-sm shadow-sm">
+    <div
+      ref={rootRef}
+      className="mr-6 space-y-2 rounded-2xl border border-primary/30 bg-background p-3 text-sm shadow-sm"
+    >
       <div className="flex items-center justify-between gap-2">
         <p className="font-semibold">
           {pagoAtual ? "✅ Pagamento confirmado! Aqui está o seu atestado original." : "📄 Prévia do seu atestado"}
@@ -128,7 +161,7 @@ export function PedidoChatCard({
               <AtestadoDocumento dados={doc.dados} previa validado={false} marcaDagua {...(doc.modelo ? { modelo: doc.modelo } : {})} />
             </div>
             {previaOk === null ? (
-              <div className="space-y-2 rounded-xl bg-muted p-2.5">
+              <div ref={acoesRef} className="space-y-2 rounded-xl bg-muted p-2.5">
                 <p className="text-xs font-semibold">🔎 Confira nome, datas e dias. Está tudo certo?</p>
                 <div className="flex flex-wrap gap-2">
                   <button onClick={() => marcarPrevia("ok")} className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">

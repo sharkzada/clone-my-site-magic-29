@@ -25,6 +25,7 @@ import {
   MSG_WHATSAPP_ATENDIMENTO,
   MSG_WHATSAPP_ENCAMINHAMENTO,
   MSG_WHATSAPP_EXAMES,
+  usePrecosDias,
   useSiteConfig,
 } from "@/lib/site-config";
 import { conversaoContatoWhatsApp } from "@/components/site/Rastreamento";
@@ -124,7 +125,7 @@ const PERGUNTAS_BASE: Pergunta[] = [
   { chave: "sintomas", rotulo: "Sintomas", texto: "Quais sintomas você está sentindo? Toque em todos que tiver e depois em \"Pronto\".", opcoes: ["Febre", "Náusea", "Diarreia", "Tosse sem catarro", "Tosse com catarro", "Mal-estar", "Fadiga", "Pressão arterial elevada", "O corpo não pode se mover livremente", "Evento estressante na vida", "Distúrbio do sono"], multi: true },
   { chave: "detalhes", rotulo: "Detalhes", texto: "Quer contar mais algum detalhe? Pode escrever abaixo.", pular: true },
   { chave: "inicio", rotulo: "Início dos sintomas", texto: "Quando os sintomas começaram?", opcoes: ["Hoje", "Ontem", "Há 2 dias", "Há 3 dias ou mais"] },
-  { chave: "dias", rotulo: "Dias de afastamento", texto: "De quantos dias de afastamento você precisa?", opcoes: ["1", "2", "3", "5", "7", "10", "14", "15"] },
+  { chave: "dias", rotulo: "Dias de afastamento", texto: "De quantos dias de afastamento você precisa? O valor da consulta aparece em cada opção 👇", opcoes: ["1", "2", "3", "5", "7", "10", "14", "15"] },
   { chave: "hospital", rotulo: "Hospital/unidade", texto: "Tem preferência de hospital ou unidade? Escolha abaixo ou pule.", opcoes: HOSPITAIS.map((h) => h.rotulo), pular: true },
   { chave: "nome", rotulo: "Nome completo", texto: "Qual o seu nome completo?" },
   { chave: "cpf", rotulo: "CPF", texto: "Qual o seu CPF?" },
@@ -180,6 +181,7 @@ export function ChatAtendimento({
 }) {
   const caminho = useRouterState({ select: (s) => s.location.pathname });
   const config = useSiteConfig();
+  const precosDias = usePrecosDias();
   const [aberto, setAberto] = useState(embutido);
   const [menuWpp, setMenuWpp] = useState(false);
 
@@ -478,16 +480,30 @@ export function ChatAtendimento({
     return valor;
   }
 
+  function formatarPreco(preco: number) {
+    return `R$ ${preco.toFixed(2).replace(".", ",")}`;
+  }
+
   async function responder(valor: string) {
     if (!roteiro || !pergunta) return;
     // A data de nascimento chega em AAAA-MM-DD do seletor; mostra como DD/MM/AAAA.
-    const br =
+    let br =
       pergunta.chave === "nascimento"
         ? valor.trim().replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1")
         : valor.trim();
+    // Dias: grava só o número (backend), mas mostra o preço na bolha.
+    let gravar = br || "—";
+    if (pergunta.chave === "dias") {
+      const n = Math.min(30, Math.max(1, parseInt(br, 10) || 1));
+      gravar = String(n);
+      const preco = precosDias.find((p) => p.dias === n)?.preco;
+      br = preco != null
+        ? `${n} ${n === 1 ? "dia" : "dias"} — ${formatarPreco(preco)}`
+        : `${n} ${n === 1 ? "dia" : "dias"}`;
+    }
     const v = br || "—";
     falar(v, true);
-    const respostas = { ...roteiro.respostas, [pergunta.chave]: v };
+    const respostas = { ...roteiro.respostas, [pergunta.chave]: pergunta.chave === "dias" ? gravar : v };
     // O CEP vai no pedido; cidade/UF no atestado — sem rua/bairro.
     if (pergunta.chave === "cidade" && cepValido) {
       respostas["cep"] = cepValido;
@@ -685,13 +701,21 @@ export function ChatAtendimento({
     };
   }, [aberto, embutido, chamar, logado]);
 
-  // Mantém a pergunta atual visível sem mover a página inteira para baixo.
+  // Mantém a pergunta atual / prévia do pedido visível (rola o chat sozinho).
   useEffect(() => {
     const conversa = conversaRef.current;
     if (!conversa) return;
-    const id = requestAnimationFrame(() => conversa.scrollTo({ top: conversa.scrollHeight, behavior: "smooth" }));
-    return () => cancelAnimationFrame(id);
-  }, [msgs.length, bot.length, aberto, roteiro?.passo]);
+    const rolar = () => conversa.scrollTo({ top: conversa.scrollHeight, behavior: "smooth" });
+    const id = requestAnimationFrame(rolar);
+    // Prévia do atestado demora a montar o PDF visual — reforça o scroll.
+    const t1 = window.setTimeout(rolar, 400);
+    const t2 = window.setTimeout(rolar, 1000);
+    return () => {
+      cancelAnimationFrame(id);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [msgs.length, bot.length, aberto, roteiro?.passo, pedido?.codigo, encaminhamento?.codigo]);
 
   // Saiu da pergunta de cidade/UF: limpa o campo de CEP e os selects.
   useEffect(() => {
@@ -824,6 +848,7 @@ export function ChatAtendimento({
       >
         <div
           ref={conversaRef}
+          data-chat-scroll
           className="h-full touch-pan-y space-y-1.5 overflow-y-auto px-3 py-3"
         >
         <div className={`mx-auto w-fit rounded-lg px-3 py-1 text-center text-[11px] ${t.aviso}`}>
@@ -1090,22 +1115,53 @@ export function ChatAtendimento({
               </div>
             </div>
           )}
-          {pergunta.opcoes?.map((o) => {
-            const sel = roteiro!.selecionados.includes(o);
-            return (
-              <button
-                key={o}
-                onClick={() =>
-                  pergunta.multi
-                    ? setRoteiro({ ...roteiro!, selecionados: sel ? roteiro!.selecionados.filter((x) => x !== o) : [...roteiro!.selecionados, o] })
-                    : void responder(o)
-                }
-                className={`rounded-full border px-4 py-2.5 text-sm font-semibold ${sel ? t.chipOn : t.chipOff}`}
-              >
-                {o}
-              </button>
-            );
-          })}
+          {pergunta.chave === "dias" ? (
+            <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
+              {(precosDias.length > 0
+                ? precosDias
+                : (pergunta.opcoes ?? []).map((d, i) => ({
+                    id: `f-${d}`,
+                    dias: Number(d),
+                    preco: 39.9,
+                    rotulo: "",
+                    destaque: false,
+                    ordem: i + 1,
+                    visivel: true,
+                  }))
+              ).map((o) => (
+                <button
+                  key={o.id ?? o.dias}
+                  type="button"
+                  onClick={() => void responder(String(o.dias))}
+                  className={`rounded-2xl border px-2.5 py-3 text-center transition-colors ${t.chipOff}`}
+                >
+                  <span className="block text-sm font-semibold">
+                    {o.dias} {o.dias === 1 ? "dia" : "dias"}
+                  </span>
+                  <span className="mt-0.5 block text-xs font-bold opacity-90">
+                    {formatarPreco(o.preco)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            pergunta.opcoes?.map((o) => {
+              const sel = roteiro!.selecionados.includes(o);
+              return (
+                <button
+                  key={o}
+                  onClick={() =>
+                    pergunta.multi
+                      ? setRoteiro({ ...roteiro!, selecionados: sel ? roteiro!.selecionados.filter((x) => x !== o) : [...roteiro!.selecionados, o] })
+                      : void responder(o)
+                  }
+                  className={`rounded-full border px-4 py-2.5 text-sm font-semibold ${sel ? t.chipOn : t.chipOff}`}
+                >
+                  {o}
+                </button>
+              );
+            })
+          )}
           {pergunta.pular && (
             <button onClick={() => void responder("—")} className={`rounded-full border px-4 py-2.5 text-sm ${t.btnTer} ${t.btnMuted}`}>
               Pular
@@ -1143,7 +1199,7 @@ export function ChatAtendimento({
         </div>
       ) : (
         <>
-      {(canal === "atestado" || canal === "encaminhamento") && !roteiro && (
+      {(canal === "atestado" || canal === "encaminhamento") && !roteiro && !(pedido && pedido.codigo !== ocultarPedido) && (
         <div className={`space-y-1.5 border-t px-2 pt-2 pb-1 ${t.acaoBox}`}>
           <button
             type="button"
