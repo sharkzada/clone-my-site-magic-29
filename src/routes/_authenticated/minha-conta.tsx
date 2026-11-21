@@ -40,6 +40,12 @@ import { listarMeusCupons, resgatarCupom, type MeuCupom } from "@/lib/cupons.fun
 import { OnboardingBoasVindas } from "@/components/site/OnboardingBoasVindas";
 import { BrandLogo, MARCA } from "@/components/site/BrandLogo";
 import { abrirWhatsappAtendimento, useSiteConfig } from "@/lib/site-config";
+import {
+  ABAS_HISTORICO_DOC,
+  documentoPertenceAbaHistorico,
+  rotuloListaDocumento,
+  type AbaHistoricoChave,
+} from "@/lib/tipos-documento-atestado";
 
 export const Route = createFileRoute("/_authenticated/minha-conta")({
   validateSearch: (s: Record<string, unknown>): { aba?: string; bemvindo?: string; novo?: string } => ({
@@ -111,6 +117,7 @@ function Conta() {
   const [iniciarChatTick, setIniciarChatTick] = useState(0);
   const [iniciarChatTipo, setIniciarChatTipo] = useState<"padrao" | "encaminhamento" | "suporte_medico">("padrao");
   const [onboardingAberto, setOnboardingAberto] = useState(false);
+  const [abaDocs, setAbaDocs] = useState<AbaHistoricoChave>("hist-todos");
   const pendenteNovoAposOnboarding = useRef(false);
 
   function novoAtestado() {
@@ -504,8 +511,8 @@ function Conta() {
           <section className="rounded-2xl bg-white p-4 shadow-sm">
             <h2 className="text-base font-bold">Meus documentos</h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Atestados, declarações, receitas, exames, laudos e relatórios — pague e baixe o PDF
-              aqui. O QR só valida depois que o documento estiver liberado.
+              Separe por tipo — pague e baixe o PDF aqui. O QR só valida depois que o documento
+              estiver liberado.
             </p>
             {conta.atestados.length === 0 ? (
               <div className="mt-3 rounded-xl bg-slate-50 p-4 text-center">
@@ -518,33 +525,84 @@ function Conta() {
                 </BotaoNovoAtestado>
               </div>
             ) : (
-              <ul className="mt-2 divide-y divide-slate-100">
-                {conta.atestados.map((a) => (
-                  <li key={a.codigo} className="flex flex-wrap items-center gap-2 py-3 text-sm">
-                    <div className="mr-auto min-w-0">
-                      <p className="text-xs font-bold uppercase text-teal-800">
-                        {a.problema?.trim() || "Atestado médico"}
-                      </p>
-                      <p className="font-mono text-[11px] font-bold text-slate-700">{a.codigo}</p>
-                      <p className="text-[11px] text-slate-500">
-                        {new Date(a.created_at).toLocaleDateString("pt-BR")} · {a.dias} dia(s) ·{" "}
-                        {brl(a.valor)}
-                        {a.status === "validado" ? " · Validado" : " · Aguardando validação"}
-                      </p>
-                    </div>
-                    {a.pagamento_status === "pago" ? (
-                      <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
-                        Pago
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                        Aguardando Pix
-                      </span>
-                    )}
-                    <AtestadoAcoes codigo={a.codigo} pago={a.pagamento_status === "pago"} onPago={carregar} />
-                  </li>
-                ))}
-              </ul>
+              <>
+                <div className="-mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {ABAS_HISTORICO_DOC.map((tab) => {
+                    const qtd = conta.atestados.filter((a) =>
+                      documentoPertenceAbaHistorico(a.problema, tab.chave),
+                    ).length;
+                    const ativa = abaDocs === tab.chave;
+                    const rotuloCurto =
+                      tab.chave === "hist-todos"
+                        ? "Todos"
+                        : tab.chave === "hist-exame"
+                          ? "Exames"
+                          : tab.rotulo;
+                    return (
+                      <button
+                        key={tab.chave}
+                        type="button"
+                        onClick={() => setAbaDocs(tab.chave)}
+                        className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                          ativa
+                            ? "bg-teal-700 text-white"
+                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                        }`}
+                      >
+                        {rotuloCurto}
+                        <span
+                          className={`ml-1.5 tabular-nums ${ativa ? "text-white/80" : "text-slate-400"}`}
+                        >
+                          {qtd}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {(() => {
+                  const filtrados = conta.atestados.filter((a) =>
+                    documentoPertenceAbaHistorico(a.problema, abaDocs),
+                  );
+                  if (filtrados.length === 0) {
+                    return (
+                      <div className="mt-3 rounded-xl bg-slate-50 p-4 text-center">
+                        <p className="text-sm text-slate-500">
+                          Nenhum documento neste tipo ainda.
+                        </p>
+                      </div>
+                    );
+                  }
+                  return (
+                    <ul className="mt-1 divide-y divide-slate-100">
+                      {filtrados.map((a) => (
+                        <li key={a.codigo} className="flex flex-wrap items-center gap-2 py-3 text-sm">
+                          <div className="mr-auto min-w-0">
+                            <p className="text-xs font-bold uppercase text-teal-800">
+                              {rotuloListaDocumento(a.problema)}
+                            </p>
+                            <p className="font-mono text-[11px] font-bold text-slate-700">{a.codigo}</p>
+                            <p className="text-[11px] text-slate-500">
+                              {new Date(a.created_at).toLocaleDateString("pt-BR")} · {a.dias} dia(s) ·{" "}
+                              {brl(a.valor)}
+                              {a.status === "validado" ? " · Validado" : " · Aguardando validação"}
+                            </p>
+                          </div>
+                          {a.pagamento_status === "pago" ? (
+                            <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                              Pago
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                              Aguardando Pix
+                            </span>
+                          )}
+                          <AtestadoAcoes codigo={a.codigo} pago={a.pagamento_status === "pago"} onPago={carregar} />
+                        </li>
+                      ))}
+                    </ul>
+                  );
+                })()}
+              </>
             )}
           </section>
         )}

@@ -167,3 +167,34 @@ export function rotuloCampoDias(tituloOuProblema: string | null | undefined): st
   if (p === "PEDIDO DE EXAME") return "Validade";
   return "Período";
 }
+
+/** Tipos personalizados que não entram na aba “Atestados” (site / ATESTADO MÉDICO). */
+export const TIPOS_DOC_NAO_ATESTADO = [
+  "DECLARAÇÃO DE COMPARECIMENTO",
+  "ATESTADO DE ACOMPANHAMENTO",
+  "RECEITA MÉDICA",
+  "PEDIDO DE EXAME",
+  "LAUDO MÉDICO",
+  "RELATÓRIO MÉDICO",
+] as const;
+
+/** Filtra documento do histórico do paciente conforme a aba (mesmo critério do painel). */
+export function documentoPertenceAbaHistorico(
+  problema: string | null | undefined,
+  chaveAba: AbaHistoricoChave,
+): boolean {
+  const aba = abaHistoricoPorChave(chaveAba);
+  if (!aba || !aba.tipo) return true;
+  const p = principalTipoDocumento(problema);
+  if (aba.tipo === "__atestado__") {
+    return !(TIPOS_DOC_NAO_ATESTADO as readonly string[]).includes(p);
+  }
+  return p === aba.tipo;
+}
+
+/** Título amigável na lista do paciente (tipo oficial ou condição clínica). */
+export function rotuloListaDocumento(problema: string | null | undefined): string {
+  const p = principalTipoDocumento(problema);
+  if ((TIPOS_DOC_ATESTADO as readonly string[]).includes(p)) return rotuloTipoDocumento(p);
+  return (problema?.trim() || "Atestado médico");
+}
