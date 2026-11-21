@@ -730,14 +730,21 @@ function Conta() {
 
 function CuponsSecao() {
   const [lista, setLista] = useState<MeuCupom[]>([]);
+  const [pctConta, setPctConta] = useState(0);
   const [codigo, setCodigo] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
   function carregar() {
     void listarMeusCupons()
-      .then(setLista)
-      .catch(() => setLista([]));
+      .then((r) => {
+        setLista(r.itens);
+        setPctConta(r.percentualConta);
+      })
+      .catch(() => {
+        setLista([]);
+        setPctConta(0);
+      });
   }
 
   useEffect(carregar, []);
@@ -748,9 +755,11 @@ function CuponsSecao() {
     setMsg("");
     try {
       const r = await resgatarCupom({ data: { codigo } });
-      toast.success(`Cupom ${r.codigo} resgatado: ${r.percentual}% OFF`);
+      toast.success(`+${r.percentual}% OFF · total na conta: ${r.percentualConta}%`);
       setCodigo("");
-      setMsg(`Pronto! ${r.percentual}% de desconto guardado — use no pagamento do pedido.`);
+      setMsg(
+        `Cupom ${r.codigo} somado! Seu desconto na conta é ${r.percentualConta}% — vale em qualquer compra.`,
+      );
       carregar();
     } catch (err) {
       setMsg((err as Error).message);
@@ -762,13 +771,22 @@ function CuponsSecao() {
 
   return (
     <section className="space-y-3">
+      {pctConta > 0 && (
+        <div className="rounded-2xl border border-teal-200 bg-teal-50 p-4 shadow-sm">
+          <p className="text-[10px] font-bold tracking-widest text-teal-700">SEU DESCONTO</p>
+          <p className="mt-1 text-3xl font-extrabold text-teal-800">{pctConta}% OFF</p>
+          <p className="mt-1 text-xs text-teal-800/80">
+            Soma dos cupons resgatados — aplicado automaticamente em qualquer pedido do app.
+          </p>
+        </div>
+      )}
+
       <div className="rounded-2xl bg-white p-4 shadow-sm">
         <h2 className="flex items-center gap-2 text-base font-bold">
-          <Ticket className="size-5 text-teal-700" /> Resgatar cupom
+          <Ticket className="size-5 text-teal-700" /> Adicionar cupom
         </h2>
         <p className="mt-1 text-sm text-slate-500">
-          Digite o código que você recebeu (WhatsApp, aviso ou promoção) e ganhe % de desconto no
-          próximo pagamento.
+          Digite o código que o admin gerou. O % entra na sua conta e soma com os outros cupons.
         </p>
         <form onSubmit={(e) => void resgatar(e)} className="mt-3 flex gap-2">
           <input
@@ -782,16 +800,16 @@ function CuponsSecao() {
             disabled={busy || !codigo.trim()}
             className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
           >
-            {busy ? <Loader2 className="size-4 animate-spin" /> : "Resgatar"}
+            {busy ? <Loader2 className="size-4 animate-spin" /> : "Adicionar"}
           </button>
         </form>
         {msg && <p className="mt-2 text-xs text-teal-800">{msg}</p>}
       </div>
 
       <div className="rounded-2xl bg-white p-4 shadow-sm">
-        <h3 className="text-sm font-bold">Meus cupons</h3>
+        <h3 className="text-sm font-bold">Cupons na conta</h3>
         {lista.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">Nenhum cupom resgatado ainda.</p>
+          <p className="mt-2 text-sm text-slate-500">Nenhum cupom ainda. Peça um código à equipe.</p>
         ) : (
           <ul className="mt-2 divide-y divide-slate-100">
             {lista.map((c) => (
@@ -803,20 +821,16 @@ function CuponsSecao() {
                   <p className="font-mono text-xs font-bold tracking-wide">{c.codigo}</p>
                   <p className="text-[11px] text-slate-500">
                     {c.titulo || "Desconto"}
-                    {c.disponivel
-                      ? " · disponível no pagamento"
-                      : c.usado_em
-                        ? ` · usado em ${c.pedido_codigo ?? "pedido"}`
-                        : " · indisponível"}
+                    {c.disponivel ? " · ativo na conta" : " · indisponível"}
                   </p>
                 </div>
                 {c.disponivel ? (
                   <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
-                    Pronto
+                    Ativo
                   </span>
                 ) : (
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">
-                    Usado
+                    Off
                   </span>
                 )}
               </li>

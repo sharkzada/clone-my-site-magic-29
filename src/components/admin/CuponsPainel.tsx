@@ -75,7 +75,7 @@ export function CuponsPainel() {
         data: {
           titulo: c.titulo || `🎉 Cupom ${c.percentual}% OFF`,
           descricao:
-            `Use o código ${c.codigo} na aba Cupons da sua conta (ou no pagamento) e ganhe ${c.percentual}% de desconto no pedido.` +
+            `Use o código ${c.codigo} em Minha conta → Cupons. O ${c.percentual}% entra na sua conta e soma com outros cupons — vale em qualquer compra.` +
             validade +
             `\n\nCódigo: ${c.codigo}`,
         },

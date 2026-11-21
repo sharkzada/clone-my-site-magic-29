@@ -57,9 +57,9 @@ const PASSOS: Passo[] = [
   },
   {
     Icon: Ticket,
-    titulo: "6. Cupons — desconto %",
+    titulo: "6. Cupons — desconto % na conta",
     texto:
-      "Gere um código com % de desconto, copie pra mandar no WhatsApp ou publique nos Avisos em datas comemorativas. O paciente resgata na conta e usa no Pix.",
+      "Gere um código com % de desconto e mande no WhatsApp ou Avisos. O paciente adiciona em Minha conta → Cupons: o % soma na conta (ex.: 5%+5%=10%) e aplica sozinho em qualquer compra.",
   },
   {
     Icon: Wallet,

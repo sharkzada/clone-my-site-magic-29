@@ -379,6 +379,7 @@ export type Database = {
         Row: {
           codigo_indicacao: string
           created_at: string
+          desconto_cupom_pct: number
           email: string | null
           indicado_por: string | null
           nome: string | null
@@ -390,6 +391,7 @@ export type Database = {
         Insert: {
           codigo_indicacao: string
           created_at?: string
+          desconto_cupom_pct?: number
           email?: string | null
           indicado_por?: string | null
           nome?: string | null
@@ -401,6 +403,7 @@ export type Database = {
         Update: {
           codigo_indicacao?: string
           created_at?: string
+          desconto_cupom_pct?: number
           email?: string | null
           indicado_por?: string | null
           nome?: string | null

@@ -28,7 +28,7 @@ import {
 } from "@/lib/atestados.functions";
 import { gerarPix, statusPagamento } from "@/lib/pagamentos.functions";
 import { aplicarCredito, minhaConta, vincularAtestado } from "@/lib/clientes.functions";
-import { aplicarCupomPedido } from "@/lib/cupons.functions";
+import { aplicarCupomPedido, descontoPercentualConta } from "@/lib/cupons.functions";
 import { prepararContaCliente } from "@/lib/conta-cliente";
 import { liberarContaAposPagamento } from "@/lib/liberar-conta-atestado.functions";
 import { sugerirCid } from "@/lib/cid";
@@ -214,6 +214,7 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
   const [cupomCodigo, setCupomCodigo] = useState("");
   const [cupomMsg, setCupomMsg] = useState("");
   const [mostrarCampoCupom, setMostrarCampoCupom] = useState(false);
+  const [pctCupomConta, setPctCupomConta] = useState(0);
 
   // Após Pix confirmado: gera senha (ou só redireciona se já estiver logado).
   useEffect(() => {
@@ -253,13 +254,17 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
       }
       setEscolhaConta("conta");
       try {
-        const conta = await minhaConta();
+        const [conta, cup] = await Promise.all([
+          minhaConta(),
+          descontoPercentualConta().catch(() => ({ percentual: 0 })),
+        ]);
         if (conta && ativo) {
           setSaldoConta(conta.saldo);
           setMinimoConta(conta.minimo);
           if (conta.nome) setNome((n) => n || conta.nome || "");
           if (conta.email) setEmail((e) => e || conta.email || "");
         }
+        if (ativo) setPctCupomConta(cup.percentual);
       } catch {
         /* ignore */
       }
@@ -388,18 +393,25 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
         /* não bloqueia o pagamento */
       }
       try {
-        if (logado && cupomCodigo.trim()) {
+        if (logado && (pctCupomConta > 0 || cupomCodigo.trim())) {
           try {
             const r = await aplicarCupomPedido({
-              data: { pedidoCodigo: codigoFinal, cupomCodigo: cupomCodigo.trim() },
+              data: {
+                pedidoCodigo: codigoFinal,
+                ...(cupomCodigo.trim() ? { cupomCodigo: cupomCodigo.trim() } : {}),
+              },
             });
-            setCupomMsg(`Cupom ${r.codigo}: −${r.percentual}% (−R$ ${r.desconto.toFixed(2).replace(".", ",")})`);
+            setCupomMsg(`${r.percentual}% OFF (−R$ ${r.desconto.toFixed(2).replace(".", ",")})`);
             setDescontoAplicado((d) => d + r.desconto);
+            setPctCupomConta(r.percentual);
           } catch (e) {
-            setCupomMsg((e as Error).message);
-            setErroEnvio((e as Error).message);
-            setEnviando(false);
-            return;
+            // Sem cupom na conta e sem código: segue o Pix normal.
+            if (cupomCodigo.trim()) {
+              setCupomMsg((e as Error).message);
+              setErroEnvio((e as Error).message);
+              setEnviando(false);
+              return;
+            }
           }
         }
         if (logado && usarCredito && descontoAplicado === 0) {
@@ -998,10 +1010,24 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
 
               {!pix && (
                 <div className="space-y-3 rounded-xl border border-border px-4 py-4">
-                  <p className="text-sm font-semibold">Quer desconto?</p>
-                  <p className="text-sm text-muted-foreground">
-                    Peça um cupom pelo WhatsApp — a equipe envia o código pra você.
-                  </p>
+                  {logado && pctCupomConta > 0 ? (
+                    <>
+                      <p className="text-sm font-semibold text-primary">
+                        {pctCupomConta}% OFF na sua conta
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        Desconto dos cupons resgatados — aplica sozinho no Pix. Total estimado: R${" "}
+                        {(total * (1 - pctCupomConta / 100)).toFixed(2).replace(".", ",")}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm font-semibold">Quer desconto?</p>
+                      <p className="text-sm text-muted-foreground">
+                        Resgate um cupom em Minha conta → Cupons, ou peça o código à equipe.
+                      </p>
+                    </>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -1027,7 +1053,7 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
                         onClick={() => setMostrarCampoCupom(true)}
                         className="w-full text-center text-sm font-semibold text-primary underline"
                       >
-                        Já tenho um cupom
+                        Adicionar outro código
                       </button>
                     ) : (
                       <label className="block text-sm">

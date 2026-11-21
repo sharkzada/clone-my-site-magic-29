@@ -3,7 +3,7 @@ import { Check, Copy, CreditCard, Eye, Loader2, QrCode, ShieldCheck } from "luci
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { gerarPix, statusPagamento } from "@/lib/pagamentos.functions";
 import { meuAtestado } from "@/lib/clientes.functions";
-import { aplicarCupomPedido } from "@/lib/cupons.functions";
+import { aplicarCupomPedido, descontoPercentualConta } from "@/lib/cupons.functions";
 import { PreviaAtestado } from "@/components/atestado/PreviaAtestado";
 import type { DadosAtestado } from "@/components/atestado/AtestadoDocumento";
 import type { ModeloAtestado } from "@/lib/modelos";
@@ -20,7 +20,14 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
   const [confirmado, setConfirmado] = useState(false);
   const [cupom, setCupom] = useState("");
   const [cupomOk, setCupomOk] = useState("");
+  const [pctConta, setPctConta] = useState(0);
   const btnGerarRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    void descontoPercentualConta()
+      .then((r) => setPctConta(r.percentual))
+      .catch(() => setPctConta(0));
+  }, []);
 
   async function pagar() {
     setAberto("pix");
@@ -30,11 +37,19 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
     setPix(null);
     setCupomOk("");
     try {
-      if (cupom.trim()) {
-        const d = await aplicarCupomPedido({
-          data: { pedidoCodigo: codigo, cupomCodigo: cupom.trim() },
-        });
-        setCupomOk(`−${d.percentual}% (−R$ ${d.desconto.toFixed(2).replace(".", ",")})`);
+      if (pctConta > 0 || cupom.trim()) {
+        try {
+          const d = await aplicarCupomPedido({
+            data: {
+              pedidoCodigo: codigo,
+              ...(cupom.trim() ? { cupomCodigo: cupom.trim() } : {}),
+            },
+          });
+          setCupomOk(`${d.percentual}% OFF (−R$ ${d.desconto.toFixed(2).replace(".", ",")})`);
+          setPctConta(d.percentual);
+        } catch (e) {
+          if (cupom.trim()) throw e;
+        }
       }
       const r = await gerarPix({ data: { codigo, origem: window.location.origin } });
       if (r.status === "pago") {
@@ -214,8 +229,13 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
 
                 {!pix && !carregando && (
                   <div className="w-full space-y-3 text-left">
+                    {pctConta > 0 && (
+                      <p className="rounded-xl bg-primary/10 px-3 py-2 text-sm font-semibold text-primary">
+                        {pctConta}% OFF na conta — aplica ao gerar o Pix
+                      </p>
+                    )}
                     <label className="block text-sm">
-                      <span className="font-semibold">Cupom (opcional)</span>
+                      <span className="font-semibold">Adicionar outro cupom (opcional)</span>
                       <input
                         value={cupom}
                         onChange={(e) => setCupom(e.target.value.toUpperCase())}

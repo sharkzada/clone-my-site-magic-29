@@ -28,6 +28,12 @@ export type MeuCupom = {
   usado_em: string | null;
 };
 
+const PCT_MAX_CONTA = 80;
+
+function pctConta(n: number) {
+  return Math.min(PCT_MAX_CONTA, Math.max(0, Math.round(Number(n) || 0)));
+}
+
 const MSG_MIGRATION = "Rode a migration 0022_cupons no Supabase.";
 
 function isMissing(err: { message?: string; code?: string } | null) {
@@ -153,19 +159,24 @@ export const atualizarCupom = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Paciente: lista cupons resgatados. */
+/** Paciente: lista cupons resgatados + % total na conta. */
 export const listarMeusCupons = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const supabase = await clienteAdmin();
-    const { data, error } = await supabase
-      .from("cupons_resgates")
-      .select("id,desconto_reais,pedido_codigo,created_at,usado_em,cupom:cupons(codigo,percentual,titulo,valido_ate,ativo)")
-      .eq("user_id", context.userId)
-      .order("created_at", { ascending: false })
-      .limit(50);
+    const [{ data, error }, { data: cli }] = await Promise.all([
+      supabase
+        .from("cupons_resgates")
+        .select(
+          "id,desconto_reais,pedido_codigo,created_at,usado_em,cupom:cupons(codigo,percentual,titulo,valido_ate,ativo)",
+        )
+        .eq("user_id", context.userId)
+        .order("created_at", { ascending: false })
+        .limit(50),
+      supabase.from("clientes").select("desconto_cupom_pct").eq("user_id", context.userId).maybeSingle(),
+    ]);
     if (error) {
-      if (isMissing(error)) return [] as MeuCupom[];
+      if (isMissing(error)) return { itens: [] as MeuCupom[], percentualConta: 0 };
       throw new Error(error.message);
     }
     type Row = {
@@ -179,7 +190,7 @@ export const listarMeusCupons = createServerFn({ method: "GET" })
         | { codigo: string; percentual: number; titulo: string; valido_ate: string | null; ativo: boolean }[]
         | null;
     };
-    return ((data ?? []) as Row[]).map((r) => {
+    const itens = ((data ?? []) as Row[]).map((r) => {
       const c = Array.isArray(r.cupom) ? r.cupom[0] : r.cupom;
       const expirado = c?.valido_ate ? new Date(c.valido_ate).getTime() < Date.now() : false;
       return {
@@ -188,55 +199,104 @@ export const listarMeusCupons = createServerFn({ method: "GET" })
         percentual: Number(c?.percentual ?? 0),
         titulo: c?.titulo ?? "",
         valido_ate: c?.valido_ate ?? null,
-        disponivel: !r.usado_em && !!c?.ativo && !expirado,
+        // Resgatado = ativo na conta (desconto permanente).
+        disponivel: !!c?.ativo && !expirado,
         desconto_reais: r.desconto_reais != null ? Number(r.desconto_reais) : null,
         pedido_codigo: r.pedido_codigo,
         resgatado_em: r.created_at,
         usado_em: r.usado_em,
       } satisfies MeuCupom;
     });
+    const percentualConta = pctConta(
+      Number((cli as { desconto_cupom_pct?: number } | null)?.desconto_cupom_pct ?? 0),
+    );
+    return { itens, percentualConta };
   });
 
-/** Paciente: resgata cupom (guarda pra usar no pagamento). */
-export const resgatarCupom = createServerFn({ method: "POST" })
+/** % de desconto permanente da conta (soma dos cupons resgatados). */
+export const descontoPercentualConta = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { codigo: string }) => ({ codigo: limparCodigo(input?.codigo) }))
-  .handler(async ({ data, context }) => {
-    if (!data.codigo) throw new Error("Informe o código do cupom.");
+  .handler(async ({ context }) => {
     const supabase = await clienteAdmin();
-    const { data: row, error } = await supabase
-      .from("cupons")
-      .select("id,codigo,percentual,max_usos,usos,ativo,valido_ate,titulo,created_at")
-      .eq("codigo", data.codigo)
+    const { data: cli } = await supabase
+      .from("clientes")
+      .select("desconto_cupom_pct")
+      .eq("user_id", context.userId)
       .maybeSingle();
-    if (error) {
-      if (isMissing(error)) throw new Error(MSG_MIGRATION);
-      throw new Error(error.message);
-    }
-    if (!row) throw new Error("Cupom não encontrado.");
-    const cupom = row as Cupom;
-    cupomValido(cupom);
-
-    const { error: insErr } = await supabase.from("cupons_resgates").insert({
-      cupom_id: cupom.id,
-      user_id: context.userId,
-    } as never);
-    if (insErr) {
-      if (/unique|duplicate/i.test(insErr.message)) {
-        throw new Error("Você já resgatou este cupom.");
-      }
-      throw new Error(insErr.message);
-    }
     return {
-      codigo: cupom.codigo,
-      percentual: cupom.percentual,
-      titulo: cupom.titulo,
+      percentual: pctConta(
+        Number((cli as { desconto_cupom_pct?: number } | null)?.desconto_cupom_pct ?? 0),
+      ),
     };
   });
 
+async function resgatarCupomNoBanco(userId: string, codigoRaw: string) {
+  const codigo = limparCodigo(codigoRaw);
+  if (!codigo) throw new Error("Informe o código do cupom.");
+  const supabase = await clienteAdmin();
+  const { data: row, error } = await supabase
+    .from("cupons")
+    .select("id,codigo,percentual,max_usos,usos,ativo,valido_ate,titulo,created_at")
+    .eq("codigo", codigo)
+    .maybeSingle();
+  if (error) {
+    if (isMissing(error)) throw new Error(MSG_MIGRATION);
+    throw new Error(error.message);
+  }
+  if (!row) throw new Error("Cupom não encontrado.");
+  const cupom = row as Cupom;
+  cupomValido(cupom);
+
+  const { error: insErr } = await supabase.from("cupons_resgates").insert({
+    cupom_id: cupom.id,
+    user_id: userId,
+  } as never);
+  if (insErr) {
+    if (/unique|duplicate/i.test(insErr.message)) {
+      throw new Error("Você já resgatou este cupom.");
+    }
+    throw new Error(insErr.message);
+  }
+
+  const { data: cli } = await supabase
+    .from("clientes")
+    .select("desconto_cupom_pct")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const atual = Number((cli as { desconto_cupom_pct?: number } | null)?.desconto_cupom_pct ?? 0);
+  const novoPct = pctConta(atual + Number(cupom.percentual));
+  const { error: upCli } = await supabase
+    .from("clientes")
+    .update({ desconto_cupom_pct: novoPct } as never)
+    .eq("user_id", userId);
+  if (upCli && !/desconto_cupom_pct|column/i.test(upCli.message)) {
+    throw new Error(upCli.message);
+  }
+
+  let usosQ = supabase
+    .from("cupons")
+    .update({ usos: Number(cupom.usos) + 1 } as never)
+    .eq("id", cupom.id);
+  if (cupom.max_usos != null) usosQ = usosQ.lt("usos", cupom.max_usos);
+  await usosQ;
+
+  return {
+    codigo: cupom.codigo,
+    percentual: cupom.percentual,
+    titulo: cupom.titulo,
+    percentualConta: novoPct,
+  };
+}
+
+/** Paciente: resgata cupom e soma o % na conta (vale em qualquer compra). */
+export const resgatarCupom = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { codigo: string }) => ({ codigo: limparCodigo(input?.codigo) }))
+  .handler(async ({ data, context }) => resgatarCupomNoBanco(context.userId, data.codigo));
+
 /**
- * Aplica % de desconto no pedido (atestado ou encaminhamento) antes do Pix.
- * Se `cupomCodigo` vier vazio, usa o primeiro resgate disponível do usuário.
+ * Aplica o % da conta (soma dos cupons) no pedido antes do Pix.
+ * Se `cupomCodigo` vier, resgata esse código primeiro (soma na conta) e aplica o total.
  */
 export const aplicarCupomPedido = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -248,84 +308,35 @@ export const aplicarCupomPedido = createServerFn({ method: "POST" })
     if (!data.pedidoCodigo) throw new Error("Pedido inválido.");
     const supabase = await clienteAdmin();
 
-    // Resolve cupom + resgate.
-    let cupom: Cupom;
-    let resgateId: string;
-
+    // Código opcional no checkout → resgata e soma na conta.
     if (data.cupomCodigo) {
-      const { data: cRow, error } = await supabase
-        .from("cupons")
-        .select("id,codigo,percentual,max_usos,usos,ativo,valido_ate,titulo,created_at")
-        .eq("codigo", data.cupomCodigo)
-        .maybeSingle();
-      if (error) {
-        if (isMissing(error)) throw new Error(MSG_MIGRATION);
-        throw new Error(error.message);
+      try {
+        await resgatarCupomNoBanco(context.userId, data.cupomCodigo);
+      } catch (e) {
+        const msg = (e as Error).message;
+        if (!/já resgatou/i.test(msg)) throw e;
       }
-      if (!cRow) throw new Error("Cupom não encontrado.");
-      cupom = cRow as Cupom;
-      cupomValido(cupom);
-
-      const { data: reg } = await supabase
-        .from("cupons_resgates")
-        .select("id,usado_em")
-        .eq("cupom_id", cupom.id)
-        .eq("user_id", context.userId)
-        .maybeSingle();
-      if (reg && (reg as { usado_em: string | null }).usado_em) {
-        throw new Error("Você já usou este cupom.");
-      }
-      if (!reg) {
-        const { data: novo, error: insErr } = await supabase
-          .from("cupons_resgates")
-          .insert({ cupom_id: cupom.id, user_id: context.userId } as never)
-          .select("id")
-          .maybeSingle();
-        if (insErr) throw new Error(insErr.message);
-        resgateId = (novo as { id: string }).id;
-      } else {
-        resgateId = (reg as { id: string }).id;
-      }
-    } else {
-      const { data: regs, error } = await supabase
-        .from("cupons_resgates")
-        .select("id,cupom:cupons(id,codigo,percentual,max_usos,usos,ativo,valido_ate,titulo,created_at)")
-        .eq("user_id", context.userId)
-        .is("usado_em", null)
-        .order("created_at", { ascending: true })
-        .limit(10);
-      if (error) {
-        if (isMissing(error)) throw new Error(MSG_MIGRATION);
-        throw new Error(error.message);
-      }
-      type R = {
-        id: string;
-        cupom: Cupom | Cupom[] | null;
-      };
-      const ok = ((regs ?? []) as R[])
-        .map((r) => ({ id: r.id, cupom: Array.isArray(r.cupom) ? r.cupom[0] : r.cupom }))
-        .find((r) => {
-          if (!r.cupom) return false;
-          try {
-            cupomValido(r.cupom);
-            return true;
-          } catch {
-            return false;
-          }
-        });
-      if (!ok?.cupom) throw new Error("Nenhum cupom disponível. Resgate um código na sua conta.");
-      cupom = ok.cupom;
-      resgateId = ok.id;
     }
 
-    const pct = Number(cupom.percentual);
+    const { data: cli } = await supabase
+      .from("clientes")
+      .select("desconto_cupom_pct")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const pct = pctConta(
+      Number((cli as { desconto_cupom_pct?: number } | null)?.desconto_cupom_pct ?? 0),
+    );
+    if (pct < 1) {
+      throw new Error("Nenhum desconto na conta. Resgate um cupom em Minha conta → Cupons.");
+    }
+
     const tabela = ehCodigoEncaminhamento(data.pedidoCodigo) ? "encaminhamentos" : "atestados";
 
-    // Um cupom por pedido — evita empilhar % até R$ 1.
     const { data: jaNoPedido } = await supabase
       .from("cupons_resgates")
       .select("id")
       .eq("pedido_codigo", data.pedidoCodigo)
+      .eq("user_id", context.userId)
       .maybeSingle();
     if (jaNoPedido) throw new Error("Este pedido já tem cupom aplicado.");
 
@@ -354,20 +365,25 @@ export const aplicarCupomPedido = createServerFn({ method: "POST" })
     if (desconto2 <= 0) throw new Error("Desconto inválido.");
     const novoValor = Math.round((valorAtual - desconto2) * 100) / 100;
 
-    // Marca o resgate primeiro (só 1 linha com usado_em null vence a corrida).
-    const { data: marcado, error: upReg } = await supabase
+    // Auditoria: marca o resgate mais recente deste usuário neste pedido.
+    const { data: reg } = await supabase
       .from("cupons_resgates")
-      .update({
-        usado_em: new Date().toISOString(),
-        pedido_codigo: data.pedidoCodigo,
-        desconto_reais: desconto2,
-      } as never)
-      .eq("id", resgateId)
-      .is("usado_em", null)
       .select("id")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(1)
       .maybeSingle();
-    if (upReg) throw new Error(upReg.message);
-    if (!marcado) throw new Error("Cupom já foi usado.");
+    if (reg) {
+      await supabase
+        .from("cupons_resgates")
+        .update({
+          usado_em: new Date().toISOString(),
+          pedido_codigo: data.pedidoCodigo,
+          desconto_reais: desconto2,
+        } as never)
+        .eq("id", (reg as { id: string }).id)
+        .is("pedido_codigo", null);
+    }
 
     const { error: upPed } = await supabase
       .from(tabela)
@@ -375,17 +391,10 @@ export const aplicarCupomPedido = createServerFn({ method: "POST" })
       .eq("id", p.id);
     if (upPed) throw new Error(upPed.message);
 
-    let usosQ = supabase
-      .from("cupons")
-      .update({ usos: Number(cupom.usos) + 1 } as never)
-      .eq("id", cupom.id);
-    if (cupom.max_usos != null) usosQ = usosQ.lt("usos", cupom.max_usos);
-    await usosQ;
-
     return {
       desconto: desconto2,
       valor: novoValor,
       percentual: pct,
-      codigo: cupom.codigo,
+      codigo: data.cupomCodigo || "CONTA",
     };
   });
