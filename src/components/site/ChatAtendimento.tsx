@@ -701,20 +701,27 @@ export function ChatAtendimento({
     };
   }, [aberto, embutido, chamar, logado]);
 
-  // Mantém a pergunta atual / prévia do pedido visível (rola o chat sozinho).
+  // Rola pro fim só quando chega mensagem/passo novo e a pessoa já estava perto do fim.
+  // Não força scroll se ela subiu pra ler — evita “puxar pra baixo” o tempo todo.
+  const usuarioPertoDoFim = useRef(true);
   useEffect(() => {
     const conversa = conversaRef.current;
     if (!conversa) return;
-    const rolar = () => conversa.scrollTo({ top: conversa.scrollHeight, behavior: "smooth" });
-    const id = requestAnimationFrame(rolar);
-    // Prévia do atestado demora a montar o PDF visual — reforça o scroll.
-    const t1 = window.setTimeout(rolar, 400);
-    const t2 = window.setTimeout(rolar, 1000);
-    return () => {
-      cancelAnimationFrame(id);
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
+    const onScroll = () => {
+      const falta = conversa.scrollHeight - conversa.scrollTop - conversa.clientHeight;
+      usuarioPertoDoFim.current = falta < 120;
     };
+    conversa.addEventListener("scroll", onScroll, { passive: true });
+    return () => conversa.removeEventListener("scroll", onScroll);
+  }, [aberto, embutido]);
+
+  useEffect(() => {
+    const conversa = conversaRef.current;
+    if (!conversa || !usuarioPertoDoFim.current) return;
+    const id = requestAnimationFrame(() => {
+      conversa.scrollTo({ top: conversa.scrollHeight, behavior: "smooth" });
+    });
+    return () => cancelAnimationFrame(id);
   }, [msgs.length, bot.length, aberto, roteiro?.passo, pedido?.codigo, encaminhamento?.codigo]);
 
   // Saiu da pergunta de cidade/UF: limpa o campo de CEP e os selects.
@@ -1363,10 +1370,22 @@ export function ChatAtendimento({
     setMenuWpp(false);
   }
 
+  // Em /solicitar-atestado: o botão abre o WhatsApp direto (sem menu).
+  const wppDireto = caminho.startsWith("/solicitar-atestado");
+
+  function aoClicarWppFlutuante() {
+    if (wppDireto) {
+      conversaoContatoWhatsApp(config);
+      chamarWhatsappDoutora(MSG_WHATSAPP_ATENDIMENTO);
+      return;
+    }
+    setMenuWpp((v) => !v);
+  }
+
   // No site: botão verde abre menu (WhatsApp / atestado / exames).
   return (
     <div className="fixed bottom-6 right-6 z-[80] flex flex-col items-end gap-3">
-      {menuWpp && (
+      {menuWpp && !wppDireto && (
         <>
           <button
             type="button"
@@ -1415,26 +1434,26 @@ export function ChatAtendimento({
       {!menuWpp && (
         <button
           type="button"
-          onClick={() => setMenuWpp(true)}
+          onClick={aoClicarWppFlutuante}
           className="max-w-[260px] animate-in fade-in slide-in-from-bottom-2 rounded-2xl bg-background px-4 py-3 text-left shadow-xl ring-2 ring-[#25D366]/40"
         >
           <p className="text-[13px] font-extrabold leading-snug text-foreground">
             Precisa de atendimento médico?
           </p>
           <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-            Toque no botão e escolha o que precisa
+            {wppDireto ? "Toque para falar no WhatsApp" : "Toque no botão e escolha o que precisa"}
           </p>
         </button>
       )}
 
       <button
         type="button"
-        onClick={() => setMenuWpp((v) => !v)}
-        aria-label={menuWpp ? "Fechar menu" : "Abrir menu de atendimento"}
-        aria-expanded={menuWpp}
+        onClick={aoClicarWppFlutuante}
+        aria-label={wppDireto ? "Abrir WhatsApp" : menuWpp ? "Fechar menu" : "Abrir menu de atendimento"}
+        aria-expanded={wppDireto ? undefined : menuWpp}
         className="relative z-[80] flex size-16 items-center justify-center rounded-full bg-[#25D366] text-white shadow-2xl transition-transform hover:scale-110"
       >
-        {menuWpp ? (
+        {menuWpp && !wppDireto ? (
           <X className="size-7" />
         ) : (
           <svg viewBox="0 0 24 24" className="size-9" aria-hidden fill="currentColor">

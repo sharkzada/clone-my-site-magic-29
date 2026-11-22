@@ -51,18 +51,7 @@ export type Adicional = {
 };
 
 export const ADICIONAIS_PADRAO: Adicional[] = [
-  {
-    id: "qr",
-    chave: "qr",
-    titulo: "Verificação Digital com QR Code",
-    descricao:
-      "QR Code que permite à empresa verificar a autenticidade online. Ideal para RH rigoroso.",
-    preco: 9.99,
-    tag: "",
-    icone: "qr",
-    ordem: 1,
-    visivel: true,
-  },
+  // QR Code é obrigação de todo documento — não vende como adicional.
   {
     id: "pacote",
     chave: "pacote",
@@ -72,7 +61,7 @@ export const ADICIONAIS_PADRAO: Adicional[] = [
     preco: 39,
     tag: "ECONOMIZE R$19",
     icone: "plus",
-    ordem: 2,
+    ordem: 1,
     visivel: true,
   },
 ];
@@ -206,8 +195,8 @@ export function useAdicionais() {
         if (ativo && data && data.length)
           setItens(
             (data as unknown as Adicional[])
-              // CID é obrigatório no atestado — não vende mais como adicional.
-              .filter((a) => a.chave !== "cid")
+              // CID e QR Code vão em todo documento — não vendem como adicional.
+              .filter((a) => a.chave !== "cid" && a.chave !== "qr")
               .map((a) => ({ ...a, preco: Number(a.preco) })),
           );
       });
@@ -216,7 +205,7 @@ export function useAdicionais() {
     };
   }, []);
 
-  return itens.filter((a) => a.chave !== "cid");
+  return itens.filter((a) => a.chave !== "cid" && a.chave !== "qr");
 }
 
 export type PrecoDia = {

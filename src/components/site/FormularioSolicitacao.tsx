@@ -9,9 +9,7 @@ import {
   Check,
   Clock,
   Lock,
-  
   Plus,
-  QrCode,
   ShieldCheck,
   Stethoscope,
   Thermometer,
@@ -294,7 +292,7 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
         inicio_sintomas: inicio,
         dias,
         hospital: hospitalFinal,
-        extras,
+        extras: extras.filter((e) => e !== "qr" && e !== "cid"),
         valor: total,
         cid: cidSugerido || "",
         operador_codigo: operador?.codigo ?? null,
@@ -357,7 +355,7 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
     await atualizarSolicitacao({
       data: {
         codigo: codigoFinal,
-        extras,
+        extras: extras.filter((e) => e !== "qr" && e !== "cid"),
         valor: total,
         dias,
         cid: cidSugerido || "",
@@ -918,6 +916,9 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
                 <p className="flex items-center gap-2 text-base font-semibold">
                   <Zap className="size-5 text-gold" /> Adicione ao seu pedido
                 </p>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  O QR Code de verificação já está incluso em todo documento — sem custo extra.
+                </p>
                 <div className="mt-4 space-y-3">
                   {EXTRAS.map((e) => (
                     <button
@@ -935,11 +936,7 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
                       />
                       <span className="flex-1">
                         <span className="flex flex-wrap items-center gap-2 text-base font-semibold">
-                          {e.icone === "qr" || e.chave === "qr" ? (
-                            <QrCode className="size-5 text-primary" />
-                          ) : (
-                            <Plus className="size-5 text-primary" />
-                          )}
+                          <Plus className="size-5 text-primary" />
                           {e.titulo}
                           {e.tag && (
                             <span className="rounded bg-destructive px-2 py-0.5 text-xs font-bold text-destructive-foreground">

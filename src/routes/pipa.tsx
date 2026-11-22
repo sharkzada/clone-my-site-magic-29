@@ -90,8 +90,28 @@ import { useNomesOperadores } from "@/lib/operadores";
 
 import { CampoCid } from "@/components/CampoCid";
 import { CampoUf, CampoCidade } from "@/components/CampoBusca";
-import { abaHistoricoPorChave, ehAbaHistorico } from "@/lib/tipos-documento-atestado";
+import {
+  abaHistoricoPorChave,
+  ehAbaHistorico,
+  ehTipoDocumentoConhecido,
+  rotuloTipoDocumento,
+} from "@/lib/tipos-documento-atestado";
 import { recriarPedidoAnaClara } from "@/lib/personalizado.functions";
+
+/** Coluna TIPO / CONDIÇÃO: personalizado mostra o tipo legível; site mostra a condição. */
+function rotuloTipoCondicao(item: { problema: string | null; extras?: string[] | null }) {
+  const bruto = String(item.problema ?? "").replace(/\s+/g, " ").trim();
+  if (!bruto) return { principal: "—", secundario: "", personalizado: false };
+  const personalizado =
+    (item.extras ?? []).includes("personalizado") || ehTipoDocumentoConhecido(bruto);
+  if (personalizado || ehTipoDocumentoConhecido(bruto)) {
+    const partes = bruto.split(" + ").map((p) => p.trim()).filter(Boolean);
+    const principal = rotuloTipoDocumento(partes[0] || bruto);
+    const secundario = partes.slice(1).map((p) => rotuloTipoDocumento(p) || p).join(" · ");
+    return { principal, secundario, personalizado: true };
+  }
+  return { principal: bruto, secundario: "", personalizado: false };
+}
 
 import {
   STATUS_LABEL,
@@ -896,16 +916,18 @@ function Painel({
                 </tr>
               </thead>
               <tbody>
-                {itens.map((item) => (
-                  <tr key={item.id} className="border-t border-border align-middle">
+                {itens.map((item) => {
+                  const tipo = rotuloTipoCondicao(item);
+                  return (
+                  <tr key={item.id} className="border-t border-border align-top">
                     <td className="px-3 py-3 font-mono text-xs font-semibold">
                       {item.codigo}
                       {item.operador_codigo ? (
-                        <span className="mt-1 block rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary">
+                        <span className="mt-1 block w-fit rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary">
                           {item.regiao ?? ""} · {nomesOperadores[item.operador_codigo] ?? item.operador_codigo}
                         </span>
                       ) : (
-                        <span className="mt-1 block rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-bold text-destructive">
+                        <span className="mt-1 block w-fit rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-bold text-destructive">
                           Sem responsável
                         </span>
                       )}
@@ -917,7 +939,19 @@ function Painel({
                       </span>
                     </td>
                     <td className="px-3 py-3">{formatarTelefone(item.telefone)}</td>
-                    <td className="px-3 py-3">{item.problema || "—"}</td>
+                    <td className="px-3 py-3">
+                      <span className="block text-sm font-medium leading-snug">{tipo.principal}</span>
+                      {tipo.secundario ? (
+                        <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
+                          {tipo.secundario}
+                        </span>
+                      ) : null}
+                      {tipo.personalizado ? (
+                        <span className="mt-1 inline-block rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800">
+                          Personalizado
+                        </span>
+                      ) : null}
+                    </td>
                     <td className="px-3 py-3">{item.dias}</td>
                     <td className="px-3 py-3">
                       <span
@@ -987,7 +1021,8 @@ function Painel({
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
                 {!itens.length && (
                   <tr>
                     <td colSpan={7} className="px-3 py-10 text-center text-muted-foreground">
@@ -2039,7 +2074,7 @@ function ConteudoSite({ ehAdmin }: { ehAdmin: boolean }) {
                 editandoAdicional.chave === "cid"
                   ? "Ao marcar, o CID é incluído no atestado"
                   : editandoAdicional.chave === "qr"
-                    ? "Ativa a verificação por QR Code"
+                    ? "QR Code já é incluso em todo documento — não cobrar"
                     : "Adicional comum (apenas valor)"
               }
             />

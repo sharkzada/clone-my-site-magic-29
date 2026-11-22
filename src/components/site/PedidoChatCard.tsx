@@ -37,6 +37,9 @@ export function PedidoChatCard({
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const acoesRef = useRef<HTMLDivElement>(null);
+  const jaRolouPrevia = useRef(false);
+  const onPagoRef = useRef(onPago);
+  onPagoRef.current = onPago;
   const [conferido, setConferido] = useState(false);
   const [confirmarRefazer, setConfirmarRefazer] = useState(false);
   const chavePrevia = `previa-conferida-${codigo}`;
@@ -54,19 +57,24 @@ export function PedidoChatCard({
   const [doc, setDoc] = useState<{ dados: DadosAtestado; modelo?: ModeloAtestado; valor?: number } | null>(null);
 
   useEffect(() => { setPagoAtual(pago); }, [pago]);
+  useEffect(() => {
+    jaRolouPrevia.current = false;
+  }, [codigo]);
 
   const carregar = useCallback(async () => {
     if (!logado) return;
     try {
       const r = await meuAtestado({ data: { codigo } });
       if (!r) return;
-      if (r.pago && !pagoAtual) {
-        setPagoAtual(true);
-        onPago();
+      if (r.pago) {
+        setPagoAtual((antes) => {
+          if (!antes) onPagoRef.current();
+          return true;
+        });
       }
       const c = r.campos;
       const s = (k: string) => (c[k] as string | null) ?? null;
-      setDoc({
+      const proximo = {
         dados: {
           codigo: s("codigo") ?? codigo,
           pacienteNome: s("paciente_nome") ?? "",
@@ -88,39 +96,41 @@ export function PedidoChatCard({
           textoCorpo: s("texto_corpo"),
         },
         ...(r.modelo ? { modelo: r.modelo as unknown as ModeloAtestado } : {}),
+      };
+      // Só atualiza estado se mudou — evita re-scroll a cada poll de 3s.
+      setDoc((antes) => {
+        if (antes && antes.dados.codigo === proximo.dados.codigo && antes.dados.pacienteNome === proximo.dados.pacienteNome && antes.dados.dias === proximo.dados.dias && antes.dados.textoCorpo === proximo.dados.textoCorpo) {
+          return antes;
+        }
+        return proximo;
       });
     } catch {
       /* tenta de novo no próximo ciclo */
     }
-  }, [codigo, logado, pagoAtual, onPago]);
+  }, [codigo, logado]);
 
   useEffect(() => { void carregar(); }, [carregar, pago]);
 
-  // Quando a prévia carrega, rola o chat até os botões de conferir / pagar.
+  // Rola UMA vez quando a prévia aparece — não fica empurrando a tela no poll.
   useEffect(() => {
-    if (!doc || pagoAtual) return;
+    if (!doc || pagoAtual || jaRolouPrevia.current) return;
+    jaRolouPrevia.current = true;
     const rolar = () => {
-      const alvo = acoesRef.current ?? rootRef.current;
-      alvo?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
-      // Garante que o fim do card (Conferir) fique na área visível do scroll pai.
       const scroller = rootRef.current?.closest("[data-chat-scroll]") as HTMLElement | null;
+      const alvo = acoesRef.current ?? rootRef.current;
       if (scroller && rootRef.current) {
         const pad = 24;
         const bottom = rootRef.current.offsetTop + rootRef.current.offsetHeight;
-        const visivel = scroller.scrollTop + scroller.clientHeight;
-        if (bottom + pad > visivel) {
-          scroller.scrollTo({ top: bottom - scroller.clientHeight + pad, behavior: "smooth" });
-        }
+        scroller.scrollTo({ top: Math.max(0, bottom - scroller.clientHeight + pad), behavior: "smooth" });
+      } else {
+        alvo?.scrollIntoView({ behavior: "smooth", block: "end" });
       }
     };
-    rolar();
-    const t1 = window.setTimeout(rolar, 350);
-    const t2 = window.setTimeout(rolar, 900);
-    const t3 = window.setTimeout(rolar, 1600);
+    const t1 = window.setTimeout(rolar, 200);
+    const t2 = window.setTimeout(rolar, 700);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
-      window.clearTimeout(t3);
     };
   }, [doc, codigo, pagoAtual]);
 
