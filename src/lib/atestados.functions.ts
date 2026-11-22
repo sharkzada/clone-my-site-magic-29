@@ -499,19 +499,49 @@ function noDia(iso: string | null | undefined, inicioIso: string, fimIso: string
   return iso >= inicioIso && iso <= fimIso;
 }
 
+/** Tabela de preços por dias (1 → 39,90 …); fallback se o pedido não tiver valor gravado. */
+const PRECO_DIA_FALLBACK: Record<number, number> = {
+  1: 39.9,
+  2: 42.9,
+  3: 49.9,
+  5: 59.9,
+  7: 69.9,
+  10: 79.9,
+  14: 99.9,
+  15: 89.9,
+};
+
 export const resumoAtestados = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await exigirEquipe(context.supabase, context.userId);
     const supabase = await clienteAdmin();
     const { inicioIso, fimIso, dia } = intervaloDiaBrasil();
-    const { data } = await supabase
-      .from("atestados")
-      .select("status,valor,conferido,created_at,validado_em,pagamento_status")
-      .or(`created_at.gte.${inicioIso},validado_em.gte.${inicioIso}`);
+    const [{ data }, { data: precos }] = await Promise.all([
+      supabase
+        .from("atestados")
+        .select("status,valor,dias,conferido,created_at,validado_em,pagamento_status")
+        .or(`created_at.gte.${inicioIso},validado_em.gte.${inicioIso}`),
+      supabase.from("precos_dias").select("dias,preco"),
+    ]);
+
+    const mapaPreco = new Map<number, number>();
+    for (const [d, p] of Object.entries(PRECO_DIA_FALLBACK)) mapaPreco.set(Number(d), p);
+    for (const p of (precos ?? []) as { dias: number; preco: number }[]) {
+      mapaPreco.set(Number(p.dias), Number(p.preco));
+    }
+
+    function valorDoPedido(l: { valor: number | null; dias: number | null }) {
+      const gravado = Number(l.valor ?? 0);
+      if (gravado > 0) return gravado;
+      const dias = Math.min(30, Math.max(1, Number(l.dias) || 1));
+      return mapaPreco.get(dias) ?? PRECO_DIA_FALLBACK[1] ?? 39.9;
+    }
+
     const linhas = (data ?? []) as {
       status: string;
-      valor: number;
+      valor: number | null;
+      dias: number | null;
       conferido: boolean;
       created_at: string;
       validado_em: string | null;
@@ -530,7 +560,7 @@ export const resumoAtestados = createServerFn({ method: "POST" })
       total: criadosHoje.length,
       pendentes: criadosHoje.filter((l) => l.status === "pendente" && !l.conferido).length,
       validados: validadosHoje.length,
-      faturamento: validadosHoje.reduce((acc, l) => acc + Number(l.valor ?? 0), 0),
+      faturamento: validadosHoje.reduce((acc, l) => acc + valorDoPedido(l), 0),
       dia,
     };
   });
