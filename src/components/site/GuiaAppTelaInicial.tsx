@@ -108,18 +108,30 @@ export function GuiaAppTelaInicial({
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-extrabold text-teal-950">
-                Coloque o app na tela inicial
+                Adicionar à área de trabalho
               </p>
               <p className="mt-1 text-[12px] leading-snug text-slate-600">
-                Assim as notificações de <b>venda pelo link</b>, <b>saque solicitado</b> e{" "}
-                <b>saque realizado</b> aparecem na aba de notificações do celular — como um app de
-                verdade.
+                Autorize e fixe o ícone na tela inicial. Aí o {MARCA.nome} abre como app e avisa
+                quando o documento ficar pronto, e também vendas/saques se você indicar.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
+                {podeInstalar && (
+                  <button
+                    type="button"
+                    onClick={() => void instalar()}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-teal-700 px-3.5 py-2 text-xs font-bold text-white"
+                  >
+                    <Download className="size-3.5" /> Autorizar e instalar
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setModal(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-teal-700 px-3.5 py-2 text-xs font-bold text-white"
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold ${
+                    podeInstalar
+                      ? "border border-teal-300 bg-white text-teal-800"
+                      : "bg-teal-700 text-white"
+                  }`}
                 >
                   <Home className="size-3.5" /> Ver passo a passo
                 </button>

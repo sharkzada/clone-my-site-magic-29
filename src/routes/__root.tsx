@@ -15,7 +15,9 @@ import { Rastreamento } from "@/components/site/Rastreamento";
 import { CookieConsent } from "@/components/site/CookieConsent";
 import { Toaster } from "@/components/ui/sonner";
 import { ChatAtendimento } from "@/components/site/ChatAtendimento";
+import { InstalarAppBanner } from "@/components/site/InstalarAppBanner";
 import { capturarRef } from "@/lib/conta-cliente";
+import { iniciarPwa } from "@/lib/pwa-instalar";
 
 
 function NotFoundComponent() {
@@ -219,12 +221,16 @@ function RootComponent() {
     capturarRef();
   }, []);
 
+  // SW + captura do “Instalar app” (Android/Chrome) o mais cedo possível.
+  useEffect(() => iniciarPwa(), []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <Rastreamento />
       <CookieConsent />
       <Toaster position="top-right" richColors />
       <ChatAtendimento />
+      <InstalarAppBanner />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
     </QueryClientProvider>

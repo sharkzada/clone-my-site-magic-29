@@ -17,13 +17,17 @@ import {
 } from "@/lib/conta-cliente";
 import { BrandLogo } from "@/components/site/BrandLogo";
 
-type Busca = { voltar?: string | undefined };
+type Busca = { voltar?: string | undefined; ref?: string | undefined };
 type Modo = "entrar" | "cadastrar" | "recuperar";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (s: Record<string, unknown>): Busca => {
     const v = s["voltar"];
-    return { voltar: typeof v === "string" && v.startsWith("/") && !v.startsWith("//") ? v : undefined };
+    const r = s["ref"];
+    return {
+      voltar: typeof v === "string" && v.startsWith("/") && !v.startsWith("//") ? v : undefined,
+      ref: typeof r === "string" && /^[A-Za-z0-9]{4,12}$/.test(r) ? r.toUpperCase() : undefined,
+    };
   },
   head: () => ({
     meta: [
@@ -159,6 +163,7 @@ function Auth() {
   }
 
   useEffect(() => {
+    // ?ref= do convite (ou cookie já travado) — vincula o afiliado ao criar a conta.
     capturarRef();
     if (voltar) {
       try {
@@ -200,6 +205,8 @@ function Auth() {
     setOkMsg("");
     setCarregando(true);
     guardarVoltar();
+    // Garante indicação salva antes do redirect do Google (URL volta sem ?ref=).
+    capturarRef();
     const r = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: `${window.location.origin}/auth`,
     });

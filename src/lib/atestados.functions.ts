@@ -377,7 +377,7 @@ export const salvarAtestado = createServerFn({ method: "POST" })
   });
 
 export const definirStatus = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string; status: string }) => input)
   .handler(async ({ data, context }) => {
     await exigirEquipe(context.supabase, context.userId);
@@ -481,19 +481,56 @@ export const excluirAtestado = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Início/fim do dia civil em América/São Paulo (00:00 → 23:59:59.999). */
+function intervaloDiaBrasil(agora = new Date()) {
+  const dia = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(agora);
+  const inicio = new Date(`${dia}T00:00:00.000-03:00`);
+  const fim = new Date(`${dia}T23:59:59.999-03:00`);
+  return { inicioIso: inicio.toISOString(), fimIso: fim.toISOString(), dia };
+}
+
+function noDia(iso: string | null | undefined, inicioIso: string, fimIso: string) {
+  if (!iso) return false;
+  return iso >= inicioIso && iso <= fimIso;
+}
+
 export const resumoAtestados = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await exigirEquipe(context.supabase, context.userId);
     const supabase = await clienteAdmin();
-    const { data } = await supabase.from("atestados").select("status,valor,conferido");
-    const linhas = (data ?? []) as { status: string; valor: number; conferido: boolean }[];
+    const { inicioIso, fimIso, dia } = intervaloDiaBrasil();
+    const { data } = await supabase
+      .from("atestados")
+      .select("status,valor,conferido,created_at,validado_em,pagamento_status")
+      .or(`created_at.gte.${inicioIso},validado_em.gte.${inicioIso}`);
+    const linhas = (data ?? []) as {
+      status: string;
+      valor: number;
+      conferido: boolean;
+      created_at: string;
+      validado_em: string | null;
+      pagamento_status: string;
+    }[];
+
+    const criadosHoje = linhas.filter((l) => noDia(l.created_at, inicioIso, fimIso));
+    // Validado no dia = marcados como validado hoje (pago / liberado no QR).
+    const validadosHoje = linhas.filter(
+      (l) =>
+        l.status === "validado" &&
+        noDia(l.validado_em ?? l.created_at, inicioIso, fimIso),
+    );
+
     return {
-      total: linhas.length,
-      pendentes: linhas.filter((l) => l.status === "pendente" && !l.conferido).length,
-      validados: linhas.filter((l) => l.status === "validado").length,
-      faturamento: linhas
-        .filter((l) => l.status === "validado")
-        .reduce((acc, l) => acc + Number(l.valor ?? 0), 0),
+      total: criadosHoje.length,
+      pendentes: criadosHoje.filter((l) => l.status === "pendente" && !l.conferido).length,
+      validados: validadosHoje.length,
+      faturamento: validadosHoje.reduce((acc, l) => acc + Number(l.valor ?? 0), 0),
+      dia,
     };
   });

@@ -713,10 +713,10 @@ function Painel({
       >
         {aba !== "chat" && (
         <div className="grid gap-3 sm:grid-cols-4">
-          <Cartao titulo="Solicitações" valor={String(resumo.total)} />
-          <Cartao titulo="Pendentes" valor={String(resumo.pendentes)} />
-          <Cartao titulo="Validados" valor={String(resumo.validados)} />
-          <Cartao titulo="Faturamento validado" valor={moeda(resumo.faturamento)} />
+          <Cartao titulo="Solicitações hoje" valor={String(resumo.total)} />
+          <Cartao titulo="Pendentes hoje" valor={String(resumo.pendentes)} />
+          <Cartao titulo="Validados hoje" valor={String(resumo.validados)} />
+          <Cartao titulo="Faturamento hoje" valor={moeda(resumo.faturamento)} />
         </div>
         )}
 

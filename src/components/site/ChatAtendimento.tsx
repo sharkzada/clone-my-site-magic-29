@@ -754,6 +754,7 @@ export function ChatAtendimento({
     (caminho.startsWith("/pipa") ||
       caminho.startsWith("/minha-conta") ||
       caminho.startsWith("/auth") ||
+      caminho.startsWith("/convite") ||
       caminho.startsWith("/reset-password") ||
       ehPaginaInstitucional(caminho) ||
       ePortalConsulta(caminho))

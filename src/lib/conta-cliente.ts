@@ -53,6 +53,24 @@ export function lerRef(): string | null {
   return null;
 }
 
+const CHAVE_REF_SESSAO = "validdoc_ref_sessao";
+
+function gravarRefSessao(ref: string) {
+  try {
+    sessionStorage.setItem(CHAVE_REF_SESSAO, ref);
+  } catch {
+    /* ignore */
+  }
+}
+
+function lerRefSessao(): string | null {
+  try {
+    return refValido(sessionStorage.getItem(CHAVE_REF_SESSAO));
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Captura ?ref= da URL.
  * Regra: só a PRIMEIRA indicação conta. Se Marcelo indicou o Carlos,
@@ -63,15 +81,24 @@ export function capturarRef(): { ref: string | null; primeiraVez: boolean } {
 
   const jaSalvo = lerRef();
   const daUrl = refValido(new URLSearchParams(window.location.search).get("ref"));
+  const daSessao = lerRefSessao();
 
   if (jaSalvo) {
     // Já tem indicador — ignora qualquer ref nova na URL.
+    gravarRefSessao(jaSalvo);
     return { ref: jaSalvo, primeiraVez: false };
   }
 
   if (daUrl) {
     gravarRef(daUrl);
+    gravarRefSessao(daUrl);
     return { ref: daUrl, primeiraVez: true };
+  }
+
+  // Volta do Google OAuth: URL perde ?ref=, mas a sessão ainda tem.
+  if (daSessao) {
+    gravarRef(daSessao);
+    return { ref: daSessao, primeiraVez: true };
   }
 
   return { ref: null, primeiraVez: false };

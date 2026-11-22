@@ -1,4 +1,4 @@
-﻿import { createFileRoute, redirect, useNavigate, Link } from "@tanstack/react-router";
+﻿import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   Check,
@@ -74,12 +74,19 @@ function Convite() {
   }, []);
 
   function ir() {
-    // Garante cookie da primeira indicação antes de ir pro auth/pedido.
-    capturarRef();
+    // Trava a indicação no cookie/localStorage e leva o código no /auth (backup).
+    const cap = capturarRef();
+    const codigo = cap.ref ?? lerRef() ?? ref ?? undefined;
     if (logado) {
       window.location.href = "/minha-conta?novo=1";
     } else {
-      navigate({ to: "/auth", search: { voltar: "/minha-conta?novo=1" } });
+      navigate({
+        to: "/auth",
+        search: {
+          voltar: "/minha-conta?novo=1",
+          ...(codigo ? { ref: codigo } : {}),
+        },
+      });
     }
   }
 
@@ -198,10 +205,6 @@ function Convite() {
               · ativo: <span className="font-mono font-semibold text-slate-700">{refTravada}</span>
             </>
           ) : null}
-          {" · "}
-          <Link to="/" className="underline underline-offset-2 hover:text-slate-800">
-            conhecer o site
-          </Link>
         </p>
       </div>
     </main>
