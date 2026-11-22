@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { RotateCcw } from "lucide-react";
 import { meuAtestado } from "@/lib/clientes.functions";
 import { AtestadoDocumento, type DadosAtestado } from "@/components/atestado/AtestadoDocumento";
 import { AtestadoAcoes } from "./AtestadoContaItem";
 import type { ModeloAtestado } from "@/lib/modelos";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 /** Cartão no chat: prévia protegida (sem assinatura) + Pix; após o webhook confirmar, o original. */
 export function PedidoChatCard({
@@ -27,6 +38,7 @@ export function PedidoChatCard({
   const rootRef = useRef<HTMLDivElement>(null);
   const acoesRef = useRef<HTMLDivElement>(null);
   const [conferido, setConferido] = useState(false);
+  const [confirmarRefazer, setConfirmarRefazer] = useState(false);
   const chavePrevia = `previa-conferida-${codigo}`;
   const [previaOk, setPreviaOk] = useState<"ok" | "erro" | null>(null);
   useEffect(() => {
@@ -190,8 +202,40 @@ export function PedidoChatCard({
       {logado && (pagoAtual || previaOk === "ok") && (
         <div className="flex flex-wrap items-center gap-2">
           <AtestadoAcoes codigo={codigo} pago={pagoAtual} onPago={onPago} />
+          {!pagoAtual && onNovo && (
+            <button
+              type="button"
+              onClick={() => setConfirmarRefazer(true)}
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:border-primary/40 hover:text-primary"
+            >
+              <RotateCcw className="size-3.5" /> Refazer
+            </button>
+          )}
         </div>
       )}
+
+      <AlertDialog open={confirmarRefazer} onOpenChange={setConfirmarRefazer}>
+        <AlertDialogContent className="max-w-[min(100%-1.5rem,22rem)] rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Tem certeza disso?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Vamos recomeçar a solicitação do zero. Esta prévia some da conversa e você responde as
+              perguntas de novo.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmarRefazer(false);
+                onNovo?.();
+              }}
+            >
+              Sim, refazer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {logado && pagoAtual && onPersonalizado && (
         <div className="space-y-2 rounded-xl bg-muted p-2.5">
           <p className="text-xs">
