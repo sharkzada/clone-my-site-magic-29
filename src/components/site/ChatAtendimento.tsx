@@ -701,28 +701,28 @@ export function ChatAtendimento({
     };
   }, [aberto, embutido, chamar, logado]);
 
-  // Rola pro fim só quando chega mensagem/passo novo e a pessoa já estava perto do fim.
-  // Não força scroll se ela subiu pra ler — evita “puxar pra baixo” o tempo todo.
-  const usuarioPertoDoFim = useRef(true);
+  // Auto-scroll bem contido: durante o roteiro NÃO rola (opções já estão no rodapé).
+  // Fora do roteiro, no máximo 1 rolagem a cada 2s quando chega mensagem/pedido novo.
+  const ultimoAutoScrollEm = useRef(0);
+  const chaveAutoScroll = useRef("");
   useEffect(() => {
+    if (roteiro) return;
     const conversa = conversaRef.current;
     if (!conversa) return;
-    const onScroll = () => {
-      const falta = conversa.scrollHeight - conversa.scrollTop - conversa.clientHeight;
-      usuarioPertoDoFim.current = falta < 120;
-    };
-    conversa.addEventListener("scroll", onScroll, { passive: true });
-    return () => conversa.removeEventListener("scroll", onScroll);
-  }, [aberto, embutido]);
-
-  useEffect(() => {
-    const conversa = conversaRef.current;
-    if (!conversa || !usuarioPertoDoFim.current) return;
+    const chave = `${msgs.length}|${bot.length}|${pedido?.codigo ?? ""}|${encaminhamento?.codigo ?? ""}`;
+    if (chave === chaveAutoScroll.current) return;
+    const agora = Date.now();
+    if (agora - ultimoAutoScrollEm.current < 2000) {
+      chaveAutoScroll.current = chave;
+      return;
+    }
+    chaveAutoScroll.current = chave;
+    ultimoAutoScrollEm.current = agora;
     const id = requestAnimationFrame(() => {
       conversa.scrollTo({ top: conversa.scrollHeight, behavior: "smooth" });
     });
     return () => cancelAnimationFrame(id);
-  }, [msgs.length, bot.length, aberto, roteiro?.passo, pedido?.codigo, encaminhamento?.codigo]);
+  }, [msgs.length, bot.length, pedido?.codigo, encaminhamento?.codigo, roteiro]);
 
   // Saiu da pergunta de cidade/UF: limpa o campo de CEP e os selects.
   useEffect(() => {

@@ -111,27 +111,19 @@ export function PedidoChatCard({
 
   useEffect(() => { void carregar(); }, [carregar, pago]);
 
-  // Rola UMA vez quando a prévia aparece — não fica empurrando a tela no poll.
+  // Rola UMA vez só quando a prévia monta — depois o paciente controla o scroll.
   useEffect(() => {
     if (!doc || pagoAtual || jaRolouPrevia.current) return;
     jaRolouPrevia.current = true;
-    const rolar = () => {
+    const t = window.setTimeout(() => {
       const scroller = rootRef.current?.closest("[data-chat-scroll]") as HTMLElement | null;
-      const alvo = acoesRef.current ?? rootRef.current;
       if (scroller && rootRef.current) {
-        const pad = 24;
+        const pad = 16;
         const bottom = rootRef.current.offsetTop + rootRef.current.offsetHeight;
         scroller.scrollTo({ top: Math.max(0, bottom - scroller.clientHeight + pad), behavior: "smooth" });
-      } else {
-        alvo?.scrollIntoView({ behavior: "smooth", block: "end" });
       }
-    };
-    const t1 = window.setTimeout(rolar, 200);
-    const t2 = window.setTimeout(rolar, 700);
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-    };
+    }, 250);
+    return () => window.clearTimeout(t);
   }, [doc, codigo, pagoAtual]);
 
   // Enquanto não pagou, confere o status a cada 3s para virar verde na hora.
