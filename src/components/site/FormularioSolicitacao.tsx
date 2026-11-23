@@ -8,11 +8,15 @@ import {
   Bug,
   Check,
   Clock,
+  Gift,
   Lock,
   Plus,
   ShieldCheck,
   Stethoscope,
   Thermometer,
+  Ticket,
+  UserPlus,
+  X,
   Zap,
 } from "lucide-react";
 import { AtestadoDocumento } from "@/components/atestado/AtestadoDocumento";
@@ -39,9 +43,13 @@ import {
 } from "@/lib/site-config";
 import { conversaoGoogleAds, eventoGoogle } from "@/components/site/Rastreamento";
 import type { Operador } from "@/lib/operadores.functions";
-
-
-
+import {
+  bannerContaJaDispensado,
+  deveIncentivarCriarConta,
+  dispensarBannerConta,
+  marcarPedidoNesteAparelho,
+  registrarVisitaSolicitar,
+} from "@/lib/visitante-retorno";
 
 const STEPS = ["PROBLEMA", "MÉDICO", "SINTOMAS", "AVALIAÇÃO", "DADOS", "FINALIZAÇÃO"];
 
@@ -204,7 +212,16 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
   const [escolhaConta, setEscolhaConta] = useState<"carregando" | "pendente" | "convidado" | "conta">(
     "carregando",
   );
+  const [retornoAparelho, setRetornoAparelho] = useState(false);
+  const [mostrarBannerConta, setMostrarBannerConta] = useState(false);
   const logado = escolhaConta === "conta";
+
+  useEffect(() => {
+    registrarVisitaSolicitar();
+    const retorno = deveIncentivarCriarConta();
+    setRetornoAparelho(retorno);
+    if (retorno && !bannerContaJaDispensado()) setMostrarBannerConta(true);
+  }, []);
   const [saldoConta, setSaldoConta] = useState(0);
   const [minimoConta, setMinimoConta] = useState(15);
   const [usarCredito, setUsarCredito] = useState(false);
@@ -300,6 +317,7 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
       },
     });
     setCodigo(r.codigo);
+    marcarPedidoNesteAparelho();
     if (logado) {
       try {
         await vincularAtestado({ data: { codigo: r.codigo } });
@@ -508,27 +526,102 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
         {escolhaConta === "pendente" && (
           <div className="fixed inset-0 z-[60] flex items-center justify-center bg-foreground/50 px-4">
             <div className="w-full max-w-md rounded-3xl bg-background p-6 shadow-xl sm:p-8">
-              <h2 className="text-xl font-extrabold">Como deseja continuar?</h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Com uma conta você vê o histórico dos seus atestados e pode indicar amigos para
-                ganhar créditos. Como convidado não é possível indicar nem ganhar.
-              </p>
+              {retornoAparelho ? (
+                <>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-900">
+                    <Ticket className="size-3.5" /> Que bom te ver de novo
+                  </span>
+                  <h2 className="mt-3 text-xl font-extrabold">Crie sua conta e ganhe cupons</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                    Identificamos que você já usou o site neste aparelho. Quem tem conta no app
+                    recebe <strong className="text-foreground">cupons de desconto toda semana</strong>
+                    — e no fim de ano entram várias promoções extras.
+                  </p>
+                  <ul className="mt-4 space-y-2 text-sm text-slate-700">
+                    <li className="flex gap-2">
+                      <Gift className="mt-0.5 size-4 shrink-0 text-teal-700" />
+                      Cupons semanais e campanhas de fim de ano
+                    </li>
+                    <li className="flex gap-2">
+                      <UserPlus className="mt-0.5 size-4 shrink-0 text-teal-700" />
+                      Histórico dos pedidos e indicação com saldo
+                    </li>
+                  </ul>
+                </>
+              ) : (
+                <>
+                  <h2 className="text-xl font-extrabold">Como deseja continuar?</h2>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Com uma conta você vê o histórico dos seus atestados, indica amigos e recebe
+                    cupons. Como convidado não é possível indicar nem ganhar.
+                  </p>
+                </>
+              )}
               <div className="mt-6 space-y-3">
                 <Link
                   to="/auth"
                   search={{ voltar: "/solicitar-atestado" }}
                   className="block w-full rounded-xl bg-primary px-5 py-3 text-center font-semibold text-primary-foreground"
                 >
-                  Criar conta ou entrar
+                  {retornoAparelho ? "Criar conta grátis e ganhar cupons" : "Criar conta ou entrar"}
                 </Link>
                 <button
                   type="button"
                   onClick={() => setEscolhaConta("convidado")}
-                  className="block w-full rounded-xl border border-border px-5 py-3 font-semibold"
+                  className="block w-full rounded-xl border border-border px-5 py-3 text-sm font-semibold text-muted-foreground"
                 >
                   Continuar como convidado
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {escolhaConta === "convidado" && retornoAparelho && mostrarBannerConta && (
+          <div className="mt-6 rounded-2xl border border-amber-300/60 bg-amber-50 px-4 py-3.5 shadow-sm">
+            <div className="flex items-start gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white">
+                <Ticket className="size-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-extrabold text-amber-950">
+                  Conta no app = cupons toda semana
+                </p>
+                <p className="mt-1 text-[12px] leading-snug text-amber-900/80">
+                  Você já passou por aqui. Com conta grátis libera descontos semanais e as promoções
+                  de fim de ano.
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <Link
+                    to="/auth"
+                    search={{ voltar: "/solicitar-atestado" }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-teal-700 px-3.5 py-1.5 text-xs font-bold text-white"
+                  >
+                    <UserPlus className="size-3.5" /> Criar conta
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dispensarBannerConta();
+                      setMostrarBannerConta(false);
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-amber-800/70 underline"
+                  >
+                    Agora não
+                  </button>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Fechar"
+                onClick={() => {
+                  dispensarBannerConta();
+                  setMostrarBannerConta(false);
+                }}
+                className="rounded-full p-1 text-amber-800/50 hover:bg-amber-100"
+              >
+                <X className="size-4" />
+              </button>
             </div>
           </div>
         )}

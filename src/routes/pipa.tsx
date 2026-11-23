@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   Eye,
+  IdCard,
   LogOut,
   Pencil,
   Plus,
@@ -458,6 +459,7 @@ function Painel({
   });
   const [editando, setEditando] = useState<AtestadoRegistro | null>(null);
   const [previa, setPrevia] = useState<AtestadoRegistro | null>(null);
+  const [verDados, setVerDados] = useState<AtestadoRegistro | null>(null);
   const modeloPrevia = useModeloPorId(previa?.modelo_id ?? null);
 
   const [copiarAoAbrir, setCopiarAoAbrir] = useState(false);
@@ -1011,6 +1013,11 @@ function Painel({
                           onClick={() => setEditando(item)}
                           icone={<Pencil className="size-3.5" />}
                         />
+                        <Acao
+                          titulo="Ver dados"
+                          onClick={() => setVerDados(item)}
+                          icone={<IdCard className="size-3.5" />}
+                        />
                         {ehAdmin && (
                           <Acao
                             titulo="Excluir"
@@ -1118,6 +1125,12 @@ function Painel({
         </Modal>
       )}
 
+      {verDados && (
+        <Modal onFechar={() => setVerDados(null)} titulo={`Dados · ${verDados.codigo}`}>
+          <ModalDadosPaciente item={verDados} />
+        </Modal>
+      )}
+
       {editando && (
         <Modal onFechar={() => setEditando(null)} titulo={`Editar ${editando.codigo}`}>
           <Editor
@@ -1203,6 +1216,77 @@ function Modal({
         </div>
         {children}
       </div>
+    </div>
+  );
+}
+
+function LinhaDadoCopiavel({ rotulo, valor }: { rotulo: string; valor: string }) {
+  const [ok, setOk] = useState(false);
+  const texto = valor.trim() || "—";
+  return (
+    <div className="flex items-start gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2.5">
+      <div className="min-w-0 flex-1">
+        <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{rotulo}</p>
+        <p className="mt-0.5 break-all text-sm font-semibold text-foreground">{texto}</p>
+      </div>
+      {texto !== "—" && (
+        <button
+          type="button"
+          onClick={() => {
+            void navigator.clipboard.writeText(texto).then(() => {
+              setOk(true);
+              window.setTimeout(() => setOk(false), 1200);
+            });
+          }}
+          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-2.5 py-1 text-[11px] font-semibold hover:bg-background"
+        >
+          <Copy className="size-3" />
+          {ok ? "Copiado" : "Copiar"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function ModalDadosPaciente({ item }: { item: AtestadoRegistro }) {
+  const campos: { rotulo: string; valor: string }[] = [
+    { rotulo: "Código", valor: item.codigo },
+    { rotulo: "Nome", valor: item.paciente_nome },
+    { rotulo: "CPF", valor: formatarCpf(item.cpf ?? "") },
+    { rotulo: "Telefone", valor: formatarTelefone(item.telefone) },
+    { rotulo: "E-mail", valor: item.email ?? "" },
+    { rotulo: "Nascimento", valor: formatarData(item.nascimento) },
+    { rotulo: "CEP", valor: item.cep ?? "" },
+    { rotulo: "Endereço", valor: item.endereco ?? "" },
+    { rotulo: "Cidade / UF", valor: [item.cidade, item.estado].filter(Boolean).join(" / ") },
+    { rotulo: "Condição / tipo", valor: item.problema ?? "" },
+    { rotulo: "Dias", valor: String(item.dias ?? "") },
+    { rotulo: "CID", valor: item.cid ?? "" },
+    { rotulo: "Hospital", valor: item.hospital ?? "" },
+    { rotulo: "Valor", valor: moeda(Number(item.valor ?? 0)) },
+  ];
+  const bloco = campos
+    .filter((c) => c.valor && c.valor !== "—")
+    .map((c) => `${c.rotulo}: ${c.valor}`)
+    .join("\n");
+
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        Toque em Copiar em cada campo, ou copie tudo de uma vez.
+      </p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {campos.map((c) => (
+          <LinhaDadoCopiavel key={c.rotulo} rotulo={c.rotulo} valor={c.valor} />
+        ))}
+      </div>
+      <button
+        type="button"
+        onClick={() => void navigator.clipboard.writeText(bloco)}
+        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+      >
+        <Copy className="size-4" /> Copiar todos os dados
+      </button>
     </div>
   );
 }
