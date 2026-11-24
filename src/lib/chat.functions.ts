@@ -432,9 +432,15 @@ export const chatPaciente = createServerFn({ method: "POST" })
 
 async function pedidoDaConversa(db: Awaited<ReturnType<typeof clienteAdmin>>, id: string | null) {
   if (!id) return null;
-  const { data } = await db.from("atestados").select("codigo,pagamento_status").eq("id", id).maybeSingle();
+  const { data } = await db
+    .from("atestados")
+    .select("codigo,pagamento_status,status")
+    .eq("id", id)
+    .maybeSingle();
   if (!data) return null;
-  return { codigo: data.codigo as string, pago: data.pagamento_status === "pago" };
+  const pago =
+    data.pagamento_status === "pago" || (data as { status?: string }).status === "validado";
+  return { codigo: data.codigo as string, pago };
 }
 
 async function encaminhamentoDaConversa(

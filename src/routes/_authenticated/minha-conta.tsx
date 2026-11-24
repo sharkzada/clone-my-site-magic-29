@@ -472,7 +472,11 @@ function Conta() {
                           {new Date(a.created_at).toLocaleDateString("pt-BR")} · {a.dias} dia(s)
                         </p>
                       </div>
-                      <AtestadoAcoes codigo={a.codigo} pago={a.pagamento_status === "pago"} onPago={carregar} />
+                      <AtestadoAcoes
+                        codigo={a.codigo}
+                        pago={a.pagamento_status === "pago" || a.status === "validado"}
+                        onPago={carregar}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -587,16 +591,20 @@ function Conta() {
                               {a.status === "validado" ? " · Validado" : " · Aguardando validação"}
                             </p>
                           </div>
-                          {a.pagamento_status === "pago" ? (
+                          {a.pagamento_status === "pago" || a.status === "validado" ? (
                             <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
-                              Pago
+                              {a.pagamento_status === "pago" ? "Pago" : "Liberado"}
                             </span>
                           ) : (
                             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                               Aguardando Pix
                             </span>
                           )}
-                          <AtestadoAcoes codigo={a.codigo} pago={a.pagamento_status === "pago"} onPago={carregar} />
+                          <AtestadoAcoes
+                            codigo={a.codigo}
+                            pago={a.pagamento_status === "pago" || a.status === "validado"}
+                            onPago={carregar}
+                          />
                         </li>
                       ))}
                     </ul>

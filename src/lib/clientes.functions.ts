@@ -638,5 +638,7 @@ export const meuAtestado = createServerFn({ method: "POST" })
         };
       }
     }
-    return { campos: r as Record<string, string | number | null>, modelo, pago: r["pagamento_status"] === "pago" };
+    // Liberado = Pix pago OU médico/admin já validou (documento original disponível).
+    const liberado = r["pagamento_status"] === "pago" || r["status"] === "validado";
+    return { campos: r as Record<string, string | number | null>, modelo, pago: liberado };
   });
