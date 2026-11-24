@@ -118,6 +118,22 @@ const TEMAS = {
 type Canal = "atestado" | "suporte" | "encaminhamento";
 type Bot = { id: string; texto: string; acao?: "formulario" | "atendente" | "whatsapp" };
 
+/** Ficha completa do pedido — enviada no chat pra equipe, oculta na tela do paciente. */
+function ehResumoPedidoSoMedico(texto: string | null | undefined) {
+  const t = String(texto ?? "").trim();
+  if (!t) return false;
+  if (
+    t.startsWith("📋 PEDIDO") ||
+    t.startsWith("⭐ PEDIDO") ||
+    t.startsWith("🩺 PEDIDO")
+  ) {
+    return true;
+  }
+  // Fallback: bloco com vários campos sensíveis (histórico antigo sem emoji).
+  const linhas = t.split("\n").length;
+  return linhas >= 5 && /CPF\s*:/i.test(t) && /(Telefone|Nome)\s*:/i.test(t);
+}
+
 type Pergunta = { chave: string; rotulo: string; texto: string; opcoes?: string[]; multi?: boolean; pular?: boolean };
 const PERGUNTAS_BASE: Pergunta[] = [
   { chave: "problema", rotulo: "Problema", texto: "Qual o seu problema de saúde?", opcoes: ["Gastroenterite", "Sintoma de coronavírus", "Estresse", "Enxaqueca", "Dor nas costas", "Cólica menstrual", "Cistite", "Resfriado / gripe", "Outros"] },
@@ -537,6 +553,7 @@ export function ChatAtendimento({
           ...roteiro.perguntas.map((p) => `${p.rotulo}: ${respostas[p.chave] ?? "—"}`),
           "A descrição depende da situação (encaminhamento, relatório, receita, exame…). Médica assume o chat.",
         ].join("\n");
+        setBot([]); // limpa Q&A na tela do paciente; resumo segue no CRM da equipe
         await chamar(resumo, true);
         setEncaminhamento(null); // garante: sem prévia/Pix até a médica preencher o texto
         falar(
@@ -560,6 +577,8 @@ export function ChatAtendimento({
     try {
       // Sem entrar na fila do operador: o paciente só precisa pagar o Pix.
       // Fila de atendente fica para "Suporte médico" / pedido explícito de ajuda.
+      // Resumo completo vai pro CRM; na tela do paciente some (filtro + limpa Q&A).
+      setBot([]);
       await chamar(resumo, false, undefined, personalizado, respostas);
       falar("Prontinho! ✅ Seu pedido foi registrado. Veja abaixo a prévia do atestado e toque em \"Pagar agora\" para gerar o Pix (QR Code e copia e cola). Assim que o pagamento for confirmado, o original assinado aparece aqui no chat. Se precisar de ajuda, use Suporte médico.");
     } catch {
@@ -648,9 +667,11 @@ export function ChatAtendimento({
 
   // Assim que o atendente responde, somem as mensagens automáticas e a conversa segue normal.
   const atendido = msgs.some((m) => m.autor === "equipe");
-  const mensagensVisiveis = inicioNovaConversa
+  // Resumo com CPF/endereço fica só pro médico no CRM — no chat do paciente é feio e expõe dado.
+  const mensagensVisiveis = (inicioNovaConversa
     ? msgs.filter((m) => m.created_at >= inicioNovaConversa)
-    : msgs;
+    : msgs
+  ).filter((m) => !ehResumoPedidoSoMedico(m.texto));
 
   useEffect(() => {
     const h = (e: Event) => {
