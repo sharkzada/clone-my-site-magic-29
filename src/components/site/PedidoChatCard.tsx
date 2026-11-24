@@ -203,7 +203,12 @@ export function PedidoChatCard({
       )}
       {logado && (pagoAtual || previaOk === "ok") && (
         <div className="flex flex-wrap items-center gap-2">
-          <AtestadoAcoes codigo={codigo} pago={pagoAtual} onPago={onPago} />
+          <AtestadoAcoes
+            codigo={codigo}
+            pago={pagoAtual}
+            status={pagoAtual ? "validado" : undefined}
+            onPago={onPago}
+          />
           {!pagoAtual && onNovo && (
             <button
               type="button"

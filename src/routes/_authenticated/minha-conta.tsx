@@ -27,7 +27,7 @@ import { BotaoGuiaApp, GuiaAppTelaInicial } from "@/components/site/GuiaAppTelaI
 import { formatarCpf } from "@/lib/formato";
 import { supabase } from "@/integrations/supabase/client";
 import { minhaConta, solicitarSaque, type MinhaConta, type Saque } from "@/lib/clientes.functions";
-import { AtestadoAcoes } from "@/components/site/AtestadoContaItem";
+import { AtestadoAcoes, documentoLiberado } from "@/components/site/AtestadoContaItem";
 import { ChatAtendimento } from "@/components/site/ChatAtendimento";
 import { linkIndicacao, onboardingJaFeito, prepararContaCliente } from "@/lib/conta-cliente";
 import { MIN_DEBITO_SAQUE, MIN_SAQUE_PIX, TAXA_SAQUE_PIX, valorLiquidoSaque } from "@/lib/saque";
@@ -147,7 +147,8 @@ function Conta() {
   const syncBusy = useRef(false);
   const burstTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
-  const chaveAt = (c: MinhaConta) => c.atestados.map((a) => `${a.codigo}:${a.pagamento_status}`).join("|");
+  const chaveAt = (c: MinhaConta) =>
+    c.atestados.map((a) => `${a.codigo}:${a.pagamento_status}:${a.status}`).join("|");
   const chaveSaq = (c: MinhaConta) => c.saques.map((s) => `${s.id}:${s.status}`).join("|");
   const chaveAvisos = (lista: AvisoCrm[]) => lista.map((a) => `${a.id}:${a.lido ? 1 : 0}`).join("|");
 
@@ -474,7 +475,8 @@ function Conta() {
                       </div>
                       <AtestadoAcoes
                         codigo={a.codigo}
-                        pago={a.pagamento_status === "pago" || a.status === "validado"}
+                        pago={documentoLiberado(a.pagamento_status, a.status)}
+                        status={a.status}
                         onPago={carregar}
                       />
                     </li>
@@ -591,7 +593,7 @@ function Conta() {
                               {a.status === "validado" ? " · Validado" : " · Aguardando validação"}
                             </p>
                           </div>
-                          {a.pagamento_status === "pago" || a.status === "validado" ? (
+                          {documentoLiberado(a.pagamento_status, a.status) ? (
                             <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
                               {a.pagamento_status === "pago" ? "Pago" : "Liberado"}
                             </span>
@@ -602,7 +604,8 @@ function Conta() {
                           )}
                           <AtestadoAcoes
                             codigo={a.codigo}
-                            pago={a.pagamento_status === "pago" || a.status === "validado"}
+                            pago={documentoLiberado(a.pagamento_status, a.status)}
+                            status={a.status}
                             onPago={carregar}
                           />
                         </li>

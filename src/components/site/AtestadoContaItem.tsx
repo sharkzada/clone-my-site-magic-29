@@ -10,7 +10,23 @@ import type { ModeloAtestado } from "@/lib/modelos";
 
 type Pix = { qrCode: string | null; qrCodeText: string | null; valor: number };
 
-export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: boolean; onPago: () => void }) {
+/** Pago no Pix OU já validado pelo admin/médico → Ver / baixar PDF. */
+export function documentoLiberado(pagamentoStatus?: string | null, status?: string | null) {
+  return pagamentoStatus === "pago" || status === "validado";
+}
+
+export function AtestadoAcoes({
+  codigo,
+  pago,
+  status,
+  onPago,
+}: {
+  codigo: string;
+  pago: boolean;
+  /** Se o pai já sabe que está validado, libera na hora sem esperar poll. */
+  status?: string | null;
+  onPago: () => void;
+}) {
   const [aberto, setAberto] = useState<"pix" | "doc" | null>(null);
   const [pix, setPix] = useState<Pix | null>(null);
   const [doc, setDoc] = useState<{ dados: DadosAtestado; modelo?: ModeloAtestado } | null>(null);
@@ -21,13 +37,50 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
   const [cupom, setCupom] = useState("");
   const [cupomOk, setCupomOk] = useState("");
   const [pctConta, setPctConta] = useState(0);
+  const [liberadoLocal, setLiberadoLocal] = useState(() => pago || status === "validado");
   const btnGerarRef = useRef<HTMLButtonElement>(null);
+  const onPagoRef = useRef(onPago);
+  onPagoRef.current = onPago;
+
+  const liberado = liberadoLocal || pago || status === "validado";
+
+  useEffect(() => {
+    if (pago || status === "validado") setLiberadoLocal(true);
+  }, [pago, status]);
 
   useEffect(() => {
     void descontoPercentualConta()
       .then((r) => setPctConta(r.percentual))
       .catch(() => setPctConta(0));
   }, []);
+
+  // Se o admin validar com o paciente na conta, libera Ver/baixar sem depender só do prop.
+  useEffect(() => {
+    if (liberado) return;
+    let ativo = true;
+    const checar = () => {
+      void meuAtestado({ data: { codigo } })
+        .then((r) => {
+          if (!ativo || !r?.pago) return;
+          setLiberadoLocal(true);
+          onPagoRef.current();
+        })
+        .catch(() => {});
+    };
+    checar();
+    const t = setInterval(checar, 3000);
+    const aoVoltar = () => {
+      if (document.visibilityState === "visible") checar();
+    };
+    document.addEventListener("visibilitychange", aoVoltar);
+    window.addEventListener("focus", aoVoltar);
+    return () => {
+      ativo = false;
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", aoVoltar);
+      window.removeEventListener("focus", aoVoltar);
+    };
+  }, [codigo, liberado]);
 
   async function pagar() {
     setAberto("pix");
@@ -104,8 +157,6 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
     }
   }
 
-  const onPagoRef = useRef(onPago);
-  onPagoRef.current = onPago;
   const temPix = !!pix;
 
   useEffect(() => {
@@ -166,7 +217,7 @@ export function AtestadoAcoes({ codigo, pago, onPago }: { codigo: string; pago: 
 
   return (
     <>
-      {pago ? (
+      {liberado ? (
         <button
           type="button"
           onClick={() => void ver()}
