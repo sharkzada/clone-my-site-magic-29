@@ -13,6 +13,7 @@ import {
   type ModeloAtestado,
 } from "@/lib/modelos";
 import { buscarPacientes, enviarPersonalizado, type PacienteEncontrado } from "@/lib/personalizado.functions";
+import { medicoPorEmailOperador } from "@/lib/medico-operador";
 
 const hoje = () => new Date().toISOString().slice(0, 10);
 function agora() {
@@ -113,32 +114,39 @@ export function AtestadoPersonalizadoPainel({
   }
 
   useEffect(() => {
-    void supabase
-      .from("modelos_atestado")
-      .select("*")
-      .eq("visivel", true)
-      .order("ordem", { ascending: true })
-      .then(({ data }) => {
-        const doBanco = (data ?? [])
-          .map((m) => normalizarModelo(m as unknown as Partial<ModeloAtestado>))
-          .filter((m) => !m.nome.startsWith("Personalizado ·"));
-        const matrizes = HOSPITAIS.map((h) => matrizDoHospital(h.nome)).filter(Boolean) as ModeloAtestado[];
-        const lista = [...matrizes, ...doBanco];
-        setBases(lista);
-        if (lista[0]) {
-          setBaseId(lista[0].id);
-          const titIni = tituloInicial?.trim();
-          const titulo = titIni || lista[0].titulo?.trim() || "ATESTADO MÉDICO";
-          setModelo({
-            ...lista[0],
-            titulo,
-            marca_texto: marcaDaTitulo(titulo),
-            texto_corpo: titIni ? textoCorpoPorTitulo(titIni) : lista[0].texto_corpo,
-          });
-          setTituloPrincipal(titulo);
-          setAdicionais([]);
-        }
-      });
+    void (async () => {
+      const [{ data: sess }, { data }] = await Promise.all([
+        supabase.auth.getUser(),
+        supabase
+          .from("modelos_atestado")
+          .select("*")
+          .eq("visivel", true)
+          .order("ordem", { ascending: true }),
+      ]);
+      const medOp = medicoPorEmailOperador(sess.user?.email);
+      const doBanco = (data ?? [])
+        .map((m) => normalizarModelo(m as unknown as Partial<ModeloAtestado>))
+        .filter((m) => !m.nome.startsWith("Personalizado ·"));
+      const matrizes = HOSPITAIS.map((h) => matrizDoHospital(h.nome)).filter(Boolean) as ModeloAtestado[];
+      const lista = [...matrizes, ...doBanco].map((m) =>
+        medOp ? { ...m, ...medOp } : m,
+      );
+      setBases(lista);
+      if (lista[0]) {
+        setBaseId(lista[0].id);
+        const titIni = tituloInicial?.trim();
+        const titulo = titIni || lista[0].titulo?.trim() || "ATESTADO MÉDICO";
+        setModelo({
+          ...lista[0],
+          titulo,
+          marca_texto: marcaDaTitulo(titulo),
+          texto_corpo: titIni ? textoCorpoPorTitulo(titIni) : lista[0].texto_corpo,
+          ...(medOp ?? {}),
+        });
+        setTituloPrincipal(titulo);
+        setAdicionais([]);
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -158,6 +166,11 @@ export function AtestadoPersonalizadoPainel({
       setTituloPrincipal(titulo);
       setAdicionais([]);
       setNovoAdicional("");
+      // Garante médico do operador mesmo se a base trouxer Verônica.
+      void supabase.auth.getUser().then(({ data: sess }) => {
+        const medOp = medicoPorEmailOperador(sess.user?.email);
+        if (medOp) setModelo((x) => ({ ...x, ...medOp }));
+      });
     }
   }
 

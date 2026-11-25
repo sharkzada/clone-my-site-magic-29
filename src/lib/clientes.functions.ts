@@ -617,10 +617,12 @@ export const meuAtestado = createServerFn({ method: "POST" })
     if (!linha) return null;
     const r = linha as Record<string, unknown>;
     const { MEDICO_PADRAO } = await import("./encaminhamento-tipos");
-    // Sempre a mesma médica do encaminhamento no atestado.
-    r["medico_nome"] = MEDICO_PADRAO.medico_nome;
-    r["medico_crm"] = MEDICO_PADRAO.medico_crm;
-    r["medico_uf"] = MEDICO_PADRAO.medico_uf;
+    // Respeita o médico salvo no pedido (operador Esther → Abdalla, etc.).
+    if (!String(r["medico_nome"] ?? "").trim()) {
+      r["medico_nome"] = MEDICO_PADRAO.medico_nome;
+      r["medico_crm"] = MEDICO_PADRAO.medico_crm;
+      r["medico_uf"] = MEDICO_PADRAO.medico_uf;
+    }
     let modelo: Record<string, string | number | boolean | string[] | null> | null = null;
     if (r["modelo_id"]) {
       const { data: m } = await supabase
@@ -631,9 +633,9 @@ export const meuAtestado = createServerFn({ method: "POST" })
       if (m) {
         modelo = {
           ...(m as Record<string, string | number | boolean | string[] | null>),
-          medico_nome: MEDICO_PADRAO.medico_nome,
-          medico_crm: MEDICO_PADRAO.medico_crm,
-          medico_uf: MEDICO_PADRAO.medico_uf,
+          medico_nome: String(r["medico_nome"] ?? MEDICO_PADRAO.medico_nome),
+          medico_crm: String(r["medico_crm"] ?? MEDICO_PADRAO.medico_crm),
+          medico_uf: String(r["medico_uf"] ?? MEDICO_PADRAO.medico_uf),
         };
       }
     }

@@ -516,10 +516,7 @@ async function criarPedidoDoChat(
       operador_codigo: conversa.operador_codigo || null,
       cliente_id: clienteId,
       emitido_em: new Date().toISOString(),
-      // Mesmo médico padrão do encaminhamento / relatório
-      medico_nome: MEDICO_PADRAO.medico_nome,
-      medico_crm: MEDICO_PADRAO.medico_crm,
-      medico_uf: MEDICO_PADRAO.medico_uf,
+      ...(await medicoDoCodigoOperador(db, conversa.operador_codigo || null)),
     } as never)
     .select("id")
     .single();
@@ -533,6 +530,23 @@ async function nomeOperador(db: Awaited<ReturnType<typeof clienteAdmin>>, codigo
   if (!codigo) return null;
   const { data } = await db.from("operadores").select("nome").ilike("codigo", codigo).maybeSingle();
   return (data?.nome as string) ?? null;
+}
+
+async function medicoDoCodigoOperador(
+  db: Awaited<ReturnType<typeof clienteAdmin>>,
+  codigo: string | null,
+) {
+  const { medicoPorEmailOperador } = await import("./medico-operador");
+  if (codigo) {
+    const { data } = await db.from("operadores").select("email").ilike("codigo", codigo).maybeSingle();
+    const med = medicoPorEmailOperador((data as { email?: string } | null)?.email);
+    if (med) return med;
+  }
+  return {
+    medico_nome: MEDICO_PADRAO.medico_nome,
+    medico_crm: MEDICO_PADRAO.medico_crm,
+    medico_uf: MEDICO_PADRAO.medico_uf,
+  };
 }
 
 async function escopoEquipe(context: { supabase: any; userId: string; claims: unknown }) {

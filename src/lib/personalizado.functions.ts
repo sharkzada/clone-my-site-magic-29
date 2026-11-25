@@ -2,12 +2,19 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clienteAdmin, exigirEquipe } from "./atestados.server";
 import { gerarCodigoAtestado } from "./codigo-documento";
+import { medicoPorEmailOperador } from "./medico-operador";
 
 export type PacienteEncontrado = { user_id: string; nome: string; email: string; cpf: string | null };
 
+async function emailOperador(claims: unknown) {
+  return String((claims as { email?: string })?.email ?? "")
+    .trim()
+    .toLowerCase();
+}
+
 async function codigoOperador(db: Awaited<ReturnType<typeof clienteAdmin>>, papeis: string[], claims: unknown) {
   if (papeis.includes("admin")) return null;
-  const email = String((claims as { email?: string })?.email ?? "").toLowerCase();
+  const email = await emailOperador(claims);
   const { data } = await db.from("operadores").select("codigo").eq("email", email).maybeSingle();
   return (data?.codigo as string) ?? null;
 }
@@ -144,6 +151,13 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
     const t = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
     const modelo: Record<string, unknown> = {};
     for (const c of CAMPOS_MODELO) if (c in data.modelo) modelo[c] = data.modelo[c];
+    // Operador com médico próprio (Esther → Abdalla): grava nele, sem Verônica.
+    const medOp = medicoPorEmailOperador(await emailOperador(context.claims));
+    if (medOp) {
+      modelo["medico_nome"] = medOp.medico_nome;
+      modelo["medico_crm"] = medOp.medico_crm;
+      modelo["medico_uf"] = medOp.medico_uf;
+    }
     const p = data.paciente;
     const { data: novoModelo, error: eModelo } = await db
       .from("modelos_atestado")

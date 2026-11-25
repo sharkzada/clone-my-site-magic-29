@@ -168,10 +168,10 @@ export function AtestadoDocumento({
   }, [urlConsulta]);
 
   const emissao = diaEmissaoIso(dados);
-  // Atestado sempre com a mesma médica do encaminhamento.
-  const medico = MEDICO_PADRAO.medico_nome;
-  const crm = MEDICO_PADRAO.medico_crm;
-  const uf = MEDICO_PADRAO.medico_uf;
+  // Usa o médico gravado no pedido (ex.: operador Esther → Abdalla); senão o padrão.
+  const medico = (dados.medicoNome || "").trim() || MEDICO_PADRAO.medico_nome;
+  const crm = (dados.medicoCrm || "").trim() || MEDICO_PADRAO.medico_crm;
+  const uf = (dados.medicoUf || "").trim() || MEDICO_PADRAO.medico_uf;
   const inicio = dados.inicio || emissao;
   const nascimento = dados.nascimento ? formatarData(dados.nascimento) : "";
   // Atestado: no documento só cidade + UF (ex.: "Belo Horizonte MG") — sem rua/bairro.
