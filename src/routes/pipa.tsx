@@ -682,6 +682,12 @@ function Painel({
     setSelecionados(new Set(idsPagina));
   }
 
+  function selecionarPendentesPagina() {
+    setSelecionados(
+      new Set(itens.filter((i) => i.status === "pendente").map((i) => i.id)),
+    );
+  }
+
   function limparSelecao() {
     setSelecionados(new Set());
   }
@@ -904,6 +910,14 @@ function Painel({
               className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold disabled:opacity-40"
             >
               Selecionar todos
+            </button>
+            <button
+              type="button"
+              onClick={selecionarPendentesPagina}
+              disabled={!itens.some((i) => i.status === "pendente")}
+              className="inline-flex items-center gap-2 rounded-full border border-amber-500/40 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 disabled:opacity-40"
+            >
+              Selecionar pendentes
             </button>
             {selecionados.size > 0 && (
               <>
