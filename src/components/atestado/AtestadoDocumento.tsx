@@ -6,6 +6,7 @@ import { logoHospital } from "@/lib/hospitais";
 import {
   ehTextoCorpoAtestadoPadrao,
   preencher,
+  TEXTO_CORPO_ATESTADO,
   textoCorpoPorTitulo,
   useModeloAtestado,
   type ModeloAtestado,
@@ -200,15 +201,20 @@ export function AtestadoDocumento({
     codigo: dados.codigo,
   };
 
-  const titulo = modelo.titulo?.trim() || "ATESTADO MÉDICO";
+  const titulo = (dados.tituloDocumento || modelo.titulo || "ATESTADO MÉDICO").trim();
   const legal = textoLegalDocumento(titulo);
-  // Corpo acompanha o tipo: se ainda estiver o texto de afastamento genérico, troca pelo do título.
+  // Corpo: usa o texto/anotações salvos. Só troca pelo template do título se ainda for o genérico.
   const templateCorpo = (() => {
     const salvo = dados.textoCorpo?.trim() || modelo.texto_corpo?.trim() || "";
-    if (salvo && !ehTextoCorpoAtestadoPadrao(salvo)) return salvo;
-    return textoCorpoPorTitulo(titulo);
+    if (!salvo || ehTextoCorpoAtestadoPadrao(salvo)) {
+      const porTitulo = textoCorpoPorTitulo(titulo);
+      // Se o título pede outro tipo (exame, receita…) e o corpo ainda é o genérico, troca.
+      if (!salvo || porTitulo !== TEXTO_CORPO_ATESTADO) return porTitulo;
+    }
+    return salvo;
   })();
   const corpoTexto = preencher(templateCorpo, valores);
+  const notaRodape = (modelo.nota_rodape || "").trim();
   const dataHoraAssinatura = emissaoCompleta(dados);
   const linha = { margin: 0, padding: 0 } as const;
 
@@ -405,6 +411,21 @@ export function AtestadoDocumento({
           </p>
         </div>
       )}
+
+      {notaRodape ? (
+        <p
+          style={{
+            ...linha,
+            marginTop: "2cqw",
+            fontSize: "2.2cqw",
+            lineHeight: 1.35,
+            whiteSpace: "pre-wrap",
+            textAlign: "justify",
+          }}
+        >
+          {preencher(notaRodape, valores)}
+        </p>
+      ) : null}
       </div>
 
       {/* Rodapé ancorado na página A4 (fora do z-10 — senão sobe pro meio do texto). */}

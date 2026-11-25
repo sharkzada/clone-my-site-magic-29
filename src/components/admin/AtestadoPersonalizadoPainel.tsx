@@ -303,6 +303,8 @@ export function AtestadoPersonalizadoPainel({
       emitidoEm: p.emitidoEm || null,
       dataEmissao: (String(p.emitidoEm || "").match(/^(\d{4}-\d{2}-\d{2})/) ?? [])[1] ?? null,
       tituloDocumento: modelo.titulo || "ATESTADO MÉDICO",
+      // Texto / anotações digitadas no formulário → prévia ao vivo.
+      textoCorpo: modelo.texto_corpo || null,
     }),
     [p, modelo, codigoCriado],
   );
@@ -559,10 +561,14 @@ export function AtestadoPersonalizadoPainel({
               </p>
             </div>
 
-            {texto("texto_corpo", "Texto principal (use {paciente}, {dias}, {inicio}, {cid}…)", true)}
+            {texto(
+              "texto_corpo",
+              "Texto / anotações do documento (use {paciente}, {dias}, {inicio}, {cid}…)",
+              true,
+            )}
             {texto("rotulo_cid", "Rótulo do CID")}
             {texto("texto_local", "Texto de local/data")}
-            {texto("nota_rodape", "Nota de rodapé", true)}
+            {texto("nota_rodape", "Nota / anotações extras (aparecem abaixo do texto)", true)}
             <div className="grid gap-3 sm:grid-cols-3">
               {texto("medico_nome", "Médico")}
               {texto("medico_crm", "CRM")}

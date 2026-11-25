@@ -72,11 +72,12 @@ export function textoCorpoPorTitulo(titulo: string): string {
   return TEXTO_CORPO_ATESTADO;
 }
 
-/** True se o texto ainda é o modelo genérico de afastamento (não foi personalizado). */
+/** True só se ainda for exatamente o template genérico (não foi personalizado). */
 export function ehTextoCorpoAtestadoPadrao(texto: string | null | undefined): boolean {
   const t = (texto ?? "").trim();
   if (!t) return true;
-  return t === TEXTO_CORPO_ATESTADO.trim() || /afastamento do local de trabalho/i.test(t);
+  // Comparação exata — se o médico acrescentou anotações, mantém o texto.
+  return t === TEXTO_CORPO_ATESTADO.trim();
 }
 
 export const MODELO_PADRAO: ModeloAtestado = {
