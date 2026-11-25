@@ -4,7 +4,6 @@ import type { Database } from "@/integrations/supabase/types";
 import {
   clienteAdmin,
   codigoEscopoOperador,
-  exigirAdmin,
   exigirEquipe,
   garantirAtestadoDoEscopo,
 } from "./atestados.server";
@@ -488,7 +487,9 @@ export const excluirAtestado = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
-    await exigirAdmin(context.supabase, context.userId);
+    const papeis = await exigirEquipe(context.supabase, context.userId);
+    const escopo = await codigoEscopoOperador(papeis, context.claims);
+    await garantirAtestadoDoEscopo(data.id, escopo);
     const supabase = await clienteAdmin();
     const { error } = await supabase.from("atestados").delete().eq("id", data.id);
     if (error) throw new Error("Não foi possível excluir.");
@@ -503,6 +504,40 @@ export const excluirAtestado = createServerFn({ method: "POST" })
       entidade_id: data.id,
     });
     return { ok: true };
+  });
+
+/** Apaga vários documentos (admin: qualquer; operador: só os próprios). */
+export const excluirAtestadosLote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { ids: string[] }) => ({
+    ids: [...new Set((input?.ids ?? []).map((id) => String(id ?? "").trim()).filter(Boolean))].slice(
+      0,
+      100,
+    ),
+  }))
+  .handler(async ({ data, context }) => {
+    if (!data.ids.length) throw new Error("Nenhum documento selecionado.");
+    const papeis = await exigirEquipe(context.supabase, context.userId);
+    const escopo = await codigoEscopoOperador(papeis, context.claims);
+    const supabase = await clienteAdmin();
+    let apagados = 0;
+    for (const id of data.ids) {
+      await garantirAtestadoDoEscopo(id, escopo);
+      const { error } = await supabase.from("atestados").delete().eq("id", id);
+      if (error) throw new Error("Não foi possível excluir um dos documentos.");
+      apagados += 1;
+    }
+    const { registrarLog } = await import("./logs.server");
+    await registrarLog({
+      evento: "atestado.excluido_lote",
+      descricao: `${apagados} documento(s) excluído(s) em lote`,
+      nivel: "alerta",
+      ator_id: context.userId,
+      ator_email: (context.claims as { email?: string } | null)?.email ?? null,
+      entidade: "atestados",
+      meta: { quantidade: apagados },
+    });
+    return { ok: true, apagados };
   });
 
 /** Início/fim do dia civil em América/São Paulo (00:00 → 23:59:59.999). */

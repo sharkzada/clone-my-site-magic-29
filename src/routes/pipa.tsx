@@ -68,11 +68,22 @@ import {
   criarAtestado,
   definirStatus,
   excluirAtestado,
+  excluirAtestadosLote,
   listarAtestados,
   marcarConferido,
   resumoAtestados,
   salvarAtestado,
 } from "@/lib/atestados.functions";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { limparLogs, listarLogs, type RegistroLog } from "@/lib/logs.functions";
 import { PreviaAtestado } from "@/components/atestado/PreviaAtestado";
 import { ModelosPainel } from "@/components/admin/ModelosPainel";
@@ -466,6 +477,9 @@ function Painel({
   const [copiarAoAbrir, setCopiarAoAbrir] = useState(false);
   const [criando, setCriando] = useState(false);
   const [aviso, setAviso] = useState("");
+  const [selecionados, setSelecionados] = useState<Set<string>>(() => new Set());
+  const [confirmApagarLote, setConfirmApagarLote] = useState(false);
+  const [apagandoLote, setApagandoLote] = useState(false);
   const [aba, setAba] = useState<AbaChave>("como-usar");
   /** Título pré-selecionado ao abrir Personalizado a partir do histórico. */
   const [tituloPersonalizado, setTituloPersonalizado] = useState<string | null>(null);
@@ -567,6 +581,7 @@ function Painel({
       });
       setItens(r.itens as unknown as AtestadoRegistro[]);
       setTotal(r.total);
+      setSelecionados(new Set());
       const novoResumo = await resumoAtestados();
       const fila = await listarAtestados({
         data: { status: "pendente", conferido: false, pagina: 1 },
@@ -640,8 +655,61 @@ function Painel({
 
   async function remover(item: AtestadoRegistro) {
     if (!confirm(`Excluir definitivamente o atestado ${item.codigo}?`)) return;
-    await excluirAtestado({ data: { id: item.id } });
-    void carregar();
+    try {
+      await excluirAtestado({ data: { id: item.id } });
+      toast.success(`Documento ${item.codigo} excluído.`);
+      void carregar();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  const idsPagina = useMemo(() => itens.map((i) => i.id), [itens]);
+  const todosSelecionados =
+    idsPagina.length > 0 && idsPagina.every((id) => selecionados.has(id));
+  const algunsSelecionados = idsPagina.some((id) => selecionados.has(id));
+
+  function alternarSelecao(id: string) {
+    setSelecionados((antes) => {
+      const prox = new Set(antes);
+      if (prox.has(id)) prox.delete(id);
+      else prox.add(id);
+      return prox;
+    });
+  }
+
+  function selecionarTodosPagina() {
+    setSelecionados(new Set(idsPagina));
+  }
+
+  function limparSelecao() {
+    setSelecionados(new Set());
+  }
+
+  function alternarTodosPagina() {
+    if (todosSelecionados) limparSelecao();
+    else selecionarTodosPagina();
+  }
+
+  async function apagarSelecionados() {
+    const ids = [...selecionados];
+    if (!ids.length) return;
+    setApagandoLote(true);
+    try {
+      const r = await excluirAtestadosLote({ data: { ids } });
+      toast.success(
+        r.apagados === 1
+          ? "1 documento excluído."
+          : `${r.apagados} documentos excluídos.`,
+      );
+      setConfirmApagarLote(false);
+      setSelecionados(new Set());
+      void carregar();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setApagandoLote(false);
+    }
   }
 
   async function alternarConferido(item: AtestadoRegistro) {
@@ -829,6 +897,32 @@ function Painel({
                 Excluir.
               </p>
             </div>
+            <button
+              type="button"
+              onClick={selecionarTodosPagina}
+              disabled={!itens.length}
+              className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold disabled:opacity-40"
+            >
+              Selecionar todos
+            </button>
+            {selecionados.size > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={limparSelecao}
+                  className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm"
+                >
+                  Limpar seleção ({selecionados.size})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmApagarLote(true)}
+                  className="inline-flex items-center gap-2 rounded-full bg-destructive px-4 py-2 text-sm font-semibold text-destructive-foreground"
+                >
+                  <Trash2 className="size-4" /> Apagar ({selecionados.size})
+                </button>
+              </>
+            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -912,6 +1006,18 @@ function Painel({
             <table className="w-full min-w-[920px] text-left text-sm">
               <thead>
                 <tr className="text-[10px] font-bold tracking-widest text-muted-foreground">
+                  <th className="w-10 px-2 py-2">
+                    <input
+                      type="checkbox"
+                      checked={todosSelecionados}
+                      ref={(el) => {
+                        if (el) el.indeterminate = algunsSelecionados && !todosSelecionados;
+                      }}
+                      onChange={alternarTodosPagina}
+                      aria-label="Selecionar todos desta página"
+                      className="size-4 accent-primary"
+                    />
+                  </th>
                   <th className="px-3 py-2">CÓDIGO</th>
                   <th className="px-3 py-2">PACIENTE</th>
                   <th className="px-3 py-2">TELEFONE</th>
@@ -924,8 +1030,21 @@ function Painel({
               <tbody>
                 {itens.map((item) => {
                   const tipo = rotuloTipoCondicao(item);
+                  const marcado = selecionados.has(item.id);
                   return (
-                  <tr key={item.id} className="border-t border-border align-top">
+                  <tr
+                    key={item.id}
+                    className={`border-t border-border align-top ${marcado ? "bg-primary/5" : ""}`}
+                  >
+                    <td className="px-2 py-3">
+                      <input
+                        type="checkbox"
+                        checked={marcado}
+                        onChange={() => alternarSelecao(item.id)}
+                        aria-label={`Selecionar ${item.codigo}`}
+                        className="size-4 accent-primary"
+                      />
+                    </td>
                     <td className="px-3 py-3 font-mono text-xs font-semibold">
                       {item.codigo}
                       {item.operador_codigo ? (
@@ -1022,13 +1141,11 @@ function Painel({
                           onClick={() => setVerDados(item)}
                           icone={<IdCard className="size-3.5" />}
                         />
-                        {ehAdmin && (
-                          <Acao
-                            titulo="Excluir"
-                            onClick={() => void remover(item)}
-                            icone={<Trash2 className="size-3.5" />}
-                          />
-                        )}
+                        <Acao
+                          titulo="Excluir"
+                          onClick={() => void remover(item)}
+                          icone={<Trash2 className="size-3.5" />}
+                        />
                       </div>
                     </td>
                   </tr>
@@ -1036,7 +1153,7 @@ function Painel({
                 })}
                 {!itens.length && (
                   <tr>
-                    <td colSpan={7} className="px-3 py-10 text-center text-muted-foreground">
+                    <td colSpan={8} className="px-3 py-10 text-center text-muted-foreground">
                       Nenhum documento encontrado neste filtro.
                     </td>
                   </tr>
@@ -1044,6 +1161,32 @@ function Painel({
               </tbody>
             </table>
           </div>
+
+          <AlertDialog open={confirmApagarLote} onOpenChange={setConfirmApagarLote}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Deseja mesmo apagar?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {selecionados.size === 1
+                    ? "1 documento selecionado será excluído definitivamente. Essa ação não pode ser desfeita."
+                    : `${selecionados.size} documentos selecionados serão excluídos definitivamente. Essa ação não pode ser desfeita.`}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={apagandoLote}>Cancelar</AlertDialogCancel>
+                <AlertDialogAction
+                  disabled={apagandoLote}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    void apagarSelecionados();
+                  }}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  {apagandoLote ? "Apagando…" : "Sim, apagar"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
 
           <div className="mt-5 flex items-center justify-between text-sm">
             <span className="text-muted-foreground">
