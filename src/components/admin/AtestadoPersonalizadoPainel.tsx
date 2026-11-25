@@ -104,13 +104,19 @@ export function AtestadoPersonalizadoPainel({
     const titulo = montarTitulo(principal, extras);
     setTituloPrincipal(principal);
     setAdicionais(extras);
-    setModelo((x) => ({
-      ...x,
-      titulo,
-      marca_texto: marcaDaTitulo(titulo),
-      // Troca o texto principal para o modelo do tipo escolhido.
-      texto_corpo: textoCorpoPorTitulo(principal),
-    }));
+    setModelo((x) => {
+      const atual = (x.texto_corpo || "").trim();
+      const templateAnterior = textoCorpoPorTitulo(tituloPrincipal).trim();
+      const aindaEraTemplate =
+        !atual || atual === templateAnterior || atual === textoCorpoPorTitulo(x.titulo || "").trim();
+      return {
+        ...x,
+        titulo,
+        marca_texto: marcaDaTitulo(titulo),
+        // Só troca o corpo se ainda era o texto padrão — anotações digitadas permanecem.
+        texto_corpo: aindaEraTemplate ? textoCorpoPorTitulo(principal) : x.texto_corpo,
+      };
+    });
   }
 
   useEffect(() => {
@@ -636,7 +642,13 @@ export function AtestadoPersonalizadoPainel({
             </span>
           )}
         </div>
-        <PreviaAtestado dados={dados} previa={!codigoCriado} validado={!!codigoCriado} marcaDagua={!codigoCriado} modelo={modelo} />
+        <PreviaAtestado
+          dados={dados}
+          previa={!codigoCriado}
+          validado={!!codigoCriado}
+          marcaDagua={!codigoCriado}
+          modelo={modelo}
+        />
         {previaPronta && !codigoCriado && (
           <button
             type="button"

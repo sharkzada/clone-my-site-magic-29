@@ -165,16 +165,18 @@ export function matrizDoHospital(hospital: string | null | undefined): ModeloAte
  * Modelo usado para renderizar um documento.
  * Prioridade: modelo explícito > matriz do hospital escolhido > matriz original.
  * Se o modelo não tiver logo, completa com a matriz do hospital (PDF/prévia).
+ * Com override (prévia ao vivo), não força Verônica — respeita o que está no formulário.
  */
 export function useModeloAtestado(override?: ModeloAtestado, hospital?: string | null) {
   const hospitalNome = hospital?.trim() || override?.hospital_nome?.trim() || "";
   const matriz = matrizDoHospital(hospitalNome);
   const base = override ?? matriz ?? MODELO_PADRAO;
-  return comMedicoPadrao({
+  const mesclado: ModeloAtestado = {
     ...base,
     hospital_nome: base.hospital_nome?.trim() || matriz?.hospital_nome || "",
     logo_url: base.logo_url?.trim() || matriz?.logo_url || "",
-  });
+  };
+  return override ? mesclado : comMedicoPadrao(mesclado);
 }
 
 /** Carrega um modelo específico pelo id (documentos criados a partir de uma matriz). */

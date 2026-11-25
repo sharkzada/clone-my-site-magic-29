@@ -4,7 +4,6 @@ import { formatarCpf } from "@/lib/formato";
 import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
 import { logoHospital } from "@/lib/hospitais";
 import {
-  ehTextoCorpoAtestadoPadrao,
   preencher,
   TEXTO_CORPO_ATESTADO,
   textoCorpoPorTitulo,
@@ -203,18 +202,19 @@ export function AtestadoDocumento({
 
   const titulo = (dados.tituloDocumento || modelo.titulo || "ATESTADO MÉDICO").trim();
   const legal = textoLegalDocumento(titulo);
-  // Corpo: usa o texto/anotações salvos. Só troca pelo template do título se ainda for o genérico.
-  const templateCorpo = (() => {
-    const salvo = dados.textoCorpo?.trim() || modelo.texto_corpo?.trim() || "";
-    if (!salvo || ehTextoCorpoAtestadoPadrao(salvo)) {
-      const porTitulo = textoCorpoPorTitulo(titulo);
-      // Se o título pede outro tipo (exame, receita…) e o corpo ainda é o genérico, troca.
-      if (!salvo || porTitulo !== TEXTO_CORPO_ATESTADO) return porTitulo;
-    }
-    return salvo;
-  })();
+  // Tudo que estiver no formulário (texto/anotações) vai direto pro documento.
+  const templateCorpo =
+    dados.textoCorpo?.trim() ||
+    modelo.texto_corpo?.trim() ||
+    textoCorpoPorTitulo(titulo) ||
+    TEXTO_CORPO_ATESTADO;
   const corpoTexto = preencher(templateCorpo, valores);
   const notaRodape = (modelo.nota_rodape || "").trim();
+  const textoLocal = (modelo.texto_local || "").trim();
+  const rotuloCid = preencher(
+    (modelo.rotulo_cid || "CID 10 - {cid}").trim() || "CID 10 - {cid}",
+    valores,
+  );
   const dataHoraAssinatura = emissaoCompleta(dados);
   const linha = { margin: 0, padding: 0 } as const;
 
@@ -399,24 +399,38 @@ export function AtestadoDocumento({
         {corpoTexto}
       </div>
 
-      {dados.cid && (
+      {dados.cid ? (
         <div style={{ marginTop: "2.5cqw", fontSize: "2.5cqw", lineHeight: 1.35 }}>
           <p style={linha}>
             <Zona campo="cid">
-              <b>CID 10 -</b> {dados.cid}
+              <b>{rotuloCid.includes(dados.cid) ? rotuloCid : `${rotuloCid} ${dados.cid}`}</b>
             </Zona>
           </p>
           <p style={{ ...linha, marginTop: "0.3cqw", fontSize: "2.2cqw", color: "#444" }}>
             Código da Doença
           </p>
         </div>
-      )}
+      ) : null}
+
+      {textoLocal ? (
+        <p
+          style={{
+            ...linha,
+            marginTop: "2cqw",
+            fontSize: "2.4cqw",
+            lineHeight: 1.35,
+            whiteSpace: "pre-wrap",
+          }}
+        >
+          {preencher(textoLocal, valores)}
+        </p>
+      ) : null}
 
       {notaRodape ? (
         <p
           style={{
             ...linha,
-            marginTop: "2cqw",
+            marginTop: "1.6cqw",
             fontSize: "2.2cqw",
             lineHeight: 1.35,
             whiteSpace: "pre-wrap",
