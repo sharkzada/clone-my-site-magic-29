@@ -1,7 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
-import { clienteAdmin, exigirAdmin, exigirEquipe } from "./atestados.server";
+import {
+  clienteAdmin,
+  codigoEscopoOperador,
+  exigirAdmin,
+  exigirEquipe,
+  garantirAtestadoDoEscopo,
+} from "./atestados.server";
 import {
   ehCodigoCfmpAtestado,
   gerarCodigoAtestado,
@@ -291,7 +297,8 @@ export const listarAtestados = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => {
-    await exigirEquipe(context.supabase, context.userId);
+    const papeis = await exigirEquipe(context.supabase, context.userId);
+    const escopo = await codigoEscopoOperador(papeis, context.claims);
     const supabase = await clienteAdmin();
     const porPagina = 20;
     const de = (data.pagina - 1) * porPagina;
@@ -300,6 +307,8 @@ export const listarAtestados = createServerFn({ method: "POST" })
       .select("*", { count: "exact" })
       .order("created_at", { ascending: false })
       .range(de, de + porPagina - 1);
+    // Operador (ex. Esther): só documentos que ele criou.
+    if (escopo) query = query.ilike("operador_codigo", escopo);
     if (data.status) query = query.eq("status", data.status as never);
     if (data.conferido !== null) query = query.eq("conferido", data.conferido as never);
     if (data.busca) {
@@ -330,7 +339,9 @@ export const salvarAtestado = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string; campos: Record<string, unknown> }) => input)
   .handler(async ({ data, context }) => {
-    await exigirEquipe(context.supabase, context.userId);
+    const papeis = await exigirEquipe(context.supabase, context.userId);
+    const escopo = await codigoEscopoOperador(papeis, context.claims);
+    await garantirAtestadoDoEscopo(data.id, escopo);
     const permitidos = [
       "paciente_nome",
       "cpf",
@@ -379,7 +390,9 @@ export const definirStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string; status: string }) => input)
   .handler(async ({ data, context }) => {
-    await exigirEquipe(context.supabase, context.userId);
+    const papeis = await exigirEquipe(context.supabase, context.userId);
+    const escopo = await codigoEscopoOperador(papeis, context.claims);
+    await garantirAtestadoDoEscopo(data.id, escopo);
     const validos = ["pendente", "validado", "recusado", "cancelado"];
     if (!validos.includes(data.status)) throw new Error("Status inválido.");
     const supabase = await clienteAdmin();
@@ -448,7 +461,9 @@ export const marcarConferido = createServerFn({ method: "POST" })
     conferido: input.conferido === false ? false : true,
   }))
   .handler(async ({ data, context }) => {
-    await exigirEquipe(context.supabase, context.userId);
+    const papeis = await exigirEquipe(context.supabase, context.userId);
+    const escopo = await codigoEscopoOperador(papeis, context.claims);
+    await garantirAtestadoDoEscopo(data.id, escopo);
     const supabase = await clienteAdmin();
     const campos = {
       conferido: data.conferido,
@@ -523,14 +538,17 @@ const PRECO_DIA_FALLBACK: Record<number, number> = {
 export const resumoAtestados = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await exigirEquipe(context.supabase, context.userId);
+    const papeis = await exigirEquipe(context.supabase, context.userId);
+    const escopo = await codigoEscopoOperador(papeis, context.claims);
     const supabase = await clienteAdmin();
     const { inicioIso, fimIso, dia } = intervaloDiaBrasil();
+    let qResumo = supabase
+      .from("atestados")
+      .select("status,valor,dias,conferido,created_at,validado_em,pagamento_status")
+      .or(`created_at.gte.${inicioIso},validado_em.gte.${inicioIso}`);
+    if (escopo) qResumo = qResumo.ilike("operador_codigo", escopo);
     const [{ data }, { data: precos }] = await Promise.all([
-      supabase
-        .from("atestados")
-        .select("status,valor,dias,conferido,created_at,validado_em,pagamento_status")
-        .or(`created_at.gte.${inicioIso},validado_em.gte.${inicioIso}`),
+      qResumo,
       supabase.from("precos_dias").select("dias,preco"),
     ]);
 

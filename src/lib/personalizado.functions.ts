@@ -16,7 +16,13 @@ async function codigoOperador(db: Awaited<ReturnType<typeof clienteAdmin>>, pape
   if (papeis.includes("admin")) return null;
   const email = await emailOperador(claims);
   const { data } = await db.from("operadores").select("codigo").eq("email", email).maybeSingle();
-  return (data?.codigo as string) ?? null;
+  const codigo = String((data?.codigo as string) ?? "").trim() || null;
+  if (!codigo) {
+    throw new Error(
+      "Seu e-mail ainda não está cadastrado em Operadores. Peça ao admin para vincular antes de criar documentos.",
+    );
+  }
+  return codigo;
 }
 
 /** Procura pacientes com conta pelo CPF (usado em atestados anteriores), nome ou e-mail. */

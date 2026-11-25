@@ -35,3 +35,47 @@ export async function exigirSessao2fa(userId: string) {
     throw new Error("Abra a aba e confirme o autenticador (2FA) para continuar.");
   }
 }
+
+/**
+ * Escopo de documentos: admin vê tudo (null);
+ * operador puro só o próprio código (ex.: Esther → só os que ela criou).
+ */
+export async function codigoEscopoOperador(
+  papeis: string[],
+  claims: unknown,
+): Promise<string | null> {
+  if (papeis.includes("admin")) return null;
+  const email = String((claims as { email?: string } | null)?.email ?? "")
+    .trim()
+    .toLowerCase();
+  if (!email) throw new Error("E-mail não identificado na sessão.");
+  const admin = await clienteAdmin();
+  const { data } = await admin
+    .from("operadores")
+    .select("codigo")
+    .eq("email", email)
+    .maybeSingle();
+  const codigo = String((data as { codigo?: string } | null)?.codigo ?? "")
+    .trim()
+    .toLowerCase();
+  if (!codigo) throw new Error("Seu usuário não está vinculado a um operador.");
+  return codigo;
+}
+
+/** Impede operador de editar/validar/prévia de documento de outro. */
+export async function garantirAtestadoDoEscopo(atestadoId: string, codigoOperador: string | null) {
+  if (!codigoOperador) return;
+  const admin = await clienteAdmin();
+  const { data } = await admin
+    .from("atestados")
+    .select("id,operador_codigo")
+    .eq("id", atestadoId)
+    .maybeSingle();
+  if (!data) throw new Error("Documento não encontrado.");
+  const dono = String((data as { operador_codigo?: string | null }).operador_codigo ?? "")
+    .trim()
+    .toLowerCase();
+  if (dono !== codigoOperador) {
+    throw new Error("Este documento pertence a outro operador.");
+  }
+}

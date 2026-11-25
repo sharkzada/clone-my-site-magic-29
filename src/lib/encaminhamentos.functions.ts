@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { clienteAdmin, exigirEquipe } from "./atestados.server";
+import { clienteAdmin, codigoEscopoOperador, exigirEquipe } from "./atestados.server";
 import {
   CODIGO_ENCAMINHAMENTO_DEMO,
   encaminhamentoDemo,
@@ -145,13 +145,16 @@ export const criarEncaminhamento = createServerFn({ method: "POST" })
 export const listarEncaminhamentos = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await exigirEquipe(context.supabase, context.userId);
+    const papeis = await exigirEquipe(context.supabase, context.userId);
+    const escopo = await codigoEscopoOperador(papeis, context.claims);
     const supabase = await clienteAdmin();
-    const { data, error } = await supabase
+    let q = supabase
       .from("encaminhamentos")
       .select("*")
       .order("created_at", { ascending: false })
       .limit(200);
+    if (escopo) q = q.ilike("operador_codigo", escopo);
+    const { data, error } = await q;
     if (error) throw new Error(error.message);
     return ((data ?? []) as Encaminhamento[]).map((e) => ({
       ...e,
