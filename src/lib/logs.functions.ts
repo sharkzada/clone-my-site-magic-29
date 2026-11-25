@@ -1,4 +1,3 @@
-import { exigir2fa } from "./exigir-2fa";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clienteAdmin, exigirAdmin, exigirEquipe } from "./atestados.server";
@@ -50,7 +49,7 @@ export const listarLogs = createServerFn({ method: "POST" })
   });
 
 export const limparLogs = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: { dias?: number }) => ({
     dias: Math.min(365, Math.max(1, Number(input.dias) || 30)),
   }))

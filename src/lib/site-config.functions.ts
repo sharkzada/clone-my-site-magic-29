@@ -1,7 +1,6 @@
-import { exigir2fa } from "./exigir-2fa";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { clienteAdmin, exigirAdmin, exigirEquipe } from "./atestados.server";
+import { clienteAdmin, exigirAdmin, exigirEquipe, exigirSessao2fa } from "./atestados.server";
 
 const texto = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
 
@@ -27,7 +26,7 @@ export const carregarConfigAdmin = createServerFn({ method: "POST" })
   });
 
 export const salvarConfigSite = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: Record<string, unknown>) => {
     const tem = (k: string) => Object.prototype.hasOwnProperty.call(input, k);
     const patch: Record<string, unknown> = {};
@@ -61,6 +60,20 @@ export const salvarConfigSite = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     await exigirEquipe(context.supabase, context.userId);
+    // Campos de marketing/tracking = aba Integrações → exige 2FA da sessão.
+    const chavesIntegracao = [
+      "rastreamento_ativo",
+      "gtm_id",
+      "ga_id",
+      "google_ads_id",
+      "google_ads_label",
+      "utmify_pixel_id",
+      "utmify_ativo",
+      "clarity_id",
+    ];
+    if (chavesIntegracao.some((k) => Object.prototype.hasOwnProperty.call(data, k))) {
+      await exigirSessao2fa(context.userId);
+    }
     const supabase = await clienteAdmin();
     const { error } = await supabase
       .from("site_config")
@@ -80,7 +93,7 @@ export const salvarConfigSite = createServerFn({ method: "POST" })
 
 
 export const salvarAvaliacao = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: Record<string, unknown>) => ({
     id: input["id"] ? String(input["id"]) : null,
     nome: texto(input["nome"], 80),
@@ -110,7 +123,7 @@ export const salvarAvaliacao = createServerFn({ method: "POST" })
   });
 
 export const excluirAvaliacao = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => ({ id: String(input.id) }))
   .handler(async ({ data, context }) => {
     await exigirAdmin(context.supabase, context.userId);
@@ -121,7 +134,7 @@ export const excluirAvaliacao = createServerFn({ method: "POST" })
   });
 
 export const salvarAdicional = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: Record<string, unknown>) => ({
     id: input["id"] ? String(input["id"]) : null,
     chave: texto(input["chave"], 30).toLowerCase().replace(/[^a-z0-9_-]/g, ""),
@@ -155,7 +168,7 @@ export const salvarAdicional = createServerFn({ method: "POST" })
   });
 
 export const excluirAdicional = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => ({ id: String(input.id) }))
   .handler(async ({ data, context }) => {
     await exigirAdmin(context.supabase, context.userId);

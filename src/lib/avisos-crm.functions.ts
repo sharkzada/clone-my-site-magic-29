@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { clienteAdmin, exigirAdmin, exigirEquipe } from "./atestados.server";
+import { clienteAdmin, exigirAdmin, exigirEquipe, exigirSessao2fa } from "./atestados.server";
 
 export type AvisoCrm = {
   id: string;
@@ -112,6 +112,7 @@ export const criarAvisoCrm = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     await exigirAdmin(context.supabase, context.userId);
+    await exigirSessao2fa(context.userId);
     if (!data.titulo) throw new Error("Informe o título.");
     const supabase = await clienteAdmin();
     const { data: row, error } = await supabase
@@ -142,6 +143,7 @@ export const atualizarAvisoCrm = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     await exigirAdmin(context.supabase, context.userId);
+    await exigirSessao2fa(context.userId);
     if (!data.id) throw new Error("Aviso inválido.");
     const supabase = await clienteAdmin();
     if (data.apagar) {

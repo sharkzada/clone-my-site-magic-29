@@ -1,4 +1,3 @@
-import { exigir2fa } from "./exigir-2fa";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
@@ -328,7 +327,7 @@ export const listarAtestados = createServerFn({ method: "POST" })
   });
 
 export const salvarAtestado = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string; campos: Record<string, unknown> }) => input)
   .handler(async ({ data, context }) => {
     await exigirEquipe(context.supabase, context.userId);
@@ -471,7 +470,7 @@ export const marcarConferido = createServerFn({ method: "POST" })
   });
 
 export const excluirAtestado = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
     await exigirAdmin(context.supabase, context.userId);

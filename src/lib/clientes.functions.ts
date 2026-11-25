@@ -1,4 +1,3 @@
-import { exigir2fa } from "./exigir-2fa";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clienteAdmin, exigirAdmin } from "./atestados.server";
@@ -139,7 +138,7 @@ export const listarSaques = createServerFn({ method: "POST" })
 
 /** Marca um saque como pago ou recusado (recusado estorna o saldo automaticamente). */
 export const atualizarSaque = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string; status: string }) => ({
     id: String(input?.id ?? ""),
     status: String(input?.status ?? ""),
@@ -159,7 +158,7 @@ export const atualizarSaque = createServerFn({ method: "POST" })
 
 /** Envia o saque pendente automaticamente pela Hub Pay; o aviso do gateway confirma ou estorna. */
 export const pagarSaqueHubpay = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => ({ id: String(input?.id ?? "") }))
   .handler(async ({ data, context }) => {
     await exigirAdmin(context.supabase, context.userId);
@@ -217,7 +216,7 @@ export const pagarSaqueHubpay = createServerFn({ method: "POST" })
 
 /** Confere na HubPay um saque preso em "processando" e atualiza pago/recusado. */
 export const sincronizarSaqueHubpay = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => ({ id: String(input?.id ?? "") }))
   .handler(async ({ data, context }) => {
     await exigirAdmin(context.supabase, context.userId);

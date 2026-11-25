@@ -1,4 +1,3 @@
-import { exigir2fa } from "./exigir-2fa";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clienteAdmin, exigirAdmin, exigirEquipe } from "./atestados.server";
@@ -104,7 +103,7 @@ export const meuOperador = createServerFn({ method: "POST" })
   });
 
 export const salvarOperador = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator(
     (input: {
       id?: string;
@@ -159,7 +158,7 @@ export const salvarOperador = createServerFn({ method: "POST" })
   });
 
 export const excluirOperador = createServerFn({ method: "POST" })
-  .middleware([exigir2fa])
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => ({ id: String(input.id) }))
   .handler(async ({ data, context }) => {
     await exigirAdmin(context.supabase, context.userId);

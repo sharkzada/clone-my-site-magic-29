@@ -160,7 +160,7 @@ function Admin() {
       setEmail(info.email);
       if (!info.papeis.length) setEstado("sem-acesso");
       else if (!info.totpConfigurado) setEstado("2fa-config");
-      else if (!info.verificado) setEstado("2fa-codigo");
+      // 2FA no dia a dia só nas abas Integrações e Avisos — médico entra direto no painel.
       else setEstado("painel");
     } catch (e) {
       setErro((e as Error).message);
@@ -654,9 +654,12 @@ function Painel({
   }
 
   async function trocarAba(chave: AbaChave, tituloPers?: string | null) {
-    if (chave === "saques" && aba !== "saques") {
+    // 2FA só nestas abas sensíveis — o restante do painel (médico) fica livre.
+    if ((chave === "integracoes" || chave === "avisos") && aba !== chave) {
       try {
-        const codigo = await pedirCodigo2fa("Abrir saques de afiliados");
+        const codigo = await pedirCodigo2fa(
+          chave === "integracoes" ? "Abrir Integrações" : "Abrir Avisos",
+        );
         await confirmarCodigoAcao({ data: { codigo } });
       } catch (e) {
         window.alert((e as Error).message);
