@@ -286,7 +286,9 @@ export function AtestadoPersonalizadoPainel({
       medicoNome: modelo.medico_nome || null,
       medicoCrm: modelo.medico_crm || null,
       medicoUf: modelo.medico_uf || null,
-      emitidoEm: p.emitidoEm ? new Date(p.emitidoEm).toISOString() : null,
+      // Mantém o dia digitado (ex.: 20), sem cair no "hoje" da prévia.
+      emitidoEm: p.emitidoEm || null,
+      dataEmissao: (String(p.emitidoEm || "").match(/^(\d{4}-\d{2}-\d{2})/) ?? [])[1] ?? null,
       tituloDocumento: modelo.titulo || "ATESTADO MÉDICO",
     }),
     [p, modelo, codigoCriado],
