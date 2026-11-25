@@ -386,16 +386,26 @@ export const definirStatus = createServerFn({ method: "POST" })
     const supabase = await clienteAdmin();
     const { data: atual } = await supabase
       .from("atestados")
-      .select("codigo")
+      .select("codigo,data_emissao,emitido_em")
       .eq("id", data.id)
       .maybeSingle();
-    const codigoAtual = String((atual as { codigo?: string } | null)?.codigo ?? "");
+    const row = atual as { codigo?: string; data_emissao?: string | null; emitido_em?: string | null } | null;
+    const codigoAtual = String(row?.codigo ?? "");
 
     const campos: Record<string, unknown> = { status: data.status };
     if (data.status === "validado") {
       campos["validado_em"] = new Date().toISOString();
       campos["validado_por"] = context.userId;
-      campos["data_emissao"] = new Date().toISOString().slice(0, 10);
+      // Não sobrescrever a emissão que o médico escolheu (ex.: dia 20).
+      // Só preenche data_emissao se ainda estiver vazia.
+      const dataJaTem = String(row?.data_emissao ?? "").trim().slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dataJaTem)) {
+        const emitido = row?.emitido_em ? new Date(row.emitido_em) : null;
+        campos["data_emissao"] =
+          emitido && !Number.isNaN(emitido.getTime())
+            ? emitido.toISOString().slice(0, 10)
+            : new Date().toISOString().slice(0, 10);
+      }
       // Na validação, código curto vira CFMP-AT-XXXXXXXX (estilo CFMP-RM-…).
       if (!ehCodigoCfmpAtestado(codigoAtual)) {
         campos["codigo"] = promoverCodigoAtestado(codigoAtual);

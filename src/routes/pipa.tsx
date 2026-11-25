@@ -1488,8 +1488,15 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
     campos["dias"] = Number(form["dias"]) || 1;
     campos["valor"] = Number(form["valor"]) || 0;
     if (form["emitido_em"]) {
-      const d = new Date(form["emitido_em"]);
+      const bruto = String(form["emitido_em"]).trim();
+      const dia = (bruto.match(/^(\d{4}-\d{2}-\d{2})/) ?? [])[1];
+      const hora = (bruto.split("T")[1] || "12:00").slice(0, 5);
+      const d = dia ? new Date(`${dia}T${hora}:00-03:00`) : new Date(bruto);
       campos["emitido_em"] = Number.isNaN(d.getTime()) ? null : d.toISOString();
+      // Data de emissão = dia escolhido no horário (evita ficar no "hoje" por engano).
+      if (dia) campos["data_emissao"] = dia;
+    } else if (form["data_emissao"]) {
+      campos["data_emissao"] = String(form["data_emissao"]).slice(0, 10);
     }
     try {
       await salvarAtestado({ data: { id: item.id, campos } });

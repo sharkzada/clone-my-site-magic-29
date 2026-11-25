@@ -158,7 +158,14 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
       .single();
     if (eModelo) throw new Error("Não foi possível salvar o modelo personalizado.");
 
-    const emitido = p.emitidoEm ? new Date(p.emitidoEm) : new Date();
+    // datetime-local vem como "YYYY-MM-DDTHH:mm" — usa o dia digitado (não UTC).
+    const emitidoBruto = String(p.emitidoEm ?? "").trim();
+    const diaDigitado = (emitidoBruto.match(/^(\d{4}-\d{2}-\d{2})/) ?? [])[1] ?? null;
+    const emitido = emitidoBruto
+      ? new Date(diaDigitado ? `${diaDigitado}T${(emitidoBruto.split("T")[1] || "12:00").slice(0, 5)}:00-03:00` : emitidoBruto)
+      : new Date();
+    const emitidoOk = !Number.isNaN(emitido.getTime());
+    const dataEmissao = diaDigitado ?? (emitidoOk ? emitido.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10));
     const pago = data.pago;
     const valor = data.valor;
     let codigoNovo = gerarCodigoAtestado();
@@ -194,8 +201,8 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
         medico_nome: t(modelo["medico_nome"], 120) || null,
         medico_crm: t(modelo["medico_crm"], 30) || null,
         medico_uf: t(modelo["medico_uf"], 2) || null,
-        emitido_em: Number.isNaN(emitido.getTime()) ? new Date().toISOString() : emitido.toISOString(),
-        data_emissao: (Number.isNaN(emitido.getTime()) ? new Date() : emitido).toISOString().slice(0, 10),
+        emitido_em: emitidoOk ? emitido.toISOString() : new Date().toISOString(),
+        data_emissao: dataEmissao,
         valor,
         modelo_id: (novoModelo as { id: string }).id,
         cliente_id: clienteId,
