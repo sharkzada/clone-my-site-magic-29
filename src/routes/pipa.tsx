@@ -35,6 +35,7 @@ import {
   type MembroEquipe,
   type PedidoAcesso,
 } from "@/lib/acessos.functions";
+import { paraInputDataHoraBrasil } from "@/lib/data-brasil";
 import { formatarCpf, formatarTelefone } from "@/lib/formato";
 import { HOSPITAIS } from "@/lib/hospitais";
 import {
@@ -1459,10 +1460,7 @@ function NovoAtestado({ onCriado }: { onCriado: () => void }) {
 }
 
 function paraInputDataHora(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return paraInputDataHoraBrasil(iso);
 }
 
 function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void }) {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { formatarEmissaoBrasil, parseDataHoraBrasil } from "@/lib/data-brasil";
 import { formatarCpf } from "@/lib/formato";
 import {
   formatarDataBr,
@@ -91,16 +92,8 @@ export function RelatorioMedicoDocumento({
   }
 
   const dataEmissao = formatarDataBr(dados.data_emissao);
-  const emitido = dados.emitido_em ? new Date(dados.emitido_em) : new Date();
-  const dataHoraAssinatura = `${emitido.toLocaleDateString("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  })} ${emitido.toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  })}`;
+  const emitido = parseDataHoraBrasil(dados.emitido_em) ?? new Date();
+  const dataHoraAssinatura = formatarEmissaoBrasil(emitido).replace(" - ", " ");
   const tipoDoc = normalizarTipoDocumento(dados.tipo_documento);
   const tituloDoc = rotuloTipoDocumento(tipoDoc);
   const legal = textoLegalDocumento(tipoDoc);

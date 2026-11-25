@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clienteAdmin, exigirEquipe } from "./atestados.server";
 import { gerarCodigoAtestado } from "./codigo-documento";
+import { diaBrasilIso, parseDataHoraBrasil } from "./data-brasil";
 import { medicoPorEmailOperador } from "./medico-operador";
 
 export type PacienteEncontrado = { user_id: string; nome: string; email: string; cpf: string | null };
@@ -178,14 +179,10 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
       .single();
     if (eModelo) throw new Error("Não foi possível salvar o modelo personalizado.");
 
-    // datetime-local vem como "YYYY-MM-DDTHH:mm" — usa o dia digitado (não UTC).
-    const emitidoBruto = String(p.emitidoEm ?? "").trim();
-    const diaDigitado = (emitidoBruto.match(/^(\d{4}-\d{2}-\d{2})/) ?? [])[1] ?? null;
-    const emitido = emitidoBruto
-      ? new Date(diaDigitado ? `${diaDigitado}T${(emitidoBruto.split("T")[1] || "12:00").slice(0, 5)}:00-03:00` : emitidoBruto)
-      : new Date();
+    // datetime-local = horário de Brasília; no banco grava ISO UTC.
+    const emitido = parseDataHoraBrasil(p.emitidoEm) ?? new Date();
     const emitidoOk = !Number.isNaN(emitido.getTime());
-    const dataEmissao = diaDigitado ?? (emitidoOk ? emitido.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10));
+    const dataEmissao = emitidoOk ? diaBrasilIso(emitido) : diaBrasilIso(new Date());
     const pago = data.pago;
     const valor = data.valor;
     let codigoNovo = gerarCodigoAtestado();

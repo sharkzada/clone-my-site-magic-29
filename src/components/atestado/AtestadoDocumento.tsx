@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
 import { formatarData, porExtenso } from "@/lib/atestado-tipos";
+import {
+  diaBrasilIso,
+  formatarEmissaoBrasil,
+  parseDataHoraBrasil,
+} from "@/lib/data-brasil";
 import { formatarCpf } from "@/lib/formato";
 import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
 import { logoHospital } from "@/lib/hospitais";
@@ -58,47 +63,23 @@ function dataExtenso(iso: string | null | undefined) {
   return `${Number(d)} de ${MESES[Number(m) - 1]} de ${y}`;
 }
 
-/** Dia da emissão (YYYY-MM-DD): prioriza o horário escolhido, não o "hoje". */
+/** Dia da emissão (YYYY-MM-DD) no calendário de Brasília. */
 function diaEmissaoIso(dados: DadosAtestado): string {
-  const deEmitido = String(dados.emitidoEm ?? "").match(/^(\d{4}-\d{2}-\d{2})/);
-  if (deEmitido?.[1]) return deEmitido[1];
+  const emitido = parseDataHoraBrasil(dados.emitidoEm);
+  if (emitido) return diaBrasilIso(emitido);
   const deData = String(dados.dataEmissao ?? "").match(/^(\d{4}-\d{2}-\d{2})/);
   if (deData?.[1]) return deData[1];
-  if (dados.emitidoEm) {
-    const d = new Date(dados.emitidoEm);
-    if (!Number.isNaN(d.getTime())) {
-      return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d);
-    }
-  }
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  return diaBrasilIso(new Date());
 }
 
 function emissaoCompleta(dados: DadosAtestado) {
-  let base: Date;
-  const bruto = String(dados.emitidoEm ?? "").trim();
-  const m = bruto.match(/^(\d{4}-\d{2}-\d{2})[T\s](\d{2}):(\d{2})/);
-  if (m) {
-    base = new Date(`${m[1]}T${m[2]}:${m[3]}:00-03:00`);
-  } else if (bruto) {
-    base = new Date(bruto);
-  } else if (dados.dataEmissao) {
-    base = new Date(`${String(dados.dataEmissao).slice(0, 10)}T12:00:00-03:00`);
-  } else {
-    base = new Date();
-  }
-  if (Number.isNaN(base.getTime())) base = new Date();
-  const parts = new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Sao_Paulo",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  }).formatToParts(base);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
-  return `${get("day")}/${get("month")}/${get("year")} - ${get("hour")}:${get("minute")}:${get("second")}`;
+  const emitido =
+    parseDataHoraBrasil(dados.emitidoEm) ||
+    parseDataHoraBrasil(
+      dados.dataEmissao ? `${String(dados.dataEmissao).slice(0, 10)}T12:00` : null,
+    ) ||
+    new Date();
+  return formatarEmissaoBrasil(emitido);
 }
 
 /**
