@@ -11,22 +11,26 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import {
+  capturarCupom,
   capturarRef,
   onboardingJaFeito,
   prepararContaCliente,
 } from "@/lib/conta-cliente";
 import { BrandLogo } from "@/components/site/BrandLogo";
 
-type Busca = { voltar?: string | undefined; ref?: string | undefined };
+type Busca = { voltar?: string | undefined; ref?: string | undefined; cupom?: string | undefined };
 type Modo = "entrar" | "cadastrar" | "recuperar";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (s: Record<string, unknown>): Busca => {
     const v = s["voltar"];
     const r = s["ref"];
+    const c = s["cupom"];
     return {
       voltar: typeof v === "string" && v.startsWith("/") && !v.startsWith("//") ? v : undefined,
       ref: typeof r === "string" && /^[A-Za-z0-9]{4,12}$/.test(r) ? r.toUpperCase() : undefined,
+      cupom:
+        typeof c === "string" && /^[A-Za-z0-9_-]{2,24}$/.test(c) ? c.toUpperCase() : undefined,
     };
   },
   head: () => ({
@@ -123,7 +127,7 @@ function Auth() {
     return voltar && voltar.startsWith("/") ? voltar : null;
   }
 
-  async function seguir(criado: boolean) {
+  async function seguir(criado: boolean, cupomAplicado = false) {
     setEntrando(true);
     const destino = lerVoltarSalvo() ?? "/minha-conta";
     let irHistorico = false;
@@ -141,10 +145,11 @@ function Auth() {
       return;
     }
 
-    const mostrarBoasVindas = criado || !onboardingJaFeito();
+    const mostrarBoasVindas = criado || !onboardingJaFeito() || Boolean(cupomAplicado);
     if (mostrarBoasVindas) {
       const u = new URL("/minha-conta", window.location.origin);
       u.searchParams.set("bemvindo", "1");
+      if (cupomAplicado) u.searchParams.set("cupom", "1");
       if (destino.includes("novo=1") || destino === "/solicitar-atestado") {
         u.searchParams.set("novo", "1");
       }
@@ -165,6 +170,8 @@ function Auth() {
   useEffect(() => {
     // ?ref= do convite (ou cookie já travado) — vincula o afiliado ao criar a conta.
     capturarRef();
+    // ?cupom= da campanha WhatsApp — resgata ao criar/entrar na conta.
+    capturarCupom();
     if (voltar) {
       try {
         sessionStorage.setItem("validdoc_auth_voltar", voltar);
@@ -176,12 +183,12 @@ function Auth() {
     void supabase.auth.getSession().then(async ({ data }) => {
       if (!data.session || !ativo) return;
       const r = await prepararContaCliente();
-      if (ativo) void seguir(r.criado);
+      if (ativo) void seguir(r.criado, Boolean(r.cupom));
     });
     const { data } = supabase.auth.onAuthStateChange((ev) => {
       if (ev !== "SIGNED_IN") return;
       void prepararContaCliente().then((r) => {
-        if (ativo) void seguir(r.criado);
+        if (ativo) void seguir(r.criado, Boolean(r.cupom));
       });
     });
     return () => {
@@ -205,8 +212,9 @@ function Auth() {
     setOkMsg("");
     setCarregando(true);
     guardarVoltar();
-    // Garante indicação salva antes do redirect do Google (URL volta sem ?ref=).
+    // Garante indicação/cupom salvos antes do redirect do Google (URL volta limpa).
     capturarRef();
+    capturarCupom();
     const r = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: `${window.location.origin}/auth`,
     });
@@ -266,7 +274,7 @@ function Auth() {
         // Session ativa: onAuthStateChange / seguir cuida do redirecionamento.
         setEntrando(true);
         const r = await prepararContaCliente();
-        await seguir(r.criado);
+        await seguir(r.criado, Boolean(r.cupom));
         return;
       }
 
@@ -277,7 +285,7 @@ function Auth() {
       if (error) throw error;
       setEntrando(true);
       const r = await prepararContaCliente();
-      await seguir(r.criado);
+      await seguir(r.criado, Boolean(r.cupom));
     } catch (err) {
       setMsg(msgAuth(err instanceof Error ? err.message : "Não foi possível continuar."));
     } finally {

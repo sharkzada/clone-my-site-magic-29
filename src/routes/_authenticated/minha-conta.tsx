@@ -29,7 +29,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { minhaConta, solicitarSaque, type MinhaConta, type Saque } from "@/lib/clientes.functions";
 import { AtestadoAcoes, documentoLiberado } from "@/components/site/AtestadoContaItem";
 import { ChatAtendimento } from "@/components/site/ChatAtendimento";
-import { linkIndicacao, onboardingJaFeito, prepararContaCliente } from "@/lib/conta-cliente";
+import {
+  linkIndicacao,
+  limparCupomGanho,
+  lerCupomGanho,
+  onboardingJaFeito,
+  prepararContaCliente,
+  type CupomGanho,
+} from "@/lib/conta-cliente";
 import { MIN_DEBITO_SAQUE, MIN_SAQUE_PIX, TAXA_SAQUE_PIX, valorLiquidoSaque } from "@/lib/saque";
 import {
   listarAvisosPaciente,
@@ -48,10 +55,13 @@ import {
 } from "@/lib/tipos-documento-atestado";
 
 export const Route = createFileRoute("/_authenticated/minha-conta")({
-  validateSearch: (s: Record<string, unknown>): { aba?: string; bemvindo?: string; novo?: string } => ({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { aba?: string; bemvindo?: string; novo?: string; cupom?: string } => ({
     aba: typeof s.aba === "string" ? s.aba : undefined,
     bemvindo: typeof s.bemvindo === "string" ? s.bemvindo : undefined,
     novo: typeof s.novo === "string" ? s.novo : undefined,
+    cupom: typeof s.cupom === "string" ? s.cupom : undefined,
   }),
   head: () => ({
     meta: [
@@ -117,6 +127,7 @@ function Conta() {
   const [iniciarChatTick, setIniciarChatTick] = useState(0);
   const [iniciarChatTipo, setIniciarChatTipo] = useState<"padrao" | "encaminhamento" | "suporte_medico">("padrao");
   const [onboardingAberto, setOnboardingAberto] = useState(false);
+  const [cupomGanho, setCupomGanho] = useState<CupomGanho | null>(null);
   const [abaDocs, setAbaDocs] = useState<AbaHistoricoChave>("hist-todos");
   const pendenteNovoAposOnboarding = useRef(false);
 
@@ -294,8 +305,19 @@ function Conta() {
       /* ignore */
     }
     if (bemvindo) {
-      setOnboardingAberto(true);
       if (novo) pendenteNovoAposOnboarding.current = true;
+      // Garante resgate do ?cupom= antes do modal (corrida com carregar()).
+      void prepararContaCliente()
+        .then((r) => {
+          const ganho = r.cupom ?? lerCupomGanho();
+          if (ganho) setCupomGanho(ganho);
+          setOnboardingAberto(true);
+        })
+        .catch(() => {
+          const ganho = lerCupomGanho();
+          if (ganho) setCupomGanho(ganho);
+          setOnboardingAberto(true);
+        });
       window.history.replaceState(null, "", "/minha-conta");
       return;
     }
@@ -308,6 +330,8 @@ function Conta() {
 
   function fecharOnboarding() {
     setOnboardingAberto(false);
+    limparCupomGanho();
+    setCupomGanho(null);
     if (pendenteNovoAposOnboarding.current) {
       pendenteNovoAposOnboarding.current = false;
       novoAtestado();
@@ -347,6 +371,8 @@ function Conta() {
         nome={conta.nome}
         aberto={onboardingAberto}
         onFechar={fecharOnboarding}
+        cupomPercentual={cupomGanho?.percentual ?? null}
+        cupomTitulo={cupomGanho?.titulo ?? null}
       />
       {!chatAberto && (
         <header className="shrink-0 bg-gradient-to-br from-[#0f766e] to-[#115e59] px-4 pb-4 pt-[max(0.75rem,env(safe-area-inset-top))] text-white shadow-md">

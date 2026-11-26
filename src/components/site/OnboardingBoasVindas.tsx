@@ -125,14 +125,32 @@ export function OnboardingBoasVindas({
   nome,
   aberto,
   onFechar,
+  cupomPercentual,
+  cupomTitulo,
 }: {
   nome?: string | null;
   aberto: boolean;
   onFechar: () => void;
+  /** Se veio de campanha marketing, celebra o % já resgatado. */
+  cupomPercentual?: number | null;
+  cupomTitulo?: string | null;
 }) {
   const [passo, setPasso] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const atual = PASSOS[passo]!;
+  const pct = Math.max(0, Math.round(Number(cupomPercentual) || 0));
+  const passos = useMemo(() => {
+    if (!pct) return PASSOS;
+    const primeiro: Passo = {
+      icone: PartyPopper,
+      titulo: `Você ganhou ${pct}% OFF! 🎉`,
+      texto:
+        cupomTitulo?.trim() ||
+        `Seu cupom de ${pct}% já entrou na conta. Vale no próximo atendimento — o desconto aparece na hora do pagamento.`,
+      destaque: `${pct}% de desconto permanente na sua conta. Pode fechar o pedido quando quiser.`,
+    };
+    return [primeiro, ...PASSOS.slice(1)];
+  }, [pct, cupomTitulo]);
+  const atual = passos[passo]!;
   const Icone = atual.icone;
   const saudacao = useMemo(() => {
     const n = (nome ?? "").trim().split(/\s+/)[0];
@@ -179,7 +197,7 @@ export function OnboardingBoasVindas({
             {atual.titulo}
           </h2>
           <div className="mt-4 flex gap-1.5">
-            {PASSOS.map((_, i) => (
+            {passos.map((_, i) => (
               <span
                 key={i}
                 className={`h-1.5 flex-1 rounded-full ${i <= passo ? "bg-white" : "bg-white/30"}`}
@@ -196,7 +214,7 @@ export function OnboardingBoasVindas({
             </p>
           )}
 
-          {passo === PASSOS.length - 1 && (
+          {passo === passos.length - 1 && (
             <div className="mt-4 flex items-start gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 text-xs text-muted-foreground">
               <Wallet className="mt-0.5 size-4 shrink-0 text-primary" />
               <span>Saldo de indicação e saques ficam na área da sua conta, quando disponíveis.</span>
@@ -213,7 +231,7 @@ export function OnboardingBoasVindas({
                 Voltar
               </button>
             )}
-            {passo < PASSOS.length - 1 ? (
+            {passo < passos.length - 1 ? (
               <button
                 type="button"
                 onClick={() => setPasso((p) => p + 1)}
@@ -231,7 +249,7 @@ export function OnboardingBoasVindas({
               </button>
             )}
           </div>
-          {passo < PASSOS.length - 1 && (
+          {passo < passos.length - 1 && (
             <button
               type="button"
               onClick={concluir}

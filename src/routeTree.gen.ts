@@ -20,6 +20,7 @@ import { Route as GuiaRouteImport } from './routes/guia'
 import { Route as InfosRouteImport } from './routes/infos'
 import { Route as PipaRouteImport } from './routes/pipa'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as PromoRouteImport } from './routes/promo'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SolicitarAtestadoRouteImport } from './routes/solicitar-atestado'
 import { Route as TermosRouteImport } from './routes/termos'
@@ -84,6 +85,11 @@ const PipaRoute = PipaRouteImport.update({
 const PrivacidadeRoute = PrivacidadeRouteImport.update({
   id: '/privacidade',
   path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PromoRoute = PromoRouteImport.update({
+  id: '/promo',
+  path: '/promo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -153,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/infos': typeof InfosRoute
   '/pipa': typeof PipaRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/promo': typeof PromoRoute
   '/reset-password': typeof ResetPasswordRoute
   '/solicitar-atestado': typeof SolicitarAtestadoRoute
   '/termos': typeof TermosRoute
@@ -176,6 +183,7 @@ export interface FileRoutesByTo {
   '/infos': typeof InfosRoute
   '/pipa': typeof PipaRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/promo': typeof PromoRoute
   '/reset-password': typeof ResetPasswordRoute
   '/solicitar-atestado': typeof SolicitarAtestadoRoute
   '/termos': typeof TermosRoute
@@ -201,6 +209,7 @@ export interface FileRoutesById {
   '/infos': typeof InfosRoute
   '/pipa': typeof PipaRoute
   '/privacidade': typeof PrivacidadeRoute
+  '/promo': typeof PromoRoute
   '/reset-password': typeof ResetPasswordRoute
   '/solicitar-atestado': typeof SolicitarAtestadoRoute
   '/termos': typeof TermosRoute
@@ -226,6 +235,7 @@ export interface FileRouteTypes {
     | '/infos'
     | '/pipa'
     | '/privacidade'
+    | '/promo'
     | '/reset-password'
     | '/solicitar-atestado'
     | '/termos'
@@ -249,6 +259,7 @@ export interface FileRouteTypes {
     | '/infos'
     | '/pipa'
     | '/privacidade'
+    | '/promo'
     | '/reset-password'
     | '/solicitar-atestado'
     | '/termos'
@@ -273,6 +284,7 @@ export interface FileRouteTypes {
     | '/infos'
     | '/pipa'
     | '/privacidade'
+    | '/promo'
     | '/reset-password'
     | '/solicitar-atestado'
     | '/termos'
@@ -298,6 +310,7 @@ export interface RootRouteChildren {
   InfosRoute: typeof InfosRoute
   PipaRoute: typeof PipaRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
+  PromoRoute: typeof PromoRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SolicitarAtestadoRoute: typeof SolicitarAtestadoRoute
   TermosRoute: typeof TermosRoute
@@ -387,6 +400,13 @@ declare module '@tanstack/react-router' {
       path: '/privacidade'
       fullPath: '/privacidade'
       preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/promo': {
+      id: '/promo'
+      path: '/promo'
+      fullPath: '/promo'
+      preLoaderRoute: typeof PromoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -492,6 +512,7 @@ const rootRouteChildren: RootRouteChildren = {
   InfosRoute: InfosRoute,
   PipaRoute: PipaRoute,
   PrivacidadeRoute: PrivacidadeRoute,
+  PromoRoute: PromoRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SolicitarAtestadoRoute: SolicitarAtestadoRoute,
   TermosRoute: TermosRoute,
