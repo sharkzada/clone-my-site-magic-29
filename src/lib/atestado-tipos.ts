@@ -71,7 +71,12 @@ export function formatarData(iso: string | null | undefined) {
 export function formatarDataHora(iso: string | null | undefined) {
   if (!iso) return "—";
   const dt = new Date(iso);
-  return dt.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  if (Number.isNaN(dt.getTime())) return "—";
+  return dt.toLocaleString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    dateStyle: "short",
+    timeStyle: "short",
+  });
 }
 
 export function somarDias(iso: string, dias: number) {

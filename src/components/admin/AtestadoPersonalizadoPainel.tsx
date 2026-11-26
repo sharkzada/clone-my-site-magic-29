@@ -14,13 +14,11 @@ import {
 } from "@/lib/modelos";
 import { buscarPacientes, enviarPersonalizado, type PacienteEncontrado } from "@/lib/personalizado.functions";
 import { medicoPorEmailOperador } from "@/lib/medico-operador";
+import { diaBrasilIso, paraInputDataHoraBrasil } from "@/lib/data-brasil";
 
-const hoje = () => new Date().toISOString().slice(0, 10);
-function agora() {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
+/** Sempre calendário/horário de Brasília — não o fuso da máquina. */
+const hoje = () => diaBrasilIso(new Date());
+const agora = () => paraInputDataHoraBrasil(new Date().toISOString());
 
 const TITULOS_PRONTOS = [
   "ATESTADO MÉDICO",

@@ -35,7 +35,7 @@ import {
   type MembroEquipe,
   type PedidoAcesso,
 } from "@/lib/acessos.functions";
-import { paraInputDataHoraBrasil } from "@/lib/data-brasil";
+import { diaBrasilIso, paraInputDataHoraBrasil } from "@/lib/data-brasil";
 import { formatarCpf, formatarTelefone } from "@/lib/formato";
 import { HOSPITAIS } from "@/lib/hospitais";
 import {
@@ -1485,7 +1485,7 @@ const CAMPOS_EDITAVEIS: { chave: keyof AtestadoRegistro; label: string; tipo?: s
 ];
 
 function NovoAtestado({ onCriado }: { onCriado: () => void }) {
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = diaBrasilIso(new Date());
   const [form, setForm] = useState<Record<string, string>>({
     paciente_nome: "",
     telefone: "",

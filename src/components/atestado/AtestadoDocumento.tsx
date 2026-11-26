@@ -265,7 +265,15 @@ export function AtestadoDocumento({
         </div>
       )}
 
-      <div className="relative z-10">
+      <div
+        className="relative z-10"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          // Preenche até a área do rodapé (selo/QR) — empurra local/data pra baixo.
+          minHeight: "calc(100% - 2cqw)",
+        }}
+      >
       {/* Título — mesma matriz do encaminhamento */}
       <div style={{ display: "flex", justifyContent: "center", marginBottom: "3.5cqw" }}>
         <div
@@ -373,7 +381,7 @@ export function AtestadoDocumento({
           lineHeight: 1.48,
           textAlign: "justify",
           whiteSpace: "pre-wrap",
-          minHeight: "22cqw",
+          minHeight: "18cqw",
           cursor: onEditarCampo ? "pointer" : undefined,
         }}
       >
@@ -393,11 +401,15 @@ export function AtestadoDocumento({
         </div>
       ) : null}
 
+      {/* Empurra local/data + nota para perto do rodapé (como nos documentos antigos). */}
+      <div style={{ flex: 1, minHeight: "8cqw" }} aria-hidden />
+
       {textoLocal ? (
         <p
           style={{
             ...linha,
-            marginTop: "2cqw",
+            marginTop: "1cqw",
+            marginBottom: "1.2cqw",
             fontSize: "2.4cqw",
             lineHeight: 1.35,
             whiteSpace: "pre-wrap",
@@ -411,7 +423,8 @@ export function AtestadoDocumento({
         <p
           style={{
             ...linha,
-            marginTop: "1.6cqw",
+            marginTop: textoLocal ? "0.4cqw" : "1cqw",
+            marginBottom: "1cqw",
             fontSize: "2.2cqw",
             lineHeight: 1.35,
             whiteSpace: "pre-wrap",

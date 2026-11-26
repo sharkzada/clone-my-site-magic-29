@@ -411,11 +411,9 @@ export const definirStatus = createServerFn({ method: "POST" })
       // Só preenche data_emissao se ainda estiver vazia.
       const dataJaTem = String(row?.data_emissao ?? "").trim().slice(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dataJaTem)) {
-        const emitido = row?.emitido_em ? new Date(row.emitido_em) : null;
-        campos["data_emissao"] =
-          emitido && !Number.isNaN(emitido.getTime())
-            ? emitido.toISOString().slice(0, 10)
-            : new Date().toISOString().slice(0, 10);
+        const { diaBrasilIso, parseDataHoraBrasil } = await import("./data-brasil");
+        const emitido = parseDataHoraBrasil(row?.emitido_em);
+        campos["data_emissao"] = emitido ? diaBrasilIso(emitido) : diaBrasilIso(new Date());
       }
       // Na validação, código curto vira CFMP-AT-XXXXXXXX (estilo CFMP-RM-…).
       if (!ehCodigoCfmpAtestado(codigoAtual)) {

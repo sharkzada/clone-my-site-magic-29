@@ -9,6 +9,7 @@ import { buscarCep, formatarCep } from "@/lib/viacep";
 import { CampoUf, CampoCidade } from "@/components/CampoBusca";
 import { CampoCid } from "@/components/CampoCid";
 import { normalizarModelo, type ModeloAtestado } from "@/lib/modelos";
+import { diaBrasilIso, paraInputDataHoraBrasil } from "@/lib/data-brasil";
 
 const PREFIXO_RJ = "RJ — ";
 
@@ -28,10 +29,9 @@ type Form = {
   validar: boolean;
 };
 
+/** Sempre horário de Brasília (não o fuso da máquina). */
 function agoraInput(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return paraInputDataHoraBrasil(new Date().toISOString());
 }
 
 const VAZIO: Form = {
@@ -44,7 +44,7 @@ const VAZIO: Form = {
   cidade: "",
   estado: "RJ",
   dias: 3,
-  inicio: new Date().toISOString().slice(0, 10),
+  inicio: diaBrasilIso(new Date()),
   emitidoEm: agoraInput(),
   cid: "",
   validar: true,
