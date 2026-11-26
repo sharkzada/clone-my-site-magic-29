@@ -9,11 +9,13 @@ import {
   Eye,
   IdCard,
   LogOut,
+  Moon,
   Pencil,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
+  Sun,
   Trash2,
   X,
 } from "lucide-react";
@@ -190,7 +192,8 @@ function Admin() {
   }, []);
 
   useEffect(() => {
-    // Site só no modo claro: nunca aplicar o tema escuro.
+    // Site público só no modo claro (`.dark` no html bugava no celular).
+    // O painel usa `.painel-noite` no próprio wrapper — não no <html>.
     document.documentElement.classList.remove("dark");
   }, []);
 
@@ -482,6 +485,13 @@ function Painel({
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [confirmApagarLote, setConfirmApagarLote] = useState(false);
   const [apagandoLote, setApagandoLote] = useState(false);
+  const [modoNoite, setModoNoite] = useState(() => {
+    try {
+      return localStorage.getItem("validdoc_painel_noite") === "1";
+    } catch {
+      return false;
+    }
+  });
   const [aba, setAba] = useState<AbaChave>("como-usar");
   /** Título pré-selecionado ao abrir Personalizado a partir do histórico. */
   const [tituloPersonalizado, setTituloPersonalizado] = useState<string | null>(null);
@@ -773,8 +783,20 @@ function Painel({
   const metaHistorico = abaHistoricoPorChave(aba);
   const mostrandoHistorico = ehAbaHistorico(aba);
 
+  function alternarModoNoite() {
+    setModoNoite((antes) => {
+      const prox = !antes;
+      try {
+        localStorage.setItem("validdoc_painel_noite", prox ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return prox;
+    });
+  }
+
   return (
-    <div className="min-h-screen bg-[#e8f5f1]">
+    <div className={`min-h-screen bg-[#e8f5f1] ${modoNoite ? "painel-noite" : ""}`}>
       <header className="bg-gradient-to-br from-[#0f766e] to-[#115e59] text-white shadow-md">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
           <div className="flex items-center gap-3">
@@ -792,6 +814,16 @@ function Painel({
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={alternarModoNoite}
+              title={modoNoite ? "Voltar ao modo claro" : "Modo noturno (azul escuro, mais suave pra vista)"}
+              aria-pressed={modoNoite}
+              className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-2 text-sm font-semibold ring-1 ring-white/20 hover:bg-white/15"
+            >
+              {modoNoite ? <Sun className="size-4" /> : <Moon className="size-4" />}
+              <span className="hidden sm:inline">{modoNoite ? "Modo claro" : "Modo noturno"}</span>
+            </button>
             {permissaoNotificacao !== "indisponivel" && permissaoNotificacao !== "granted" && (
               <button
                 onClick={() => void ativarNotificacoes()}
@@ -839,7 +871,7 @@ function Painel({
             <button
               key={chave}
               onClick={() => void trocarAba(chave)}
-              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+              className={`painel-aba inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
                 aba === chave
                   ? "bg-teal-700 text-white shadow-sm"
                   : "border border-teal-900/10 bg-white text-slate-500 hover:text-teal-800"
