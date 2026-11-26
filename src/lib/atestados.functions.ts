@@ -297,7 +297,7 @@ export const listarAtestados = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
-    const escopo = await codigoEscopoOperador(papeis, context.claims);
+    const escopo = await codigoEscopoOperador(papeis, context.claims, context.userId);
     const supabase = await clienteAdmin();
     const porPagina = 20;
     const de = (data.pagina - 1) * porPagina;
@@ -339,7 +339,7 @@ export const salvarAtestado = createServerFn({ method: "POST" })
   .inputValidator((input: { id: string; campos: Record<string, unknown> }) => input)
   .handler(async ({ data, context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
-    const escopo = await codigoEscopoOperador(papeis, context.claims);
+    const escopo = await codigoEscopoOperador(papeis, context.claims, context.userId);
     await garantirAtestadoDoEscopo(data.id, escopo);
     const permitidos = [
       "paciente_nome",
@@ -390,7 +390,7 @@ export const definirStatus = createServerFn({ method: "POST" })
   .inputValidator((input: { id: string; status: string }) => input)
   .handler(async ({ data, context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
-    const escopo = await codigoEscopoOperador(papeis, context.claims);
+    const escopo = await codigoEscopoOperador(papeis, context.claims, context.userId);
     await garantirAtestadoDoEscopo(data.id, escopo);
     const validos = ["pendente", "validado", "recusado", "cancelado"];
     if (!validos.includes(data.status)) throw new Error("Status inválido.");
@@ -461,7 +461,7 @@ export const marcarConferido = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
-    const escopo = await codigoEscopoOperador(papeis, context.claims);
+    const escopo = await codigoEscopoOperador(papeis, context.claims, context.userId);
     await garantirAtestadoDoEscopo(data.id, escopo);
     const supabase = await clienteAdmin();
     const campos = {
@@ -488,7 +488,7 @@ export const excluirAtestado = createServerFn({ method: "POST" })
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
-    const escopo = await codigoEscopoOperador(papeis, context.claims);
+    const escopo = await codigoEscopoOperador(papeis, context.claims, context.userId);
     await garantirAtestadoDoEscopo(data.id, escopo);
     const supabase = await clienteAdmin();
     const { error } = await supabase.from("atestados").delete().eq("id", data.id);
@@ -518,7 +518,7 @@ export const excluirAtestadosLote = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     if (!data.ids.length) throw new Error("Nenhum documento selecionado.");
     const papeis = await exigirEquipe(context.supabase, context.userId);
-    const escopo = await codigoEscopoOperador(papeis, context.claims);
+    const escopo = await codigoEscopoOperador(papeis, context.claims, context.userId);
     const supabase = await clienteAdmin();
     let apagados = 0;
     for (const id of data.ids) {
@@ -574,7 +574,7 @@ export const resumoAtestados = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
-    const escopo = await codigoEscopoOperador(papeis, context.claims);
+    const escopo = await codigoEscopoOperador(papeis, context.claims, context.userId);
     const supabase = await clienteAdmin();
     const { inicioIso, fimIso, dia } = intervaloDiaBrasil();
     let qResumo = supabase

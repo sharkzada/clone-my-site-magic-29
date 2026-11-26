@@ -146,7 +146,7 @@ export const listarEncaminhamentos = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
-    const escopo = await codigoEscopoOperador(papeis, context.claims);
+    const escopo = await codigoEscopoOperador(papeis, context.claims, context.userId);
     const supabase = await clienteAdmin();
     let q = supabase
       .from("encaminhamentos")

@@ -39,26 +39,36 @@ export async function exigirSessao2fa(userId: string) {
 /**
  * Escopo de documentos: admin vê tudo (null);
  * operador puro só o próprio código (ex.: Esther → só os que ela criou).
+ * Nunca lança: sem vínculo devolve sentinela que não casa com nenhum doc
+ * (lista vazia em vez de derrubar o painel).
  */
 export async function codigoEscopoOperador(
   papeis: string[],
   claims: unknown,
+  userId?: string,
 ): Promise<string | null> {
   if (papeis.includes("admin")) return null;
-  const email = String((claims as { email?: string } | null)?.email ?? "")
+  let email = String((claims as { email?: string } | null)?.email ?? "")
     .trim()
     .toLowerCase();
-  if (!email) throw new Error("E-mail não identificado na sessão.");
   const admin = await clienteAdmin();
+  // OAuth às vezes omite e-mail no JWT — mesma fallback do statusAdmin.
+  if (!email && userId) {
+    const { data: authUser } = await admin.auth.admin.getUserById(userId);
+    email = String(authUser.user?.email ?? "")
+      .trim()
+      .toLowerCase();
+  }
+  if (!email) return "__sem_email__";
   const { data } = await admin
     .from("operadores")
     .select("codigo")
-    .eq("email", email)
+    .ilike("email", email)
     .maybeSingle();
   const codigo = String((data as { codigo?: string } | null)?.codigo ?? "")
     .trim()
     .toLowerCase();
-  if (!codigo) throw new Error("Seu usuário não está vinculado a um operador.");
+  if (!codigo) return "__sem_operador__";
   return codigo;
 }
 

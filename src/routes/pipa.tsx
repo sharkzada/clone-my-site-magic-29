@@ -477,7 +477,7 @@ function Painel({
   const [copiarAoAbrir, setCopiarAoAbrir] = useState(false);
   const [criando, setCriando] = useState(false);
   const [aviso, setAviso] = useState("");
-  const [selecionados, setSelecionados] = useState<Set<string>>(() => new Set());
+  const [selecionados, setSelecionados] = useState<string[]>([]);
   const [confirmApagarLote, setConfirmApagarLote] = useState(false);
   const [apagandoLote, setApagandoLote] = useState(false);
   const [aba, setAba] = useState<AbaChave>("como-usar");
@@ -581,7 +581,7 @@ function Painel({
       });
       setItens(r.itens as unknown as AtestadoRegistro[]);
       setTotal(r.total);
-      setSelecionados(new Set());
+      setSelecionados([]);
       const novoResumo = await resumoAtestados();
       const fila = await listarAtestados({
         data: { status: "pendente", conferido: false, pagina: 1 },
@@ -598,7 +598,11 @@ function Painel({
       setAguardandoAtendimento(aguardando);
       setResumo(novoResumo);
     } catch (e) {
-      if (!silencioso) setAviso((e as Error).message);
+      const msg = (e as Error).message || "Falha ao carregar o painel.";
+      if (!silencioso) {
+        setAviso(msg);
+        toast.error(msg);
+      }
     }
     if (!silencioso) setCarregando(false);
   }
@@ -664,32 +668,30 @@ function Painel({
     }
   }
 
-  const idsPagina = useMemo(() => itens.map((i) => i.id), [itens]);
+  const idsPagina = useMemo(() => itens.map((i) => i.id).filter(Boolean), [itens]);
   const todosSelecionados =
-    idsPagina.length > 0 && idsPagina.every((id) => selecionados.has(id));
-  const algunsSelecionados = idsPagina.some((id) => selecionados.has(id));
+    idsPagina.length > 0 && idsPagina.every((id) => selecionados.includes(id));
+  const algunsSelecionados = idsPagina.some((id) => selecionados.includes(id));
 
   function alternarSelecao(id: string) {
-    setSelecionados((antes) => {
-      const prox = new Set(antes);
-      if (prox.has(id)) prox.delete(id);
-      else prox.add(id);
-      return prox;
-    });
+    if (!id) return;
+    setSelecionados((antes) =>
+      antes.includes(id) ? antes.filter((x) => x !== id) : [...antes, id],
+    );
   }
 
   function selecionarTodosPagina() {
-    setSelecionados(new Set(idsPagina));
+    setSelecionados([...idsPagina]);
   }
 
   function selecionarPendentesPagina() {
     setSelecionados(
-      new Set(itens.filter((i) => i.status === "pendente").map((i) => i.id)),
+      itens.filter((i) => i.status === "pendente" && i.id).map((i) => i.id),
     );
   }
 
   function limparSelecao() {
-    setSelecionados(new Set());
+    setSelecionados([]);
   }
 
   function alternarTodosPagina() {
@@ -709,7 +711,7 @@ function Painel({
           : `${r.apagados} documentos excluídos.`,
       );
       setConfirmApagarLote(false);
-      setSelecionados(new Set());
+      setSelecionados([]);
       void carregar();
     } catch (e) {
       toast.error((e as Error).message);
@@ -900,43 +902,9 @@ function Painel({
               </h2>
               <p className="text-xs text-muted-foreground">
                 Mesmos botões do atestado: Validar, Prévia, Copiar, Conferir, Imprimir, Editar,
-                Excluir.
+                Excluir. Marque os checkboxes para apagar em lote.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={selecionarTodosPagina}
-              disabled={!itens.length}
-              className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold disabled:opacity-40"
-            >
-              Selecionar todos
-            </button>
-            <button
-              type="button"
-              onClick={selecionarPendentesPagina}
-              disabled={!itens.some((i) => i.status === "pendente")}
-              className="inline-flex items-center gap-2 rounded-full border border-amber-500/40 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 disabled:opacity-40"
-            >
-              Selecionar pendentes
-            </button>
-            {selecionados.size > 0 && (
-              <>
-                <button
-                  type="button"
-                  onClick={limparSelecao}
-                  className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm"
-                >
-                  Limpar seleção ({selecionados.size})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmApagarLote(true)}
-                  className="inline-flex items-center gap-2 rounded-full bg-destructive px-4 py-2 text-sm font-semibold text-destructive-foreground"
-                >
-                  <Trash2 className="size-4" /> Apagar ({selecionados.size})
-                </button>
-              </>
-            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -1012,15 +980,56 @@ function Painel({
             </button>
           </div>
 
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-teal-900/10 bg-teal-50/70 px-3 py-2">
+            <button
+              type="button"
+              onClick={selecionarTodosPagina}
+              disabled={!itens.length}
+              className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-4 py-2 text-sm font-semibold disabled:opacity-40"
+            >
+              Selecionar todos
+            </button>
+            <button
+              type="button"
+              onClick={selecionarPendentesPagina}
+              disabled={!itens.some((i) => i.status === "pendente")}
+              className="inline-flex items-center gap-2 rounded-full border border-amber-500/40 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 disabled:opacity-40"
+            >
+              Selecionar pendentes
+            </button>
+            {selecionados.length > 0 ? (
+              <>
+                <button
+                  type="button"
+                  onClick={limparSelecao}
+                  className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-4 py-2 text-sm"
+                >
+                  Limpar ({selecionados.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmApagarLote(true)}
+                  className="inline-flex items-center gap-2 rounded-full bg-destructive px-4 py-2 text-sm font-semibold text-destructive-foreground"
+                >
+                  <Trash2 className="size-4" /> Apagar ({selecionados.length})
+                </button>
+              </>
+            ) : (
+              <span className="text-xs text-muted-foreground">
+                Use os checkboxes da 1ª coluna para marcar.
+              </span>
+            )}
+          </div>
+
           {aviso && (
-            <p className="mt-4 rounded-xl bg-primary/10 px-4 py-2 text-xs text-primary">{aviso}</p>
+            <p className="mt-4 rounded-xl bg-destructive/10 px-4 py-2 text-xs text-destructive">{aviso}</p>
           )}
 
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[920px] text-left text-sm">
               <thead>
                 <tr className="text-[10px] font-bold tracking-widest text-muted-foreground">
-                  <th className="w-10 px-2 py-2">
+                  <th className="w-12 px-2 py-2">
                     <input
                       type="checkbox"
                       checked={todosSelecionados}
@@ -1029,7 +1038,7 @@ function Painel({
                       }}
                       onChange={alternarTodosPagina}
                       aria-label="Selecionar todos desta página"
-                      className="size-4 accent-primary"
+                      className="size-4 cursor-pointer accent-teal-700"
                     />
                   </th>
                   <th className="px-3 py-2">CÓDIGO</th>
@@ -1044,7 +1053,7 @@ function Painel({
               <tbody>
                 {itens.map((item) => {
                   const tipo = rotuloTipoCondicao(item);
-                  const marcado = selecionados.has(item.id);
+                  const marcado = selecionados.includes(item.id);
                   return (
                   <tr
                     key={item.id}
@@ -1056,7 +1065,7 @@ function Painel({
                         checked={marcado}
                         onChange={() => alternarSelecao(item.id)}
                         aria-label={`Selecionar ${item.codigo}`}
-                        className="size-4 accent-primary"
+                        className="size-4 cursor-pointer accent-teal-700"
                       />
                     </td>
                     <td className="px-3 py-3 font-mono text-xs font-semibold">
@@ -1181,9 +1190,9 @@ function Painel({
               <AlertDialogHeader>
                 <AlertDialogTitle>Deseja mesmo apagar?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  {selecionados.size === 1
+                  {selecionados.length === 1
                     ? "1 documento selecionado será excluído definitivamente. Essa ação não pode ser desfeita."
-                    : `${selecionados.size} documentos selecionados serão excluídos definitivamente. Essa ação não pode ser desfeita.`}
+                    : `${selecionados.length} documentos selecionados serão excluídos definitivamente. Essa ação não pode ser desfeita.`}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
