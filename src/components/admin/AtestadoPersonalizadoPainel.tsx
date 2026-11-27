@@ -114,7 +114,6 @@ export function AtestadoPersonalizadoPainel({
     /** Endereço do hospital/consultório no documento (opcional). */
     enderecoHospital: "",
   });
-  const [mostrarEnderecoHospital, setMostrarEnderecoHospital] = useState(false);
   const ehAcompanhamento = /acompanh/i.test(modelo.titulo || tituloPrincipal);
   const [valor, setValor] = useState("");
   const [pago, setPago] = useState(false);
@@ -505,6 +504,19 @@ export function AtestadoPersonalizadoPainel({
               <span className="text-sm font-semibold">UF</span>
               <input value={p.estado} maxLength={2} onChange={(e) => setP({ ...p, estado: e.target.value.toUpperCase() })} className={input} />
             </label>
+            <label className="block sm:col-span-2">
+              <span className="flex items-center gap-1.5 text-sm font-semibold">
+                <MapPin className="size-3.5 text-muted-foreground" />
+                Endereço do hospital
+                <span className="font-normal text-muted-foreground">(opcional — aparece no documento)</span>
+              </span>
+              <input
+                value={p.enderecoHospital}
+                onChange={(e) => setP({ ...p, enderecoHospital: e.target.value })}
+                placeholder="Ex.: Rua Maestro Cardim, 407 – Bela Vista, São Paulo – SP"
+                className={input}
+              />
+            </label>
             <label className="block">
               <span className="text-sm font-semibold">Dias</span>
               <input
@@ -567,42 +579,6 @@ export function AtestadoPersonalizadoPainel({
 
           <div className="mt-4 grid gap-3">
             {texto("hospital_nome", "Instituição")}
-
-            {!mostrarEnderecoHospital && !p.enderecoHospital.trim() ? (
-              <button
-                type="button"
-                onClick={() => setMostrarEnderecoHospital(true)}
-                className="inline-flex w-fit items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:border-primary hover:text-primary"
-              >
-                <MapPin className="size-3.5" /> Adicionar endereço do hospital
-              </button>
-            ) : (
-              <label className="block">
-                <span className="flex items-center justify-between gap-2 text-sm font-semibold">
-                  Endereço do hospital (no documento)
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMostrarEnderecoHospital(false);
-                      setP((x) => ({ ...x, enderecoHospital: "" }));
-                    }}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-destructive"
-                  >
-                    <X className="size-3" /> Remover
-                  </button>
-                </span>
-                <input
-                  value={p.enderecoHospital}
-                  onChange={(e) => {
-                    setMostrarEnderecoHospital(true);
-                    setP({ ...p, enderecoHospital: e.target.value });
-                  }}
-                  placeholder="Ex.: Rua Maestro Cardim, 407 – Bela Vista, São Paulo – SP"
-                  className={input}
-                  autoFocus={mostrarEnderecoHospital && !p.enderecoHospital}
-                />
-              </label>
-            )}
 
             <div>
               <span className="text-sm font-semibold">Título do documento</span>
