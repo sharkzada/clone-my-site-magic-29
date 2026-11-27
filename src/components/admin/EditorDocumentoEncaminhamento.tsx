@@ -16,6 +16,7 @@ import {
 import { HOSPITAIS } from "@/lib/hospitais";
 import { PreviaRelatorio } from "@/components/encaminhamento/PreviaRelatorio";
 import { formatarCpf } from "@/lib/formato";
+import { CampoMedicoPorUf } from "@/components/CampoMedicoPorUf";
 
 const CAMPOS_FORM: {
   id: string;
@@ -194,6 +195,25 @@ export function EditorDocumentoEncaminhamento({
 
       <div className={`grid gap-2 ${compacto ? "grid-cols-1" : "sm:grid-cols-2"}`}>
         {CAMPOS_FORM.map((c) => {
+          if (c.chave === "medico_crm" || c.chave === "medico_uf") return null;
+          if (c.chave === "medico_nome") {
+            return (
+              <CampoMedicoPorUf
+                key="medico-por-uf"
+                medicoNome={sel.medico_nome}
+                medicoCrm={sel.medico_crm}
+                medicoUf={sel.medico_uf}
+                onChange={(v) =>
+                  setSel({
+                    ...sel,
+                    medico_nome: v.medico_nome,
+                    medico_crm: v.medico_crm,
+                    medico_uf: v.medico_uf,
+                  })
+                }
+              />
+            );
+          }
           const cru = sel[c.chave];
           let valor = cru == null ? "" : String(cru);
           if (c.chave === "data_emissao") valor = valor.slice(0, 10);

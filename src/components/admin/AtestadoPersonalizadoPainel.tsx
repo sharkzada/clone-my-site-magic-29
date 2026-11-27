@@ -15,6 +15,7 @@ import {
 import { buscarPacientes, enviarPersonalizado, type PacienteEncontrado } from "@/lib/personalizado.functions";
 import { medicoPorEmailOperador } from "@/lib/medico-operador";
 import { diaBrasilIso, paraInputDataHoraBrasil } from "@/lib/data-brasil";
+import { CampoMedicoPorUf } from "@/components/CampoMedicoPorUf";
 
 /** Sempre calendário/horário de Brasília — não o fuso da máquina. */
 const hoje = () => diaBrasilIso(new Date());
@@ -573,11 +574,19 @@ export function AtestadoPersonalizadoPainel({
             {texto("rotulo_cid", "Rótulo do CID")}
             {texto("texto_local", "Texto de local/data")}
             {texto("nota_rodape", "Nota / anotações extras (aparecem abaixo do texto)", true)}
-            <div className="grid gap-3 sm:grid-cols-3">
-              {texto("medico_nome", "Médico")}
-              {texto("medico_crm", "CRM")}
-              {texto("medico_uf", "UF do CRM")}
-            </div>
+            <CampoMedicoPorUf
+              medicoNome={modelo.medico_nome}
+              medicoCrm={modelo.medico_crm}
+              medicoUf={modelo.medico_uf}
+              onChange={(v) =>
+                setModelo((x) => ({
+                  ...x,
+                  medico_nome: v.medico_nome,
+                  medico_crm: v.medico_crm,
+                  medico_uf: v.medico_uf,
+                }))
+              }
+            />
           </div>
         </section>
 

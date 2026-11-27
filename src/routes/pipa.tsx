@@ -106,6 +106,7 @@ import { useNomesOperadores } from "@/lib/operadores";
 
 import { CampoCid } from "@/components/CampoCid";
 import { CampoUf, CampoCidade } from "@/components/CampoBusca";
+import { CampoMedicoPorUf } from "@/components/CampoMedicoPorUf";
 import {
   abaHistoricoPorChave,
   ehAbaHistorico,
@@ -1712,8 +1713,28 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
   return (
     <form onSubmit={salvar} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
-        {CAMPOS_EDITAVEIS.map((campo) =>
-          campo.chave === "hospital" ? (
+        {CAMPOS_EDITAVEIS.map((campo) => {
+          if (campo.chave === "medico_crm" || campo.chave === "medico_uf") return null;
+          if (campo.chave === "medico_nome") {
+            return (
+              <CampoMedicoPorUf
+                key="medico-por-uf"
+                medicoNome={form["medico_nome"] ?? ""}
+                medicoCrm={form["medico_crm"] ?? ""}
+                medicoUf={form["medico_uf"] ?? ""}
+                onChange={(v) =>
+                  setForm((f) => ({
+                    ...f,
+                    medico_nome: v.medico_nome,
+                    medico_crm: v.medico_crm,
+                    medico_uf: v.medico_uf,
+                  }))
+                }
+              />
+            );
+          }
+          if (campo.chave === "hospital") {
+            return (
             <label key={campo.chave} className="block text-xs font-semibold">
               {campo.label}
               <select
@@ -1750,7 +1771,10 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
                 />
               )}
             </label>
-          ) : campo.chave === "estado" ? (
+            );
+          }
+          if (campo.chave === "estado") {
+            return (
             <label key={campo.chave} className="block text-xs font-semibold">
               {campo.label}
               <CampoUf
@@ -1758,7 +1782,10 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
                 onChange={(uf) => setForm((f) => ({ ...f, estado: uf, cidade: "" }))}
               />
             </label>
-          ) : campo.chave === "cidade" ? (
+            );
+          }
+          if (campo.chave === "cidade") {
+            return (
             <label key={campo.chave} className="block text-xs font-semibold">
               {campo.label}
               <CampoCidade
@@ -1767,7 +1794,9 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
                 onChange={(cidade) => setForm((f) => ({ ...f, cidade }))}
               />
             </label>
-          ) : (
+            );
+          }
+          return (
             <label key={campo.chave} className="block text-xs font-semibold">
               {campo.label}
               <input
@@ -1786,8 +1815,8 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
                 className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
               />
             </label>
-          ),
-        )}
+          );
+        })}
 
       </div>
       <label className="block text-xs font-semibold">
