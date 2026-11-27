@@ -45,14 +45,37 @@ export type ModeloAtestado = {
 export const TEXTO_CORPO_ATESTADO =
   "Atesto que atendi nesta data o(a) Sr(a) {paciente}, portador do CPF {cpf}, sendo necessário seu afastamento do local de trabalho por {dias} ({dias_extenso}) dia(s), a partir de {inicio}, tendo como causa do atendimento o código abaixo:";
 
-/** Texto principal do documento conforme o tipo escolhido. */
+/** Texto principal do documento conforme o tipo escolhido (título ou nome da matriz). */
 export function textoCorpoPorTitulo(titulo: string): string {
   const p = (titulo.split(" + ")[0] ?? titulo).trim().toUpperCase();
+
+  if (/PISCINA|SAUNA/.test(p)) {
+    return "Atesto para os devidos fins que {paciente}, CPF nº {cpf} foi por mim examinado e avaliado, encontrando-se em pleno estado de saúde, apto à frequentar piscina e sauna comunitárias, sem restrições.";
+  }
+
+  if (/ACOMPANH/.test(p)) {
+    return [
+      "Declaro, para os devidos fins, que o(a) Sr.(a) {paciente}, portador(a) do CPF {cpf}, acompanhou a paciente durante procedimento cirúrgico realizado no dia {inicio}.",
+      "",
+      "Declaro, ainda, que a presença do(a) acompanhante se fez necessária durante o período de realização do procedimento e para os cuidados relacionados ao período pós-operatório imediato.",
+      "",
+      "{cidade}{estado}, {data_extenso}",
+    ].join("\n");
+  }
+
+  // Antes do DECLARA genérico — corpo específico da declaração médica (cirurgia + repouso).
+  if (/DECLARA/.test(p) && /M[ÉE]DICA/.test(p)) {
+    return [
+      "Declaro, para os devidos fins, que a paciente {paciente}, portador do CPF {cpf}, será submetida a procedimento cirúrgico no dia {inicio}, necessitando de 04 (quatro) dias de repouso pós-operatório, a contar da data do procedimento.",
+      "",
+      "Durante o período indicado, recomenda-se afastamento de suas atividades habituais, conforme avaliação médica.",
+      "",
+      "{cidade}{estado}, {data_extenso}",
+    ].join("\n");
+  }
+
   if (/DECLARA/.test(p)) {
     return "Declaro que o(a) Sr(a) {paciente}, portador do CPF {cpf}, compareceu a este estabelecimento de saúde na data de {inicio}, pelo período de {dias} ({dias_extenso}) dia(s), para atendimento médico, sem recomendação de afastamento do trabalho.";
-  }
-  if (/ACOMPANH/.test(p)) {
-    return "Atesto que o(a) Sr(a) {paciente}, portador do CPF {cpf}, acompanhou paciente em consulta ou procedimento nesta unidade, na data de {inicio}, pelo período de {dias} ({dias_extenso}) dia(s).";
   }
   if (/RECEITA|PRESCRI/.test(p)) {
     return "Prescrevo ao(à) paciente {paciente}, portador do CPF {cpf}, os medicamentos e orientações terapêuticas descritos abaixo, com validade a partir de {inicio}:";
@@ -70,6 +93,12 @@ export function textoCorpoPorTitulo(titulo: string): string {
     return "Encaminho o(a) paciente {paciente}, portador do CPF {cpf}, para avaliação especializada, a partir de {inicio}, conforme indicação clínica abaixo:";
   }
   return TEXTO_CORPO_ATESTADO;
+}
+
+/** True quando o nome/título da matriz tem corpo específico (não o atestado genérico). */
+export function temCorpoMatrizEspecifico(chave: string): boolean {
+  const p = (chave.split(" + ")[0] ?? chave).trim().toUpperCase();
+  return /PISCINA|SAUNA|ACOMPANH|DECLARA|RECEITA|PRESCRI|EXAME|LAUDO|RELAT[ÓO]RIO|ENCAMINH/.test(p);
 }
 
 /** True só se ainda for exatamente o template genérico (não foi personalizado). */

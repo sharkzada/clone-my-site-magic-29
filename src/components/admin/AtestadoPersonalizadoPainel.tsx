@@ -9,6 +9,7 @@ import {
   MODELO_PADRAO,
   matrizDoHospital,
   normalizarModelo,
+  temCorpoMatrizEspecifico,
   textoCorpoPorTitulo,
   type ModeloAtestado,
 } from "@/lib/modelos";
@@ -24,12 +25,31 @@ const agora = () => paraInputDataHoraBrasil(new Date().toISOString());
 const TITULOS_PRONTOS = [
   "ATESTADO MÉDICO",
   "DECLARAÇÃO DE COMPARECIMENTO",
+  "DECLARAÇÃO DE ACOMPANHAMENTO",
+  "DECLARAÇÃO MÉDICA",
+  "ATESTADO DE PISCINA",
   "ATESTADO DE ACOMPANHAMENTO",
   "RECEITA MÉDICA",
   "PEDIDO DE EXAME",
   "LAUDO MÉDICO",
   "RELATÓRIO MÉDICO",
 ] as const;
+
+/** Título amigável quando a matriz do banco só tem o nome curto (ex.: "piscina"). */
+function tituloDaMatriz(b: ModeloAtestado): string {
+  const nome = (b.nome || "").trim();
+  const titulo = (b.titulo || "").trim();
+  if (/piscina|sauna/i.test(nome) && !/piscina|sauna/i.test(titulo)) {
+    return "ATESTADO DE PISCINA";
+  }
+  if (/acompanh/i.test(nome) && !/acompanh/i.test(titulo)) {
+    return "DECLARAÇÃO DE ACOMPANHAMENTO";
+  }
+  if (/declara/i.test(nome) && /m[ée]dica/i.test(nome) && !(/declara/i.test(titulo) && /m[ée]dica/i.test(titulo))) {
+    return "DECLARAÇÃO MÉDICA";
+  }
+  return titulo || "ATESTADO MÉDICO";
+}
 
 const input = "mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm";
 
@@ -44,19 +64,21 @@ function marcaDaTitulo(titulo: string) {
   const curto =
     /declaração/i.test(principal)
       ? "DECLARAÇÃO"
-      : /receita/i.test(principal)
-        ? "RECEITA"
-        : /exame/i.test(principal)
-          ? "EXAME"
-          : /laudo/i.test(principal)
-            ? "LAUDO"
-            : /relatório/i.test(principal)
-              ? "RELATÓRIO"
-              : /acompanhamento/i.test(principal)
-                ? "ATESTADO"
-                : /atestado/i.test(principal)
+      : /piscina|sauna/i.test(principal)
+        ? "PISCINA"
+        : /receita/i.test(principal)
+          ? "RECEITA"
+          : /exame/i.test(principal)
+            ? "EXAME"
+            : /laudo/i.test(principal)
+              ? "LAUDO"
+              : /relatório/i.test(principal)
+                ? "RELATÓRIO"
+                : /acompanhamento/i.test(principal)
                   ? "ATESTADO"
-                  : principal;
+                  : /atestado/i.test(principal)
+                    ? "ATESTADO"
+                    : principal;
   const artigo = /declaração|receita/i.test(curto) ? "DA SUA" : "DO SEU";
   return `PRÉVIA ${artigo} ${curto}`.toUpperCase();
 }
@@ -108,12 +130,15 @@ export function AtestadoPersonalizadoPainel({
       const templateAnterior = textoCorpoPorTitulo(tituloPrincipal).trim();
       const aindaEraTemplate =
         !atual || atual === templateAnterior || atual === textoCorpoPorTitulo(x.titulo || "").trim();
+      const corpo = aindaEraTemplate ? textoCorpoPorTitulo(principal) : x.texto_corpo;
+      const localNoCorpo = /\{cidade\}|\{data_extenso\}/.test(corpo);
       return {
         ...x,
         titulo,
         marca_texto: marcaDaTitulo(titulo),
         // Só troca o corpo se ainda era o texto padrão — anotações digitadas permanecem.
-        texto_corpo: aindaEraTemplate ? textoCorpoPorTitulo(principal) : x.texto_corpo,
+        texto_corpo: corpo,
+        ...(aindaEraTemplate && localNoCorpo ? { texto_local: "" } : {}),
       };
     });
   }
@@ -166,8 +191,19 @@ export function AtestadoPersonalizadoPainel({
     setBaseId(id);
     const b = bases.find((x) => x.id === id);
     if (b) {
-      const titulo = b.titulo?.trim() || "ATESTADO MÉDICO";
-      setModelo({ ...b, titulo, marca_texto: marcaDaTitulo(titulo) });
+      const titulo = tituloDaMatriz(b);
+      const chaveCorpo = `${b.nome} ${titulo}`;
+      const usaMatriz = temCorpoMatrizEspecifico(chaveCorpo);
+      const corpo = usaMatriz ? textoCorpoPorTitulo(chaveCorpo) : b.texto_corpo;
+      // Corpo já traz cidade/data — evita duplicar no texto_local.
+      const localNoCorpo = /\{cidade\}|\{data_extenso\}/.test(corpo);
+      setModelo({
+        ...b,
+        titulo,
+        marca_texto: marcaDaTitulo(titulo),
+        texto_corpo: corpo,
+        ...(localNoCorpo ? { texto_local: "" } : {}),
+      });
       setTituloPrincipal(titulo);
       setAdicionais([]);
       setNovoAdicional("");
