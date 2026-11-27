@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Plus, Search, Send, Trash2, Upload, Wand2, X } from "lucide-react";
+import { Loader2, MapPin, Plus, Search, Send, Trash2, Upload, Wand2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PreviaAtestado } from "@/components/atestado/PreviaAtestado";
 import { CampoCid } from "@/components/CampoCid";
@@ -111,7 +111,10 @@ export function AtestadoPersonalizadoPainel({
     inicio: hoje(),
     cid: "",
     emitidoEm: agora(),
+    /** Endereço do hospital/consultório no documento (opcional). */
+    enderecoHospital: "",
   });
+  const [mostrarEnderecoHospital, setMostrarEnderecoHospital] = useState(false);
   const ehAcompanhamento = /acompanh/i.test(modelo.titulo || tituloPrincipal);
   const [valor, setValor] = useState("");
   const [pago, setPago] = useState(false);
@@ -342,6 +345,7 @@ export function AtestadoPersonalizadoPainel({
       acompanhadoNome: ehAcompanhamento ? p.acompanhadoNome || "Nome do paciente acompanhado" : null,
       acompanhadoCpf: ehAcompanhamento ? p.acompanhadoCpf || null : null,
       nascimento: p.nascimento || null,
+      endereco: p.enderecoHospital.trim() || null,
       cidade: p.cidade || undefined,
       estado: p.estado || undefined,
       hospital: modelo.hospital_nome,
@@ -563,6 +567,42 @@ export function AtestadoPersonalizadoPainel({
 
           <div className="mt-4 grid gap-3">
             {texto("hospital_nome", "Instituição")}
+
+            {!mostrarEnderecoHospital && !p.enderecoHospital.trim() ? (
+              <button
+                type="button"
+                onClick={() => setMostrarEnderecoHospital(true)}
+                className="inline-flex w-fit items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:border-primary hover:text-primary"
+              >
+                <MapPin className="size-3.5" /> Adicionar endereço do hospital
+              </button>
+            ) : (
+              <label className="block">
+                <span className="flex items-center justify-between gap-2 text-sm font-semibold">
+                  Endereço do hospital (no documento)
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMostrarEnderecoHospital(false);
+                      setP((x) => ({ ...x, enderecoHospital: "" }));
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-destructive"
+                  >
+                    <X className="size-3" /> Remover
+                  </button>
+                </span>
+                <input
+                  value={p.enderecoHospital}
+                  onChange={(e) => {
+                    setMostrarEnderecoHospital(true);
+                    setP({ ...p, enderecoHospital: e.target.value });
+                  }}
+                  placeholder="Ex.: Rua Maestro Cardim, 407 – Bela Vista, São Paulo – SP"
+                  className={input}
+                  autoFocus={mostrarEnderecoHospital && !p.enderecoHospital}
+                />
+              </label>
+            )}
 
             <div>
               <span className="text-sm font-semibold">Título do documento</span>

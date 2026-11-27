@@ -127,6 +127,8 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
         dias: number; inicio: string; cid: string; emitidoEm: string;
         /** Só declaração de acompanhamento — quem recebeu o atendimento. */
         acompanhadoNome?: string; acompanhadoCpf?: string;
+        /** Endereço do hospital/consultório no documento (opcional). */
+        enderecoHospital?: string;
       };
       modelo: Modelo;
       valor: number;
@@ -228,6 +230,7 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
         cpf: t(p.cpf, 20).replace(/\D/g, "") || null,
         nascimento: t(p.nascimento, 10) || null,
         telefone: t(p.telefone, 30) || "-",
+        endereco: t(p.enderecoHospital, 240) || null,
         cidade: t(p.cidade, 80) || null,
         estado: t(p.estado, 2) || null,
         dias: Math.min(30, Math.max(1, Number(p.dias) || 1)),

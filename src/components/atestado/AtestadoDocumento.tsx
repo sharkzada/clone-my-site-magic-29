@@ -159,8 +159,10 @@ export function AtestadoDocumento({
   const uf = (dados.medicoUf || "").trim() || MEDICO_PADRAO.medico_uf;
   const inicio = dados.inicio || emissao;
   const nascimento = dados.nascimento ? formatarData(dados.nascimento) : "";
-  // Atestado: no documento só cidade + UF (ex.: "Belo Horizonte MG") — sem rua/bairro.
-  const enderecoLinha = [dados.cidade?.trim(), dados.estado?.trim()].filter(Boolean).join(" ");
+  // Endereço do hospital (quando o operador informou) tem prioridade; senão cidade/UF do paciente.
+  const enderecoLinha =
+    dados.endereco?.trim() ||
+    [dados.cidade?.trim(), dados.estado?.trim()].filter(Boolean).join(" ");
   const logoUrl =
     modelo.logo_url?.trim() ||
     logoHospital(dados.hospital) ||
@@ -331,10 +333,10 @@ export function AtestadoDocumento({
         </p>
       </div>
 
-      {/* Endereço da ficha do paciente (sempre o que ela informou na solicitação) */}
+      {/* Endereço do hospital (se informado) ou cidade/UF da ficha do paciente */}
       <p style={{ ...linha, marginTop: "0.4cqw", fontSize: "2.4cqw", lineHeight: 1.35 }}>
         <b>Endereço:</b>{" "}
-        <Zona campo="cidade">{enderecoLinha || "—"}</Zona>
+        <Zona campo="endereco">{enderecoLinha || "—"}</Zona>
       </p>
 
       <div
