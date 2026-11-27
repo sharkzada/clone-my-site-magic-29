@@ -12,6 +12,7 @@ import {
   preencher,
   TEXTO_CORPO_ATESTADO,
   textoCorpoPorTitulo,
+  textoLocalPorTitulo,
   useModeloAtestado,
   type ModeloAtestado,
 } from "@/lib/modelos";
@@ -22,6 +23,9 @@ export type DadosAtestado = {
   codigo: string;
   pacienteNome: string;
   cpf?: string | undefined;
+  /** Quem foi acompanhado (só declaração de acompanhamento). */
+  acompanhadoNome?: string | null;
+  acompanhadoCpf?: string | null;
   nascimento?: string | null;
   endereco?: string | null;
   cep?: string | null;
@@ -165,14 +169,24 @@ export function AtestadoDocumento({
   const logoExterna = /^https?:\/\//i.test(logoUrl ?? "");
   const marcaTexto = (modelo.marca_texto?.trim() || "PRÉVIA DO SEU ATESTADO").toUpperCase();
 
+  const cpfFmt = dados.cpf ? formatarCpf(dados.cpf) : "—";
+  const acompanhadoCpfFmt = dados.acompanhadoCpf
+    ? formatarCpf(dados.acompanhadoCpf)
+    : "—";
   const valores: Record<string, string> = {
     paciente: dados.pacienteNome || "—",
-    cpf: dados.cpf ? formatarCpf(dados.cpf) : "—",
+    cpf: cpfFmt,
+    // Aliases: no acompanhamento, o "paciente" do formulário é o acompanhante.
+    acompanhante: dados.pacienteNome || "—",
+    acompanhante_cpf: cpfFmt,
+    acompanhado: dados.acompanhadoNome?.trim() || "—",
+    acompanhado_cpf: acompanhadoCpfFmt,
     dias: String(dados.dias),
     dias_extenso: porExtenso(dados.dias).toUpperCase(),
     inicio: formatarData(inicio),
     cidade: dados.cidade || "—",
     estado: dados.estado ? ` - ${dados.estado}` : "",
+    uf: dados.estado?.trim() || "",
     data_extenso: dataExtenso(emissao),
     hospital: modelo.hospital_nome.trim() || dados.hospital?.trim() || "Clínica Médica Parceira",
     medico,
@@ -184,14 +198,18 @@ export function AtestadoDocumento({
   const titulo = (dados.tituloDocumento || modelo.titulo || "ATESTADO MÉDICO").trim();
   const legal = textoLegalDocumento(titulo);
   // Tudo que estiver no formulário (texto/anotações) vai direto pro documento.
-  const templateCorpo =
+  // Cidade/data nunca ficam no meio do corpo — vão no rodapé via texto_local (igual ao atestado).
+  const templateCorpoBruto =
     dados.textoCorpo?.trim() ||
     modelo.texto_corpo?.trim() ||
     textoCorpoPorTitulo(titulo) ||
     TEXTO_CORPO_ATESTADO;
+  const templateCorpo = templateCorpoBruto
+    .replace(/\n*\{cidade\}(?:\{estado\}|\/\{estado\}|\/\{uf\}),?\s*\{data_extenso\}\.?\s*$/i, "")
+    .trimEnd();
   const corpoTexto = preencher(templateCorpo, valores);
   const notaRodape = (modelo.nota_rodape || "").trim();
-  const textoLocal = (modelo.texto_local || "").trim();
+  const textoLocal = (modelo.texto_local || "").trim() || textoLocalPorTitulo(titulo);
   const rotuloCid = preencher(
     (modelo.rotulo_cid || "CID 10 - {cid}").trim() || "CID 10 - {cid}",
     valores,

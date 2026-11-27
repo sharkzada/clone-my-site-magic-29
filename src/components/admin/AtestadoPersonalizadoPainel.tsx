@@ -11,6 +11,7 @@ import {
   normalizarModelo,
   temCorpoMatrizEspecifico,
   textoCorpoPorTitulo,
+  textoLocalPorTitulo,
   type ModeloAtestado,
 } from "@/lib/modelos";
 import { buscarPacientes, enviarPersonalizado, type PacienteEncontrado } from "@/lib/personalizado.functions";
@@ -99,6 +100,9 @@ export function AtestadoPersonalizadoPainel({
   const [p, setP] = useState({
     nome: "",
     cpf: "",
+    /** Paciente que foi acompanhado (só em declaração de acompanhamento). */
+    acompanhadoNome: "",
+    acompanhadoCpf: "",
     nascimento: "",
     telefone: "",
     cidade: "",
@@ -108,6 +112,7 @@ export function AtestadoPersonalizadoPainel({
     cid: "",
     emitidoEm: agora(),
   });
+  const ehAcompanhamento = /acompanh/i.test(modelo.titulo || tituloPrincipal);
   const [valor, setValor] = useState("");
   const [pago, setPago] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -131,14 +136,14 @@ export function AtestadoPersonalizadoPainel({
       const aindaEraTemplate =
         !atual || atual === templateAnterior || atual === textoCorpoPorTitulo(x.titulo || "").trim();
       const corpo = aindaEraTemplate ? textoCorpoPorTitulo(principal) : x.texto_corpo;
-      const localNoCorpo = /\{cidade\}|\{data_extenso\}/.test(corpo);
       return {
         ...x,
         titulo,
         marca_texto: marcaDaTitulo(titulo),
         // Só troca o corpo se ainda era o texto padrão — anotações digitadas permanecem.
         texto_corpo: corpo,
-        ...(aindaEraTemplate && localNoCorpo ? { texto_local: "" } : {}),
+        // Cidade/data no rodapé (acompanhamento: Cidade/UF).
+        texto_local: textoLocalPorTitulo(titulo),
       };
     });
   }
@@ -195,14 +200,13 @@ export function AtestadoPersonalizadoPainel({
       const chaveCorpo = `${b.nome} ${titulo}`;
       const usaMatriz = temCorpoMatrizEspecifico(chaveCorpo);
       const corpo = usaMatriz ? textoCorpoPorTitulo(chaveCorpo) : b.texto_corpo;
-      // Corpo já traz cidade/data — evita duplicar no texto_local.
-      const localNoCorpo = /\{cidade\}|\{data_extenso\}/.test(corpo);
       setModelo({
         ...b,
         titulo,
         marca_texto: marcaDaTitulo(titulo),
         texto_corpo: corpo,
-        ...(localNoCorpo ? { texto_local: "" } : {}),
+        // Sempre no rodapé (flex); acompanhamento usa Cidade/UF.
+        texto_local: textoLocalPorTitulo(titulo),
       });
       setTituloPrincipal(titulo);
       setAdicionais([]);
@@ -287,7 +291,12 @@ export function AtestadoPersonalizadoPainel({
 
   async function enviar() {
     setMsg("");
-    if (!p.nome.trim()) return setMsg("Informe o nome do paciente.");
+    if (!p.nome.trim()) {
+      return setMsg(ehAcompanhamento ? "Informe o nome do acompanhante." : "Informe o nome do paciente.");
+    }
+    if (ehAcompanhamento && !p.acompanhadoNome.trim()) {
+      return setMsg("Informe o nome do paciente que foi acompanhado.");
+    }
     if (cliente && !pago && valorNum < 1) {
       return setMsg("Informe o valor a cobrar antes de enviar a prévia.");
     }
@@ -328,8 +337,10 @@ export function AtestadoPersonalizadoPainel({
   const dados = useMemo(
     () => ({
       codigo: codigoCriado || "CFMP-AT-PREVIA00",
-      pacienteNome: p.nome || "Nome do paciente",
+      pacienteNome: p.nome || (ehAcompanhamento ? "Nome do acompanhante" : "Nome do paciente"),
       cpf: p.cpf || undefined,
+      acompanhadoNome: ehAcompanhamento ? p.acompanhadoNome || "Nome do paciente acompanhado" : null,
+      acompanhadoCpf: ehAcompanhamento ? p.acompanhadoCpf || null : null,
       nascimento: p.nascimento || null,
       cidade: p.cidade || undefined,
       estado: p.estado || undefined,
@@ -347,7 +358,7 @@ export function AtestadoPersonalizadoPainel({
       // Texto / anotações digitadas no formulário → prévia ao vivo.
       textoCorpo: modelo.texto_corpo || null,
     }),
-    [p, modelo, codigoCriado],
+    [p, modelo, codigoCriado, ehAcompanhamento],
   );
 
   const texto = (k: keyof ModeloAtestado, rotulo: string, area = false) => (
@@ -375,10 +386,13 @@ export function AtestadoPersonalizadoPainel({
             valida.
           </p>
 
-          <p className="mt-4 text-sm font-semibold">1. Paciente</p>
+          <p className="mt-4 text-sm font-semibold">
+            1. {ehAcompanhamento ? "Acompanhante e paciente" : "Paciente"}
+          </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Conta no site é opcional: se veio por WhatsApp ou outro canal, preencha só os dados
-            abaixo e salve — depois valide no Histórico.
+            {ehAcompanhamento
+              ? "Preencha o acompanhante (quem precisa da declaração) e o paciente que foi acompanhado — nome e CPF dos dois."
+              : "Conta no site é opcional: se veio por WhatsApp ou outro canal, preencha só os dados abaixo e salve — depois valide no Histórico."}
           </p>
           <div className="mt-2 flex gap-2">
             <div className="relative flex-1">
@@ -431,13 +445,38 @@ export function AtestadoPersonalizadoPainel({
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="block sm:col-span-2">
-              <span className="text-sm font-semibold">Nome no documento</span>
+              <span className="text-sm font-semibold">
+                {ehAcompanhamento ? "Nome do acompanhante" : "Nome no documento"}
+              </span>
               <input value={p.nome} onChange={(e) => setP({ ...p, nome: e.target.value })} className={input} />
             </label>
             <label className="block">
-              <span className="text-sm font-semibold">CPF</span>
+              <span className="text-sm font-semibold">
+                {ehAcompanhamento ? "CPF do acompanhante" : "CPF"}
+              </span>
               <input value={p.cpf} onChange={(e) => setP({ ...p, cpf: formatarCpf(e.target.value) })} className={input} />
             </label>
+            {ehAcompanhamento ? (
+              <>
+                <label className="block sm:col-span-2">
+                  <span className="text-sm font-semibold">Nome do paciente acompanhado</span>
+                  <input
+                    value={p.acompanhadoNome}
+                    onChange={(e) => setP({ ...p, acompanhadoNome: e.target.value })}
+                    placeholder="Quem recebeu o atendimento"
+                    className={input}
+                  />
+                </label>
+                <label className="block sm:col-span-2">
+                  <span className="text-sm font-semibold">CPF do paciente acompanhado</span>
+                  <input
+                    value={p.acompanhadoCpf}
+                    onChange={(e) => setP({ ...p, acompanhadoCpf: formatarCpf(e.target.value) })}
+                    className={input}
+                  />
+                </label>
+              </>
+            ) : null}
             <label className="block">
               <span className="text-sm font-semibold">Telefone</span>
               <input
@@ -604,7 +643,9 @@ export function AtestadoPersonalizadoPainel({
 
             {texto(
               "texto_corpo",
-              "Texto / anotações do documento (use {paciente}, {dias}, {inicio}, {cid}…)",
+              ehAcompanhamento
+                ? "Texto do documento ({paciente}/{cpf} = acompanhante · {acompanhado}/{acompanhado_cpf} = paciente)"
+                : "Texto / anotações do documento (use {paciente}, {dias}, {inicio}, {cid}…)",
               true,
             )}
             {texto("rotulo_cid", "Rótulo do CID")}

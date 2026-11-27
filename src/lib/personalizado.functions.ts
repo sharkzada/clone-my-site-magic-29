@@ -3,7 +3,9 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clienteAdmin, exigirEquipe } from "./atestados.server";
 import { gerarCodigoAtestado } from "./codigo-documento";
 import { diaBrasilIso, parseDataHoraBrasil } from "./data-brasil";
+import { formatarCpf } from "./formato";
 import { medicoPorEmailOperador } from "./medico-operador";
+import { preencher } from "./modelos";
 
 export type PacienteEncontrado = { user_id: string; nome: string; email: string; cpf: string | null };
 
@@ -123,6 +125,8 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
       paciente: {
         nome: string; cpf: string; nascimento: string; telefone: string; cidade: string; estado: string;
         dias: number; inicio: string; cid: string; emitidoEm: string;
+        /** Só declaração de acompanhamento — quem recebeu o atendimento. */
+        acompanhadoNome?: string; acompanhadoCpf?: string;
       };
       modelo: Modelo;
       valor: number;
@@ -196,7 +200,22 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
       codigoNovo = gerarCodigoAtestado();
     }
     const tituloDoc = t(modelo["titulo"], 80) || "Personalizado";
-    const textoCorpo = t(modelo["texto_corpo"], 4000) || null;
+    const acompanhadoNome = t(p.acompanhadoNome, 120);
+    const acompanhadoCpfDigitos = t(p.acompanhadoCpf, 20).replace(/\D/g, "");
+    const acompanhadoCpfFmt = acompanhadoCpfDigitos
+      ? formatarCpf(acompanhadoCpfDigitos)
+      : "";
+    // Grava nome/CPF do acompanhado já no corpo (histórico não tem coluna própria).
+    const textoCorpoBruto = t(modelo["texto_corpo"], 4000);
+    const textoCorpo = textoCorpoBruto
+      ? preencher(textoCorpoBruto, {
+          acompanhado: acompanhadoNome || "—",
+          acompanhado_cpf: acompanhadoCpfFmt || "—",
+        }).slice(0, 4000)
+      : null;
+    const extras = ["personalizado"] as string[];
+    if (acompanhadoNome) extras.push(`acompanhado:${acompanhadoNome}`.slice(0, 40));
+    if (acompanhadoCpfDigitos) extras.push(`acomp_cpf:${acompanhadoCpfDigitos}`.slice(0, 40));
     // Sem "já pago": entra em Pendentes/Solicitados pra equipe Validar (QR só libera depois).
     // Com "já pago": valida na hora (trigger auto_validar + campos abaixo) e o QR funciona.
     // Sem conta + já pago: ainda assim pode ir pendente se quiser revisão — aqui respeita pago.
@@ -229,7 +248,7 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
         problema: tituloDoc,
         texto_corpo: textoCorpo,
         sintomas: [],
-        extras: ["personalizado"],
+        extras,
         pagamento_status: pago ? "pago" : "nao_iniciado",
         ...(pago
           ? {

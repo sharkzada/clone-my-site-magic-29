@@ -55,11 +55,9 @@ export function textoCorpoPorTitulo(titulo: string): string {
 
   if (/ACOMPANH/.test(p)) {
     return [
-      "Declaro, para os devidos fins, que o(a) Sr.(a) {paciente}, portador(a) do CPF {cpf}, acompanhou a paciente durante procedimento cirúrgico realizado no dia {inicio}.",
+      "Declaro, para os devidos fins, que o(a) Sr.(a) {paciente}, portador(a) do CPF {cpf}, acompanhou o(a) paciente {acompanhado}, portador(a) do CPF {acompanhado_cpf}, durante atendimento médico realizado no dia {inicio}.",
       "",
-      "Declaro, ainda, que a presença do(a) acompanhante se fez necessária durante o período de realização do procedimento e para os cuidados relacionados ao período pós-operatório imediato.",
-      "",
-      "{cidade}{estado}, {data_extenso}",
+      "Declaro, ainda, que a presença do(a) acompanhante se fez necessária durante o período de realização da consulta e para os cuidados relacionados ao acompanhamento imediato.",
     ].join("\n");
   }
 
@@ -69,8 +67,6 @@ export function textoCorpoPorTitulo(titulo: string): string {
       "Declaro, para os devidos fins, que a paciente {paciente}, portador do CPF {cpf}, será submetida a procedimento cirúrgico no dia {inicio}, necessitando de 04 (quatro) dias de repouso pós-operatório, a contar da data do procedimento.",
       "",
       "Durante o período indicado, recomenda-se afastamento de suas atividades habituais, conforme avaliação médica.",
-      "",
-      "{cidade}{estado}, {data_extenso}",
     ].join("\n");
   }
 
@@ -143,14 +139,25 @@ export const MODELO_PADRAO: ModeloAtestado = {
   visivel: true,
 };
 
+/** Local/data no rodapé — acompanhamento usa Cidade/UF. */
+export const TEXTO_LOCAL_ACOMPANHAMENTO = "{cidade}/{uf}, {data_extenso}";
+export const TEXTO_LOCAL_PADRAO = "{cidade}{estado}, {data_extenso}.";
+
+export function textoLocalPorTitulo(titulo: string): string {
+  return /acompanh/i.test(titulo) ? TEXTO_LOCAL_ACOMPANHAMENTO : TEXTO_LOCAL_PADRAO;
+}
+
 export const PLACEHOLDERS: { chave: string; descricao: string }[] = [
-  { chave: "{paciente}", descricao: "Nome do paciente" },
+  { chave: "{paciente}", descricao: "Nome (acompanhante no doc. de acompanhamento)" },
   { chave: "{cpf}", descricao: "CPF formatado" },
+  { chave: "{acompanhado}", descricao: "Paciente que foi acompanhado" },
+  { chave: "{acompanhado_cpf}", descricao: "CPF de quem foi acompanhado" },
   { chave: "{dias}", descricao: "Quantidade de dias" },
   { chave: "{dias_extenso}", descricao: "Dias por extenso" },
   { chave: "{inicio}", descricao: "Data de início" },
   { chave: "{cidade}", descricao: "Cidade" },
   { chave: "{estado}", descricao: "UF (com traço)" },
+  { chave: "{uf}", descricao: "UF (só a sigla)" },
   { chave: "{data_extenso}", descricao: "Data de emissão por extenso" },
   { chave: "{hospital}", descricao: "Instituição" },
   { chave: "{medico}", descricao: "Nome do médico" },
