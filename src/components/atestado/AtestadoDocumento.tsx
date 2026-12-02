@@ -218,6 +218,8 @@ export function AtestadoDocumento({
   );
   const dataHoraAssinatura = emissaoCompleta(dados);
   const linha = { margin: 0, padding: 0 } as const;
+  const instituicao =
+    modelo.hospital_nome.trim() || dados.hospital?.trim() || "";
 
   return (
     <div
@@ -237,6 +239,7 @@ export function AtestadoDocumento({
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden"
+          style={{ paddingTop: "22%", paddingBottom: "18%" }}
         >
           <img
             src={logoUrl}
@@ -246,7 +249,7 @@ export function AtestadoDocumento({
             {...(logoExterna ? { crossOrigin: "anonymous" as const } : {})}
             style={{
               width: "58%",
-              maxHeight: "42%",
+              maxHeight: "100%",
               objectFit: "contain",
               opacity: 0.26,
             }}
@@ -312,32 +315,30 @@ export function AtestadoDocumento({
         </div>
       </div>
 
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "baseline",
-          gap: "2cqw",
-          fontSize: "2.4cqw",
-          lineHeight: 1.35,
-        }}
-      >
-        <p style={linha}>
-          <b>Consultorio</b>{" "}
-          <Zona campo="hospital">
-            {modelo.hospital_nome.trim() || dados.hospital?.trim() || "\u00a0"}
-          </Zona>
-        </p>
-        <p style={{ ...linha, flexShrink: 0, whiteSpace: "nowrap" }}>
-          <b>Data de emissão:</b> <Zona campo="dataEmissao">{formatarData(emissao)}</Zona>
+      {/* Consultório + data numa linha; endereço sempre na linha de baixo (sem sobrepor). */}
+      <div style={{ fontSize: "2.4cqw", lineHeight: 1.4 }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            gap: "2cqw",
+          }}
+        >
+          <p style={{ ...linha, flex: "1 1 0", minWidth: 0 }}>
+            <b>Consultório:</b>{" "}
+            <Zona campo="hospital">{instituicao || "\u00a0"}</Zona>
+          </p>
+          <p style={{ ...linha, flex: "0 0 auto", whiteSpace: "nowrap" }}>
+            <b>Data de emissão:</b>{" "}
+            <Zona campo="dataEmissao">{formatarData(emissao)}</Zona>
+          </p>
+        </div>
+        <p style={{ ...linha, marginTop: "0.55cqw" }}>
+          <b>Endereço:</b>{" "}
+          <Zona campo="endereco">{enderecoLinha || "—"}</Zona>
         </p>
       </div>
-
-      {/* Endereço do hospital (se informado) ou cidade/UF da ficha do paciente */}
-      <p style={{ ...linha, marginTop: "0.4cqw", fontSize: "2.4cqw", lineHeight: 1.35 }}>
-        <b>Endereço:</b>{" "}
-        <Zona campo="endereco">{enderecoLinha || "—"}</Zona>
-      </p>
 
       <div
         style={{

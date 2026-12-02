@@ -125,6 +125,7 @@ export function RelatorioMedicoDocumento({
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden"
+          style={{ paddingTop: "22%", paddingBottom: "18%" }}
         >
           <img
             src={logoUrl}
@@ -133,7 +134,7 @@ export function RelatorioMedicoDocumento({
             {...(logoExterna ? { crossOrigin: "anonymous" as const } : {})}
             style={{
               width: "58%",
-              maxHeight: "42%",
+              maxHeight: "100%",
               objectFit: "contain",
               opacity: 0.26,
             }}
@@ -192,36 +193,36 @@ export function RelatorioMedicoDocumento({
         </div>
       </div>
 
-      {/* Linha 1: Consultorio ………… Data de emissão */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "baseline",
-          gap: "2cqw",
-          fontSize: "2.4cqw",
-          lineHeight: 1.35,
-        }}
-      >
-        <p style={linha}>
-          <b>Consultorio</b> <Zona campo="consultorio">{dados.consultorio || "\u00a0"}</Zona>
-        </p>
-        <p style={{ ...linha, flexShrink: 0, whiteSpace: "nowrap" }}>
-          <b>Data de emissão:</b> <Zona campo="data_emissao">{dataEmissao}</Zona>
-        </p>
+      {/* Consultório + data; endereço/telefone sempre abaixo (sem sobrepor). */}
+      <div style={{ fontSize: "2.4cqw", lineHeight: 1.4 }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            gap: "2cqw",
+          }}
+        >
+          <p style={{ ...linha, flex: "1 1 0", minWidth: 0 }}>
+            <b>Consultório:</b>{" "}
+            <Zona campo="consultorio">{dados.consultorio || "\u00a0"}</Zona>
+          </p>
+          <p style={{ ...linha, flex: "0 0 auto", whiteSpace: "nowrap" }}>
+            <b>Data de emissão:</b>{" "}
+            <Zona campo="data_emissao">{dataEmissao}</Zona>
+          </p>
+        </div>
+        {Boolean(dados.endereco?.trim()) && (
+          <p style={{ ...linha, marginTop: "0.55cqw" }}>
+            <b>Endereço:</b> <Zona campo="endereco">{dados.endereco}</Zona>
+          </p>
+        )}
+        {Boolean(dados.telefone?.trim()) && (
+          <p style={{ ...linha, marginTop: "0.55cqw" }}>
+            <b>Telefone:</b> <Zona campo="telefone">{dados.telefone}</Zona>
+          </p>
+        )}
       </div>
-
-      {/* Endereço/telefone opcionais: some o campo no painel → some no documento */}
-      {Boolean(dados.endereco?.trim()) && (
-        <p style={{ ...linha, marginTop: "0.4cqw", fontSize: "2.4cqw", lineHeight: 1.35 }}>
-          <b>Endereço:</b> <Zona campo="endereco">{dados.endereco}</Zona>
-        </p>
-      )}
-      {Boolean(dados.telefone?.trim()) && (
-        <p style={{ ...linha, marginTop: "0.4cqw", fontSize: "2.4cqw", lineHeight: 1.35 }}>
-          <b>Telefone:</b> <Zona campo="telefone">{dados.telefone}</Zona>
-        </p>
-      )}
 
       {/* Médico (verde) ………… CRM */}
       <div
