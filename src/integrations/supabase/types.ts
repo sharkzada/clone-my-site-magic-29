@@ -23,6 +23,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -47,6 +48,7 @@ export type Database = {
           email: string
           papel: Database["public"]["Enums"]["app_role"]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -73,6 +75,7 @@ export type Database = {
           updated_at: string
           visivel: boolean
         }
+        ComputedFields: never
         Insert: {
           chave: string
           created_at?: string
@@ -108,6 +111,7 @@ export type Database = {
           secret: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           confirmado?: boolean
           created_at?: string
@@ -173,6 +177,7 @@ export type Database = {
           validado_por: string | null
           valor: number
         }
+        ComputedFields: never
         Insert: {
           cep?: string | null
           cid?: string | null
@@ -295,6 +300,7 @@ export type Database = {
           updated_at: string
           visivel: boolean
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -329,6 +335,7 @@ export type Database = {
           imagem: string | null
           titulo: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           created_at?: string
@@ -355,6 +362,7 @@ export type Database = {
           lido_em: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           aviso_id: string
           lido_em?: string
@@ -388,6 +396,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           codigo_indicacao: string
           created_at?: string
@@ -439,6 +448,7 @@ export type Database = {
           pix_qrcode: string | null
           valor: number
         }
+        ComputedFields: never
         Insert: {
           codigo: string
           conversa_id: string
@@ -499,6 +509,7 @@ export type Database = {
           token_acesso: string | null
           ultima_mensagem_em: string
         }
+        ComputedFields: never
         Insert: {
           aguardando_atendente?: boolean
           assumida_em?: string | null
@@ -563,6 +574,7 @@ export type Database = {
           usos: number
           valido_ate: string | null
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           codigo: string
@@ -599,6 +611,7 @@ export type Database = {
           usado_em: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           cupom_id: string
@@ -640,6 +653,7 @@ export type Database = {
           pdf_anexo: string | null
           titulo: string
         }
+        ComputedFields: never
         Insert: {
           canal?: string
           cliente_id: string
@@ -698,6 +712,7 @@ export type Database = {
           texto_declaracao: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cliente_id?: string | null
           codigo: string
@@ -763,6 +778,7 @@ export type Database = {
           indicador_id: string
           valor: number
         }
+        ComputedFields: never
         Insert: {
           atestado_id: string
           created_at?: string
@@ -811,6 +827,7 @@ export type Database = {
           ordem: number
           url: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -840,6 +857,7 @@ export type Database = {
           lida_paciente: boolean
           texto: string
         }
+        ComputedFields: never
         Insert: {
           anexo?: string | null
           autor: string
@@ -904,6 +922,7 @@ export type Database = {
           updated_at: string
           visivel: boolean
         }
+        ComputedFields: never
         Insert: {
           assinatura_url?: string
           created_at?: string
@@ -978,6 +997,7 @@ export type Database = {
           updated_at: string
           whatsapp: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           codigo: string
@@ -1018,6 +1038,7 @@ export type Database = {
           updated_at: string
           visivel: boolean
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           destaque?: boolean
@@ -1054,6 +1075,7 @@ export type Database = {
           status: string
           valor: number
         }
+        ComputedFields: never
         Insert: {
           atualizado_em?: string
           chave_pix: string
@@ -1117,6 +1139,7 @@ export type Database = {
           whatsapp_numero: string
           whatsapp_pedidos: string
         }
+        ComputedFields: never
         Insert: {
           avaliacoes_nota?: number
           avaliacoes_total?: number
@@ -1189,9 +1212,10 @@ export type Database = {
           entidade_id: string | null
           evento: string
           id: string
-          meta: Json
+          meta: NonNullable<Json>
           nivel: string
         }
+        ComputedFields: never
         Insert: {
           ator_email?: string | null
           ator_id?: string | null
@@ -1201,7 +1225,7 @@ export type Database = {
           entidade_id?: string | null
           evento: string
           id?: string
-          meta?: Json
+          meta?: NonNullable<Json>
           nivel?: string
         }
         Update: {
@@ -1213,7 +1237,7 @@ export type Database = {
           entidade_id?: string | null
           evento?: string
           id?: string
-          meta?: Json
+          meta?: NonNullable<Json>
           nivel?: string
         }
         Relationships: []
@@ -1225,6 +1249,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1259,7 +1284,10 @@ export type Database = {
           valido: boolean
         }[]
       }
-      gerar_codigo_atestado: { Args: never; Returns: string }
+      gerar_codigo_atestado: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
