@@ -209,12 +209,44 @@ export const revogarAcesso = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * Recusa um pedido de acesso e remove a tentativa de login da lista.
+ * Sem isso a conta Google sem papel reaparece (a lista lê todas as contas do Auth).
+ * Contas com papel no painel ou que são clientes NÃO são apagadas — só o pedido.
+ */
 export const recusarAcesso = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { userId: string }) => ({ userId: String(input.userId) }))
   .handler(async ({ data, context }) => {
     await exigirAdmin(context.supabase, context.userId);
+    if (data.userId === context.userId) {
+      throw new Error("Você não pode recusar o próprio acesso.");
+    }
     const supabase = await clienteAdmin();
     await supabase.from("acessos_pendentes").delete().eq("user_id", data.userId);
+
+    const { data: papeis } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", data.userId);
+    const { data: cliente } = await supabase
+      .from("clientes")
+      .select("user_id")
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    const temPapel = (papeis ?? []).length > 0;
+    if (!temPapel && !cliente) {
+      const { error } = await supabase.auth.admin.deleteUser(data.userId);
+      if (error) throw new Error("Não foi possível remover a tentativa de login.");
+    }
+
+    const { registrarLog } = await import("./logs.server");
+    await registrarLog({
+      evento: "acesso.recusado",
+      descricao: "Pedido de acesso recusado",
+      ator_id: context.userId,
+      ator_email: (context.claims as { email?: string } | null)?.email ?? null,
+      entidade: "auth.users",
+    });
     return { ok: true };
   });
