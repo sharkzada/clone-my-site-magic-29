@@ -1,11 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import {
   clienteAdmin,
   codigoEscopoOperador,
+  codigosEscopoOperador,
   exigirEquipe,
   garantirAtestadoDoEscopo,
+  papeisDoUsuario,
 } from "./atestados.server";
 import {
   ehCodigoCfmpAtestado,
@@ -127,6 +130,28 @@ export const criarAtestado = createServerFn({ method: "POST" })
     // Preço sempre calculado no servidor — impede manipulação de valor no navegador.
     const valorOficial = await calcularValorServidor(supabase, data.dias, data.extras);
     const registro = { ...data, valor: valorOficial } as Record<string, unknown>;
+    // Se um operador logado criar pelo painel (Novo atestado / RJ / Modelos) sem informar operador_codigo,
+    // vincula automaticamente ao código dele para aparecer no próprio histórico.
+    if (!registro["operador_codigo"]) {
+      try {
+        const authHeader = getRequest()?.headers.get("authorization") ?? "";
+        const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+        if (token) {
+          const { data: u } = await supabase.auth.getUser(token);
+          if (u.user?.id) {
+            const papeis = await papeisDoUsuario(supabase as never, u.user.id);
+            if (papeis.includes("operador") && !papeis.includes("admin")) {
+              const cod = await codigoEscopoOperador(papeis, { email: u.user.email }, u.user.id);
+              if (cod && !cod.startsWith("__")) {
+                registro["operador_codigo"] = cod;
+              }
+            }
+          }
+        }
+      } catch {
+        /* pedido público sem sessão */
+      }
+    }
     // Pedidos vindos de um link de operador do RJ usam as matrizes da região.
     if (data.regiao === "RJ" && !data.modelo_id) {
       const { data: modelos } = await supabase
@@ -306,6 +331,8 @@ export const consultarAtestado = createServerFn({ method: "GET" })
 /** Títulos personalizados que NÃO são o atestado “clássico” do site. */
 const TIPOS_DOC_OUTROS = [
   "DECLARAÇÃO DE COMPARECIMENTO",
+  "DECLARAÇÃO DE ACOMPANHAMENTO",
+  "DECLARAÇÃO MÉDICA",
   "ATESTADO DE ACOMPANHAMENTO",
   "RECEITA MÉDICA",
   "PEDIDO DE EXAME",
@@ -313,7 +340,7 @@ const TIPOS_DOC_OUTROS = [
   "RELATÓRIO MÉDICO",
 ] as const;
 
-const TIPOS_DOC_FILTRO = ["ATESTADO MÉDICO", ...TIPOS_DOC_OUTROS] as const;
+const TIPOS_DOC_FILTRO = ["ATESTADO MÉDICO", "ATESTADO DE PISCINA", ...TIPOS_DOC_OUTROS] as const;
 
 export const listarAtestados = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -338,7 +365,7 @@ export const listarAtestados = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
-    const escopo = await codigoEscopoOperador(papeis, context.claims, context.userId);
+    const escopos = await codigosEscopoOperador(papeis, context.claims, context.userId);
     const supabase = await clienteAdmin();
     const porPagina = 20;
     const de = (data.pagina - 1) * porPagina;
@@ -347,8 +374,14 @@ export const listarAtestados = createServerFn({ method: "POST" })
       .select("*", { count: "exact" })
       .order("created_at", { ascending: false })
       .range(de, de + porPagina - 1);
-    // Operador (ex. Esther): só documentos que ele criou.
-    if (escopo) query = query.ilike("operador_codigo", escopo);
+    // Operador: vê todos os documentos vinculados a qualquer código do seu e-mail.
+    if (escopos) {
+      if (escopos.length === 1) {
+        query = query.ilike("operador_codigo", escopos[0]!);
+      } else {
+        query = query.in("operador_codigo", escopos);
+      }
+    }
     if (data.status) query = query.eq("status", data.status as never);
     if (data.conferido !== null) query = query.eq("conferido", data.conferido as never);
     if (data.busca) {
@@ -358,15 +391,19 @@ export const listarAtestados = createServerFn({ method: "POST" })
       );
     }
     if (data.tipoDocumento === "__atestado__") {
-      // Pedidos do site (Outros, CID…) + personalizado "ATESTADO MÉDICO".
-      // Exclui declaração, receita, exame, laudo, relatório, acompanhamento.
-      for (const t of TIPOS_DOC_OUTROS) {
-        query = query.not("problema", "ilike", `${t}%`);
-      }
+      // Pedidos do site (Outros, CID…) + personalizado "ATESTADO MÉDICO" / "ATESTADO DE PISCINA".
+      // Exclui declaração, receita, exame, laudo, relatório, acompanhamento (mantendo problema IS NULL).
+      const filtros = TIPOS_DOC_OUTROS.map((t) => `problema.not.ilike."${t}%"`).join(",");
+      query = query.or(`problema.is.null,and(${filtros})`);
     } else if (data.tipoDocumento === "__site__") {
-      for (const t of TIPOS_DOC_FILTRO) {
-        query = query.not("problema", "ilike", `${t}%`);
-      }
+      const filtros = TIPOS_DOC_FILTRO.map((t) => `problema.not.ilike."${t}%"`).join(",");
+      query = query.or(`problema.is.null,and(${filtros})`);
+    } else if (data.tipoDocumento === "DECLARAÇÃO DE COMPARECIMENTO") {
+      // Inclui Declaração de Comparecimento, Declaração Médica e Declaração de Acompanhamento.
+      query = query.ilike("problema", "DECLARAÇÃO%");
+    } else if (data.tipoDocumento === "ATESTADO DE ACOMPANHAMENTO") {
+      // Inclui tanto Atestado de Acompanhamento quanto Declaração de Acompanhamento.
+      query = query.ilike("problema", "%ACOMPANHAMENTO%");
     } else if (data.tipoDocumento) {
       query = query.ilike("problema", `${data.tipoDocumento}%`);
     }
@@ -380,7 +417,7 @@ export const salvarAtestado = createServerFn({ method: "POST" })
   .inputValidator((input: { id: string; campos: Record<string, unknown> }) => input)
   .handler(async ({ data, context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
-    const escopo = await codigoEscopoOperador(papeis, context.claims, context.userId);
+    const escopo = await codigosEscopoOperador(papeis, context.claims, context.userId);
     await garantirAtestadoDoEscopo(data.id, escopo);
     const permitidos = [
       "paciente_nome",
@@ -431,7 +468,7 @@ export const definirStatus = createServerFn({ method: "POST" })
   .inputValidator((input: { id: string; status: string }) => input)
   .handler(async ({ data, context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
-    const escopo = await codigoEscopoOperador(papeis, context.claims, context.userId);
+    const escopo = await codigosEscopoOperador(papeis, context.claims, context.userId);
     await garantirAtestadoDoEscopo(data.id, escopo);
     const validos = ["pendente", "validado", "recusado", "cancelado"];
     if (!validos.includes(data.status)) throw new Error("Status inválido.");
@@ -500,7 +537,7 @@ export const marcarConferido = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
-    const escopo = await codigoEscopoOperador(papeis, context.claims, context.userId);
+    const escopo = await codigosEscopoOperador(papeis, context.claims, context.userId);
     await garantirAtestadoDoEscopo(data.id, escopo);
     const supabase = await clienteAdmin();
     const campos = {
@@ -527,7 +564,7 @@ export const excluirAtestado = createServerFn({ method: "POST" })
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
-    const escopo = await codigoEscopoOperador(papeis, context.claims, context.userId);
+    const escopo = await codigosEscopoOperador(papeis, context.claims, context.userId);
     await garantirAtestadoDoEscopo(data.id, escopo);
     const supabase = await clienteAdmin();
     const { error } = await supabase.from("atestados").delete().eq("id", data.id);
@@ -557,7 +594,7 @@ export const excluirAtestadosLote = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     if (!data.ids.length) throw new Error("Nenhum documento selecionado.");
     const papeis = await exigirEquipe(context.supabase, context.userId);
-    const escopo = await codigoEscopoOperador(papeis, context.claims, context.userId);
+    const escopo = await codigosEscopoOperador(papeis, context.claims, context.userId);
     const supabase = await clienteAdmin();
     let apagados = 0;
     for (const id of data.ids) {
@@ -613,14 +650,20 @@ export const resumoAtestados = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
-    const escopo = await codigoEscopoOperador(papeis, context.claims, context.userId);
+    const escopos = await codigosEscopoOperador(papeis, context.claims, context.userId);
     const supabase = await clienteAdmin();
     const { inicioIso, fimIso, dia } = intervaloDiaBrasil();
     let qResumo = supabase
       .from("atestados")
       .select("status,valor,dias,conferido,created_at,validado_em,pagamento_status")
       .or(`created_at.gte.${inicioIso},validado_em.gte.${inicioIso}`);
-    if (escopo) qResumo = qResumo.ilike("operador_codigo", escopo);
+    if (escopos) {
+      if (escopos.length === 1) {
+        qResumo = qResumo.ilike("operador_codigo", escopos[0]!);
+      } else {
+        qResumo = qResumo.in("operador_codigo", escopos);
+      }
+    }
     const [{ data }, { data: precos }] = await Promise.all([
       qResumo,
       supabase.from("precos_dias").select("dias,preco"),

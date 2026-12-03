@@ -623,7 +623,7 @@ function Painel({
   useEffect(() => {
     void carregar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pagina, filtro, tipoDocumento]);
+  }, [pagina, filtro, tipoDocumento, aba]);
 
   // Atualização automática: realtime + polling + retorno de foco
   useEffect(() => {

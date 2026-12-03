@@ -37,16 +37,15 @@ export async function exigirSessao2fa(userId: string) {
 }
 
 /**
- * Escopo de documentos: admin vê tudo (null);
- * operador puro só o próprio código (ex.: Esther → só os que ela criou).
- * Nunca lança: sem vínculo devolve sentinela que não casa com nenhum doc
- * (lista vazia em vez de derrubar o painel).
+ * Todos os códigos de operador vinculados ao e-mail do usuário logado.
+ * Admin vê tudo (null). Se houver mais de um registro em `operadores` com o mesmo
+ * e-mail, retorna todos os códigos para nenhum documento sumir do histórico.
  */
-export async function codigoEscopoOperador(
+export async function codigosEscopoOperador(
   papeis: string[],
   claims: unknown,
   userId?: string,
-): Promise<string | null> {
+): Promise<string[] | null> {
   if (papeis.includes("admin")) return null;
   let email = String((claims as { email?: string } | null)?.email ?? "")
     .trim()
@@ -59,22 +58,51 @@ export async function codigoEscopoOperador(
       .trim()
       .toLowerCase();
   }
-  if (!email) return "__sem_email__";
+  if (!email) return ["__sem_email__"];
   const { data } = await admin
     .from("operadores")
     .select("codigo")
     .ilike("email", email)
-    .maybeSingle();
-  const codigo = String((data as { codigo?: string } | null)?.codigo ?? "")
-    .trim()
-    .toLowerCase();
-  if (!codigo) return "__sem_operador__";
-  return codigo;
+    .order("created_at", { ascending: true });
+  const codigos = [
+    ...new Set(
+      ((data ?? []) as { codigo?: string | null }[]).flatMap((r) => {
+        const bruto = String(r.codigo ?? "").trim();
+        if (!bruto) return [];
+        const lower = bruto.toLowerCase();
+        return lower === bruto ? [lower] : [lower, bruto];
+      }),
+    ),
+  ];
+  if (!codigos.length) return ["__sem_operador__"];
+  return codigos;
+}
+
+/**
+ * Escopo de documentos: admin vê tudo (null);
+ * operador puro só o próprio código (ex.: Esther → só os que ela criou).
+ * Nunca lança: sem vínculo devolve sentinela que não casa com nenhum doc
+ * (lista vazia em vez de derrubar o painel).
+ */
+export async function codigoEscopoOperador(
+  papeis: string[],
+  claims: unknown,
+  userId?: string,
+): Promise<string | null> {
+  const codigos = await codigosEscopoOperador(papeis, claims, userId);
+  if (!codigos) return null;
+  return codigos[0] ?? "__sem_operador__";
 }
 
 /** Impede operador de editar/validar/prévia de documento de outro. */
-export async function garantirAtestadoDoEscopo(atestadoId: string, codigoOperador: string | null) {
+export async function garantirAtestadoDoEscopo(
+  atestadoId: string,
+  codigoOperador: string | string[] | null,
+) {
   if (!codigoOperador) return;
+  const permitidos = (Array.isArray(codigoOperador) ? codigoOperador : [codigoOperador])
+    .map((c) => c.trim().toLowerCase())
+    .filter(Boolean);
   const admin = await clienteAdmin();
   const { data } = await admin
     .from("atestados")
@@ -85,7 +113,7 @@ export async function garantirAtestadoDoEscopo(atestadoId: string, codigoOperado
   const dono = String((data as { operador_codigo?: string | null }).operador_codigo ?? "")
     .trim()
     .toLowerCase();
-  if (dono !== codigoOperador) {
+  if (!permitidos.includes(dono)) {
     throw new Error("Este documento pertence a outro operador.");
   }
 }

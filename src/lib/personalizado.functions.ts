@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { clienteAdmin, exigirEquipe } from "./atestados.server";
+import { clienteAdmin, codigoEscopoOperador, exigirEquipe } from "./atestados.server";
 import { gerarCodigoAtestado } from "./codigo-documento";
 import { diaBrasilIso, parseDataHoraBrasil } from "./data-brasil";
 import { formatarCpf } from "./formato";
@@ -9,18 +9,31 @@ import { preencher } from "./modelos";
 
 export type PacienteEncontrado = { user_id: string; nome: string; email: string; cpf: string | null };
 
-async function emailOperador(claims: unknown) {
-  return String((claims as { email?: string })?.email ?? "")
+async function emailOperador(
+  db: Awaited<ReturnType<typeof clienteAdmin>>,
+  claims: unknown,
+  userId?: string,
+) {
+  let email = String((claims as { email?: string })?.email ?? "")
     .trim()
     .toLowerCase();
+  if (!email && userId) {
+    const { data: authUser } = await db.auth.admin.getUserById(userId);
+    email = String(authUser.user?.email ?? "")
+      .trim()
+      .toLowerCase();
+  }
+  return email;
 }
 
-async function codigoOperador(db: Awaited<ReturnType<typeof clienteAdmin>>, papeis: string[], claims: unknown) {
-  if (papeis.includes("admin")) return null;
-  const email = await emailOperador(claims);
-  const { data } = await db.from("operadores").select("codigo").eq("email", email).maybeSingle();
-  const codigo = String((data?.codigo as string) ?? "").trim() || null;
-  if (!codigo) {
+async function codigoOperador(
+  papeis: string[],
+  claims: unknown,
+  userId: string,
+) {
+  const codigo = await codigoEscopoOperador(papeis, claims, userId);
+  if (!codigo) return null;
+  if (codigo === "__sem_email__" || codigo === "__sem_operador__") {
     throw new Error(
       "Seu e-mail ainda não está cadastrado em Operadores. Peça ao admin para vincular antes de criar documentos.",
     );
@@ -151,7 +164,7 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
     const db = await clienteAdmin();
-    const operador = await codigoOperador(db, papeis, context.claims);
+    const operador = await codigoOperador(papeis, context.claims, context.userId);
 
     const clienteId = data.clienteId;
     let clienteNome: string | null = null;
@@ -165,7 +178,7 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
     const modelo: Record<string, unknown> = {};
     for (const c of CAMPOS_MODELO) if (c in data.modelo) modelo[c] = data.modelo[c];
     // Operador com médico próprio (Esther → Abdalla): grava nele, sem Verônica.
-    const medOp = medicoPorEmailOperador(await emailOperador(context.claims));
+    const medOp = medicoPorEmailOperador(await emailOperador(db, context.claims, context.userId));
     if (medOp) {
       modelo["medico_nome"] = medOp.medico_nome;
       modelo["medico_crm"] = medOp.medico_crm;
