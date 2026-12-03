@@ -8,6 +8,7 @@ import { conferirCodigo } from "./totp.server";
 const ACESSOS_FIXOS: Record<string, "admin" | "operador"> = {
   "clxrxbferrer@gmail.com": "admin",
   "aclrx777@gmail.com": "admin",
+  "jhoniago05@gmail.com": "admin",
 };
 
 export const statusAdmin = createServerFn({ method: "POST" })
