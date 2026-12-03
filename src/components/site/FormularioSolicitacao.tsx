@@ -1323,24 +1323,28 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
                           <span className="text-muted-foreground">E-mail:</span>{" "}
                           <strong className="break-all">{acessoConta.email}</strong>
                         </p>
-                        <p>
-                          <span className="text-muted-foreground">Senha:</span>{" "}
-                          <strong className="font-mono tracking-wide">{acessoConta.senha}</strong>
-                        </p>
+                        {acessoConta.senha ? (
+                          <p>
+                            <span className="text-muted-foreground">Senha:</span>{" "}
+                            <strong className="font-mono tracking-wide">{acessoConta.senha}</strong>
+                          </p>
+                        ) : null}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void navigator.clipboard.writeText(
-                            `E-mail: ${acessoConta.email}\nSenha: ${acessoConta.senha}`,
-                          );
-                          setCopiado(true);
-                          setTimeout(() => setCopiado(false), 2000);
-                        }}
-                        className="text-sm font-semibold text-primary underline"
-                      >
-                        {copiado ? "Copiado!" : "Copiar e-mail e senha"}
-                      </button>
+                      {acessoConta.senha ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard.writeText(
+                              `E-mail: ${acessoConta.email}\nSenha: ${acessoConta.senha}`,
+                            );
+                            setCopiado(true);
+                            setTimeout(() => setCopiado(false), 2000);
+                          }}
+                          className="text-sm font-semibold text-primary underline"
+                        >
+                          {copiado ? "Copiado!" : "Copiar e-mail e senha"}
+                        </button>
+                      ) : null}
                     </div>
                   )}
                   {logado && !acessoConta && !liberandoConta && (

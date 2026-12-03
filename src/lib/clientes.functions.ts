@@ -362,11 +362,32 @@ export const vincularAtestado = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     const supabase = await clienteAdmin();
-    await supabase
+    const { data: pedido } = await supabase
       .from("atestados")
-      .update({ cliente_id: context.userId } as never)
+      .select("id,email,cliente_id")
       .eq("codigo", data.codigo)
-      .is("cliente_id", null);
+      .maybeSingle();
+    const p = pedido as { id: string; email: string | null; cliente_id: string | null } | null;
+    if (!p) return { ok: false };
+    if (!p.cliente_id) {
+      // Só vincula se o e-mail do pedido bater com o da conta logada (ou se o pedido não tiver e-mail).
+      const emailPedido = String(p.email ?? "").trim().toLowerCase();
+      let emailConta = String((context.claims as { email?: string } | null)?.email ?? "")
+        .trim()
+        .toLowerCase();
+      if (!emailConta) {
+        const { data: u } = await supabase.auth.admin.getUserById(context.userId);
+        emailConta = String(u.user?.email ?? "").trim().toLowerCase();
+      }
+      if (emailPedido && emailConta && emailPedido !== emailConta) {
+        return { ok: false };
+      }
+      await supabase
+        .from("atestados")
+        .update({ cliente_id: context.userId } as never)
+        .eq("id", p.id)
+        .is("cliente_id", null);
+    }
     // Copia os dados preenchidos no pedido para a conta e para o nome da conversa,
     // assim o painel mostra o nome real do paciente ao lado da conta.
     const { data: at } = await supabase
@@ -434,14 +455,34 @@ export const aplicarCredito = createServerFn({ method: "POST" })
     const desconto2 = Math.floor(desconto * 100) / 100;
     if (desconto2 <= 0) return { desconto: 0, valor: Number(a.valor) };
     const novoValor = Math.round((Number(a.valor) - desconto2) * 100) / 100;
-    await supabase
-      .from("clientes")
-      .update({ saldo: Math.round((saldo - desconto2) * 100) / 100 } as never)
-      .eq("user_id", context.userId);
-    await supabase
+    // Trava primeiro no pedido (credito_usado = 0 e sem pagamento_id) para evitar aplicação dupla concorrente.
+    const { data: travado } = await supabase
       .from("atestados")
       .update({ valor: novoValor, credito_usado: desconto2 } as never)
-      .eq("id", a.id);
+      .eq("id", a.id)
+      .eq("credito_usado", 0)
+      .is("pagamento_id", null)
+      .select("id")
+      .maybeSingle();
+    if (!travado) {
+      return { desconto: Number(a.credito_usado), valor: Number(a.valor) };
+    }
+    const { data: debitado } = await supabase
+      .from("clientes")
+      .update({ saldo: Math.round((saldo - desconto2) * 100) / 100 } as never)
+      .eq("user_id", context.userId)
+      .eq("saldo", saldo)
+      .gte("saldo", desconto2)
+      .select("saldo")
+      .maybeSingle();
+    if (!debitado) {
+      // Estorna o desconto no pedido se o saldo mudou em paralelo.
+      await supabase
+        .from("atestados")
+        .update({ valor: Number(a.valor), credito_usado: 0 } as never)
+        .eq("id", a.id);
+      throw new Error("Seu saldo foi alterado. Recarregue e tente novamente.");
+    }
     return { desconto: desconto2, valor: novoValor };
   });
 

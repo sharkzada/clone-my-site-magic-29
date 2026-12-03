@@ -13,6 +13,41 @@ import {
   promoverCodigoAtestado,
 } from "./codigo-documento";
 import { cpfValido } from "./formato";
+import { ADICIONAIS_PADRAO, PRECOS_PADRAO } from "./site-config";
+
+/** Calcula o valor oficial no servidor (ignora valor enviado pelo navegador). */
+async function calcularValorServidor(
+  supabase: Awaited<ReturnType<typeof clienteAdmin>>,
+  dias: number,
+  extras: string[],
+): Promise<number> {
+  const [{ data: precosDb }, { data: adicionaisDb }] = await Promise.all([
+    supabase.from("precos_dias").select("dias,preco").eq("visivel", true),
+    supabase.from("adicionais").select("chave,preco").eq("visivel", true),
+  ]);
+  const listaPrecos = (precosDb ?? []).length
+    ? (precosDb as { dias: number; preco: number }[]).map((p) => ({
+        dias: Number(p.dias),
+        preco: Number(p.preco),
+      }))
+    : PRECOS_PADRAO.map((p) => ({ dias: p.dias, preco: p.preco }));
+  const base = listaPrecos.find((o) => o.dias === dias)?.preco ?? 39.9;
+
+  const listaAdicionais = (adicionaisDb ?? []).length
+    ? (adicionaisDb as { chave: string; preco: number }[])
+        .filter((a) => a.chave !== "cid" && a.chave !== "qr")
+        .map((a) => ({ chave: a.chave, preco: Number(a.preco) }))
+    : ADICIONAIS_PADRAO.filter((a) => a.chave !== "cid" && a.chave !== "qr").map((a) => ({
+        chave: a.chave,
+        preco: a.preco,
+      }));
+  const extrasUnicos = [...new Set(extras.filter((e) => e !== "cid" && e !== "qr"))];
+  const somaExtras = extrasUnicos.reduce(
+    (acc, ch) => acc + (listaAdicionais.find((a) => a.chave === ch)?.preco ?? 0),
+    0,
+  );
+  return Math.round((base + somaExtras) * 100) / 100;
+}
 
 type ModeloLinha = Database["public"]["Tables"]["modelos_atestado"]["Row"];
 
@@ -89,7 +124,9 @@ export const criarAtestado = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     const supabase = await clienteAdmin();
-    const registro = { ...data } as Record<string, unknown>;
+    // Preço sempre calculado no servidor — impede manipulação de valor no navegador.
+    const valorOficial = await calcularValorServidor(supabase, data.dias, data.extras);
+    const registro = { ...data, valor: valorOficial } as Record<string, unknown>;
     // Pedidos vindos de um link de operador do RJ usam as matrizes da região.
     if (data.regiao === "RJ" && !data.modelo_id) {
       const { data: modelos } = await supabase
@@ -161,18 +198,22 @@ export const atualizarSolicitacao = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     if (!data.codigo) throw new Error("Código inválido.");
     const supabase = await clienteAdmin();
+    // Recalcula o preço no servidor e só permite alterar antes de gerar/confirmar Pix.
+    const valorOficial = await calcularValorServidor(supabase, data.dias, data.extras);
     const { error } = await supabase
       .from("atestados")
       .update({
         extras: data.extras,
-        valor: data.valor,
+        valor: valorOficial,
         cid: data.cid || null,
         dias: data.dias,
       } as never)
       .eq("codigo", data.codigo)
-      .eq("status", "pendente");
+      .eq("status", "pendente")
+      .is("pagamento_id", null)
+      .in("pagamento_status", ["nao_iniciado", "aguardando"]);
     if (error) throw new Error("Não foi possível atualizar a solicitação.");
-    return { ok: true };
+    return { ok: true, valor: valorOficial };
   });
 
 // Marca o pedido como aguardando pagamento assim que o cliente clica em "Pagar agora",

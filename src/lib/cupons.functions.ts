@@ -330,7 +330,8 @@ export const aplicarCupomPedido = createServerFn({ method: "POST" })
       throw new Error("Nenhum desconto na conta. Resgate um cupom em Minha conta → Cupons.");
     }
 
-    const tabela = ehCodigoEncaminhamento(data.pedidoCodigo) ? "encaminhamentos" : "atestados";
+    const ehEnc = ehCodigoEncaminhamento(data.pedidoCodigo);
+    const tabela = ehEnc ? "encaminhamentos" : "atestados";
 
     const { data: jaNoPedido } = await supabase
       .from("cupons_resgates")
@@ -342,7 +343,11 @@ export const aplicarCupomPedido = createServerFn({ method: "POST" })
 
     const { data: ped, error: pedErr } = await supabase
       .from(tabela)
-      .select("id,valor,cliente_id,pagamento_id,pagamento_status")
+      .select(
+        ehEnc
+          ? "id,valor,cliente_id,pagamento_id,pagamento_status"
+          : "id,valor,cliente_id,pagamento_id,pagamento_status,extras",
+      )
       .eq("codigo", data.pedidoCodigo)
       .maybeSingle();
     if (pedErr) throw new Error(pedErr.message);
@@ -352,10 +357,15 @@ export const aplicarCupomPedido = createServerFn({ method: "POST" })
       cliente_id: string | null;
       pagamento_id: string | null;
       pagamento_status: string;
+      extras?: string[] | null;
     } | null;
     if (!p || p.cliente_id !== context.userId) throw new Error("Pedido não encontrado.");
     if (p.pagamento_id || p.pagamento_status === "pago") {
       throw new Error("Este pedido já tem pagamento — cupom não pode ser aplicado.");
+    }
+    const extrasAtuais = Array.isArray(p.extras) ? p.extras : [];
+    if (!ehEnc && extrasAtuais.includes("cupom_aplicado")) {
+      throw new Error("Este pedido já tem cupom aplicado.");
     }
 
     const valorAtual = Number(p.valor);
@@ -364,6 +374,21 @@ export const aplicarCupomPedido = createServerFn({ method: "POST" })
     const desconto2 = Math.min(desconto, Math.max(0, valorAtual - 1));
     if (desconto2 <= 0) throw new Error("Desconto inválido.");
     const novoValor = Math.round((valorAtual - desconto2) * 100) / 100;
+
+    // Atualiza o pedido com trava otimista no valor atual (impede reaplicação concorrente).
+    const updatePayload = ehEnc
+      ? { valor: novoValor }
+      : { valor: novoValor, extras: [...extrasAtuais, "cupom_aplicado"] };
+    const { data: atualizado, error: upPed } = await supabase
+      .from(tabela)
+      .update(updatePayload as never)
+      .eq("id", p.id)
+      .eq("valor", valorAtual)
+      .is("pagamento_id", null)
+      .select("id")
+      .maybeSingle();
+    if (upPed) throw new Error(upPed.message);
+    if (!atualizado) throw new Error("Este pedido já foi atualizado. Recarregue a página.");
 
     // Auditoria: marca o resgate mais recente deste usuário neste pedido.
     const { data: reg } = await supabase
@@ -384,12 +409,6 @@ export const aplicarCupomPedido = createServerFn({ method: "POST" })
         .eq("id", (reg as { id: string }).id)
         .is("pedido_codigo", null);
     }
-
-    const { error: upPed } = await supabase
-      .from(tabela)
-      .update({ valor: novoValor } as never)
-      .eq("id", p.id);
-    if (upPed) throw new Error(upPed.message);
 
     return {
       desconto: desconto2,

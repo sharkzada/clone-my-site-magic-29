@@ -139,6 +139,7 @@ export const statusAdmin = createServerFn({ method: "POST" })
         { onConflict: "user_id" },
       );
     } else if (papeis.length) {
+      await garantirOperadorPerfil();
       await supabase.from("acessos_pendentes").delete().eq("user_id", context.userId);
     }
 

@@ -114,7 +114,6 @@ export function AtestadoPersonalizadoPainel({
     /** Endereço do hospital/consultório no documento (opcional). */
     enderecoHospital: "",
   });
-  const ehAcompanhamento = /acompanh/i.test(modelo.titulo || tituloPrincipal);
   const [valor, setValor] = useState("");
   const [pago, setPago] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -123,6 +122,7 @@ export function AtestadoPersonalizadoPainel({
   const [tituloPrincipal, setTituloPrincipal] = useState<string>(
     tituloInicial?.trim() || "ATESTADO MÉDICO",
   );
+  const ehAcompanhamento = /acompanh/i.test(modelo.titulo || tituloPrincipal);
   const [adicionais, setAdicionais] = useState<string[]>([]);
   const [novoAdicional, setNovoAdicional] = useState("");
   const inputLogo = useRef<HTMLInputElement>(null);

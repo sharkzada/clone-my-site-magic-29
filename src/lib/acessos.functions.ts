@@ -106,10 +106,19 @@ export const criarAcesso = createServerFn({ method: "POST" })
       .upsert({ email: data.email, papel: data.papel } as never, { onConflict: "email" });
     if (error) throw new Error("Não foi possível salvar o acesso.");
 
-    // Se a conta já existe, o papel entra imediatamente.
+    // Se a conta já existe, o papel entra imediatamente (pagina até achar em bases grandes).
     let liberadoAgora = false;
-    const { data: lista } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    const usuario = lista?.users?.find((u) => (u.email ?? "").toLowerCase() === data.email);
+    let usuario: { id: string; email?: string | null; user_metadata?: Record<string, unknown> } | undefined;
+    for (let page = 1; page <= 10; page++) {
+      const { data: lista, error: errLista } = await supabase.auth.admin.listUsers({ page, perPage: 200 });
+      if (errLista) break;
+      const achado = (lista?.users ?? []).find((u) => (u.email ?? "").toLowerCase() === data.email);
+      if (achado) {
+        usuario = achado;
+        break;
+      }
+      if ((lista?.users?.length ?? 0) < 200) break;
+    }
     if (usuario) {
       const desejados =
         data.papel === "admin" ? (["admin", "operador"] as const) : (["operador"] as const);

@@ -82,21 +82,32 @@ export const liberarContaAposPagamento = createServerFn({ method: "POST" })
       userId = criado.user.id;
       contaNova = true;
     } else {
-      const { error: errUp } = await supabase.auth.admin.updateUserById(userId, {
-        password: senha,
-        email_confirm: true,
-        user_metadata: { full_name: nome, name: nome },
-      });
-      if (errUp) throw new Error(errUp.message || "Não foi possível atualizar a senha.");
+      // Nunca redefine senha de conta já existente nem vincula contas da equipe (evita tomada de conta).
+      const { data: papeis } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", userId);
+      if ((papeis ?? []).length > 0) {
+        return {
+          email,
+          senha: "",
+          contaNova: false,
+          mensagem:
+            "Este e-mail já possui conta cadastrada. Faça login normalmente na sua conta para acessar o histórico.",
+        };
+      }
     }
 
-    await supabase.from("atestados").update({ cliente_id: userId }).eq("id", at.id);
+    if (!at.cliente_id) {
+      await supabase.from("atestados").update({ cliente_id: userId }).eq("id", at.id).is("cliente_id", null);
+    }
 
     return {
       email,
-      senha,
+      senha: contaNova ? senha : "",
       contaNova,
-      mensagem:
-        "Para adquirir seu atestado médico, basta entrar em sua conta com o e-mail e esta senha. Ao entrar, você será direcionado ao histórico de atestados para visualizar e baixar o PDF.",
+      mensagem: contaNova
+        ? "Para adquirir seu atestado médico, basta entrar em sua conta com o e-mail e esta senha. Ao entrar, você será direcionado ao histórico de atestados para visualizar e baixar o PDF."
+        : "Você já possui uma conta cadastrada com este e-mail. Entre com sua senha atual (ou use 'Esqueci minha senha' na tela de login) para acessar o histórico e baixar o PDF.",
     };
   });
