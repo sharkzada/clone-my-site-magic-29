@@ -78,6 +78,12 @@ type NovoAtestado = {
   modelo_id?: string | null;
   operador_codigo?: string | null;
   regiao?: string;
+  medico_nome?: string;
+  medico_crm?: string;
+  medico_uf?: string;
+  texto_corpo?: string;
+  texto_local?: string;
+  nota_rodape?: string;
 };
 
 
@@ -123,13 +129,20 @@ export const criarAtestado = createServerFn({ method: "POST" })
       modelo_id: limpo(input.modelo_id ?? undefined, 40) ?? null,
       operador_codigo: limpo(input.operador_codigo ?? undefined, 24)?.toLowerCase() ?? null,
       regiao: (limpo(input.regiao, 2) ?? "SP").toUpperCase(),
+      medico_nome: limpo(input.medico_nome, 120) ?? null,
+      medico_crm: limpo(input.medico_crm, 30) ?? null,
+      medico_uf: limpo(input.medico_uf, 2)?.toUpperCase() ?? null,
+      texto_corpo: limpo(input.texto_corpo, 4000) ?? null,
+      texto_local: typeof input.texto_local === "string" ? input.texto_local.slice(0, 500) : undefined,
+      nota_rodape: typeof input.nota_rodape === "string" ? input.nota_rodape.slice(0, 2000) : undefined,
     };
   })
   .handler(async ({ data }) => {
     const supabase = await clienteAdmin();
     // Preço sempre calculado no servidor — impede manipulação de valor no navegador.
     const valorOficial = await calcularValorServidor(supabase, data.dias, data.extras);
-    const registro = { ...data, valor: valorOficial } as Record<string, unknown>;
+    const { texto_local: textoLocalIn, nota_rodape: notaRodapeIn, ...dadosAtestado } = data;
+    const registro = { ...dadosAtestado, valor: valorOficial } as Record<string, unknown>;
     // Se um operador logado criar pelo painel (Novo atestado / RJ / Modelos) sem informar operador_codigo,
     // vincula automaticamente ao código dele para aparecer no próprio histórico.
     if (!registro["operador_codigo"]) {
@@ -175,6 +188,39 @@ export const criarAtestado = createServerFn({ method: "POST" })
       registro["medico_nome"] = MEDICO_PADRAO.medico_nome;
       registro["medico_crm"] = MEDICO_PADRAO.medico_crm;
       registro["medico_uf"] = MEDICO_PADRAO.medico_uf;
+    }
+    // Matriz própria quando veio texto/rodapé do painel (igual personalizado).
+    const querModelo =
+      !registro["modelo_id"] &&
+      (registro["texto_corpo"] ||
+        typeof textoLocalIn === "string" ||
+        typeof notaRodapeIn === "string");
+    if (querModelo) {
+      const { MODELO_PADRAO } = await import("./modelos");
+      const { data: novoModelo, error: eModelo } = await supabase
+        .from("modelos_atestado")
+        .insert({
+          nome: `Painel · ${String(registro["paciente_nome"] ?? "").slice(0, 60)}`,
+          padrao: false,
+          visivel: false,
+          ordem: 999,
+          titulo: String(registro["problema"] ?? "ATESTADO MÉDICO").slice(0, 80) || "ATESTADO MÉDICO",
+          texto_corpo: String(registro["texto_corpo"] ?? MODELO_PADRAO.texto_corpo).slice(0, 4000),
+          texto_local:
+            typeof textoLocalIn === "string"
+              ? textoLocalIn
+              : MODELO_PADRAO.texto_local,
+          nota_rodape:
+            typeof notaRodapeIn === "string" ? notaRodapeIn : MODELO_PADRAO.nota_rodape,
+          hospital_nome: String(registro["hospital"] ?? "").slice(0, 120),
+          medico_nome: String(registro["medico_nome"] ?? "").slice(0, 120),
+          medico_crm: String(registro["medico_crm"] ?? "").slice(0, 30),
+          medico_uf: String(registro["medico_uf"] ?? "").slice(0, 2),
+        } as never)
+        .select("id")
+        .single();
+      if (eModelo) throw new Error("Não foi possível salvar o modelo do documento.");
+      registro["modelo_id"] = novoModelo.id;
     }
     let codigo = gerarCodigoAtestado();
     for (let i = 0; i < 5; i++) {

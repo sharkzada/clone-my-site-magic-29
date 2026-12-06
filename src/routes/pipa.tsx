@@ -1534,6 +1534,8 @@ function NovoAtestado({ onCriado }: { onCriado: () => void }) {
     telefone: "",
     cpf: "",
     email: "",
+    nascimento: "",
+    endereco: "",
     cidade: "",
     estado: "SP",
     hospital: "",
@@ -1543,12 +1545,18 @@ function NovoAtestado({ onCriado }: { onCriado: () => void }) {
     emitido_em: paraInputDataHora(new Date().toISOString()),
     dias: "1",
     valor: "0",
+    medico_nome: MODELO_PADRAO.medico_nome,
+    medico_crm: MODELO_PADRAO.medico_crm,
+    medico_uf: MODELO_PADRAO.medico_uf,
+    texto_corpo: MODELO_PADRAO.texto_corpo,
+    texto_local: MODELO_PADRAO.texto_local,
+    nota_rodape: MODELO_PADRAO.nota_rodape,
   });
   const [msg, setMsg] = useState("");
   const [salvando, setSalvando] = useState(false);
 
-  const campo = (chave: string, rotulo: string, tipo = "text") => (
-    <label key={chave} className="block text-xs font-semibold">
+  const campo = (chave: string, rotulo: string, tipo = "text", span?: boolean) => (
+    <label key={chave} className={`block text-xs font-semibold${span ? " sm:col-span-2" : ""}`}>
       {rotulo}
       <input
         type={tipo}
@@ -1583,6 +1591,8 @@ function NovoAtestado({ onCriado }: { onCriado: () => void }) {
           telefone: form["telefone"] ?? "",
           cpf: form["cpf"] ?? "",
           email: form["email"] ?? "",
+          nascimento: form["nascimento"] ?? "",
+          endereco: form["endereco"] ?? "",
           cidade: form["cidade"] ?? "",
           estado: form["estado"] ?? "",
           hospital: form["hospital"] ?? "",
@@ -1592,6 +1602,12 @@ function NovoAtestado({ onCriado }: { onCriado: () => void }) {
           emitido_em: form["emitido_em"] ?? "",
           dias: Number(form["dias"]) || 1,
           valor: Number(form["valor"]) || 0,
+          medico_nome: form["medico_nome"] ?? "",
+          medico_crm: form["medico_crm"] ?? "",
+          medico_uf: form["medico_uf"] ?? "",
+          texto_corpo: form["texto_corpo"] ?? "",
+          texto_local: form["texto_local"] ?? "",
+          nota_rodape: form["nota_rodape"] ?? "",
         },
       });
       onCriado();
@@ -1609,6 +1625,17 @@ function NovoAtestado({ onCriado }: { onCriado: () => void }) {
         {campo("telefone", "Telefone *")}
         {campo("cpf", "CPF")}
         {campo("email", "E-mail", "email")}
+        {campo("nascimento", "Nascimento", "date")}
+        <label className="block text-xs font-semibold sm:col-span-2">
+          Endereço do hospital
+          <span className="ml-1 font-normal text-muted-foreground">(opcional — aparece no documento)</span>
+          <input
+            value={form["endereco"] ?? ""}
+            onChange={(e) => setForm((f) => ({ ...f, endereco: e.target.value }))}
+            placeholder="Ex.: Rua Maestro Cardim, 407 – Bela Vista, São Paulo – SP"
+            className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+          />
+        </label>
         <label className="block text-xs font-semibold">
           UF
           <CampoUf
@@ -1627,8 +1654,17 @@ function NovoAtestado({ onCriado }: { onCriado: () => void }) {
         <label className="block text-xs font-semibold">
           Instituição
           <select
-            value={form["hospital"] ?? ""}
-            onChange={(e) => setForm((f) => ({ ...f, hospital: e.target.value }))}
+            value={
+              form["hospital"] && !HOSPITAIS.some((h) => h.nome === form["hospital"])
+                ? "__outro__"
+                : form["hospital"] ?? ""
+            }
+            onChange={(e) =>
+              setForm((f) => ({
+                ...f,
+                hospital: e.target.value === "__outro__" ? " " : e.target.value,
+              }))
+            }
             className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
           >
             <option value="">Não informado</option>
@@ -1637,9 +1673,19 @@ function NovoAtestado({ onCriado }: { onCriado: () => void }) {
                 {h.nome}
               </option>
             ))}
+            <option value="__outro__">Outra instituição…</option>
           </select>
+          {!!form["hospital"] && !HOSPITAIS.some((h) => h.nome === form["hospital"]) && (
+            <input
+              autoFocus
+              value={form["hospital"].trim()}
+              onChange={(e) => setForm((f) => ({ ...f, hospital: e.target.value }))}
+              placeholder="Nome da nova instituição"
+              className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+            />
+          )}
         </label>
-        {campo("problema", "Motivo/problema")}
+        {campo("problema", "Título / motivo")}
         <label className="block text-xs font-semibold">
           CID-10
           <CampoCid
@@ -1652,11 +1698,100 @@ function NovoAtestado({ onCriado }: { onCriado: () => void }) {
         {campo("emitido_em", "Emissão (data e horário)", "datetime-local")}
         {campo("dias", "Dias de afastamento", "number")}
         {campo("valor", "Valor (R$)", "number")}
+
+        <CampoMedicoPorUf
+          medicoNome={form["medico_nome"] ?? ""}
+          medicoCrm={form["medico_crm"] ?? ""}
+          medicoUf={form["medico_uf"] ?? ""}
+          onChange={(v) =>
+            setForm((f) => ({
+              ...f,
+              medico_nome: v.medico_nome,
+              medico_crm: v.medico_crm,
+              medico_uf: v.medico_uf,
+            }))
+          }
+        />
       </div>
+
+      <label className="block text-xs font-semibold">
+        <span className="flex items-center justify-between gap-3">
+          Texto do atestado
+          <button
+            type="button"
+            onClick={() => setForm((f) => ({ ...f, texto_corpo: MODELO_PADRAO.texto_corpo }))}
+            className="text-[11px] font-semibold text-primary underline"
+          >
+            Preencher com o texto padrão
+          </button>
+        </span>
+        <textarea
+          rows={4}
+          value={form["texto_corpo"] ?? ""}
+          onChange={(e) => setForm((f) => ({ ...f, texto_corpo: e.target.value }))}
+          className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+        />
+        <span className="mt-1 block text-[11px] font-normal text-muted-foreground">
+          Marcadores: {PLACEHOLDERS.map((p) => p.chave).join("")}
+        </span>
+      </label>
+
+      <label className="block text-xs font-semibold">
+        <span className="flex flex-wrap items-center justify-between gap-2">
+          Rodapé (local/data)
+          <span className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() =>
+                setForm((f) => ({
+                  ...f,
+                  texto_local: textoLocalPorTitulo(f["problema"] || "ATESTADO MÉDICO"),
+                }))
+              }
+              className="text-[11px] font-semibold text-primary underline"
+            >
+              Preencher padrão
+            </button>
+            <button
+              type="button"
+              onClick={() => setForm((f) => ({ ...f, texto_local: "", nota_rodape: "" }))}
+              className="text-[11px] font-semibold text-destructive underline"
+            >
+              Remover rodapé
+            </button>
+          </span>
+        </span>
+        <textarea
+          rows={2}
+          value={form["texto_local"] ?? ""}
+          onChange={(e) => setForm((f) => ({ ...f, texto_local: e.target.value }))}
+          placeholder="{cidade}{estado}, {data_extenso}."
+          className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+        />
+      </label>
+
+      <label className="block text-xs font-semibold">
+        <span className="flex items-center justify-between gap-3">
+          Nota do rodapé
+          <button
+            type="button"
+            onClick={() => setForm((f) => ({ ...f, nota_rodape: "" }))}
+            className="text-[11px] font-semibold text-destructive underline"
+          >
+            Remover nota
+          </button>
+        </span>
+        <textarea
+          rows={3}
+          value={form["nota_rodape"] ?? ""}
+          onChange={(e) => setForm((f) => ({ ...f, nota_rodape: e.target.value }))}
+          className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+        />
+      </label>
+
       {msg && <p className="text-xs text-destructive">{msg}</p>}
       <p className="text-[11px] text-muted-foreground">
-        O atestado é criado como pendente. Depois use Editar para preencher médico/CRM e Validar para
-        liberar o documento.
+        O atestado é criado como pendente. Use Validar para liberar o documento depois.
       </p>
       <button
         disabled={salvando}
