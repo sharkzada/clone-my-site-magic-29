@@ -153,7 +153,8 @@ export const listarEncaminhamentos = createServerFn({ method: "POST" })
       .select("*")
       .order("created_at", { ascending: false })
       .limit(200);
-    if (escopo) q = q.ilike("operador_codigo", escopo);
+    if (escopo && !escopo.startsWith("__")) q = q.ilike("operador_codigo", escopo);
+    else q = q.eq("operador_codigo", "__sem_operador__");
     const { data, error } = await q;
     if (error) throw new Error(error.message);
     return ((data ?? []) as Encaminhamento[]).map((e) => ({

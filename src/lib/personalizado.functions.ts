@@ -356,6 +356,8 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
     await registrarLog({
       evento: "atestado.personalizado",
       descricao: `Atestado personalizado ${codigo} (${tituloDoc}) para ${p.nome} (R$ ${valor.toFixed(2)}) — ${statusFinal}${clienteId ? "" : " · sem conta"}`,
+      ator_id: context.userId,
+      ator_email: (context.claims as { email?: string } | null)?.email ?? null,
       entidade: "atestados",
       entidade_id: codigo,
       meta: { operador, pago, valor, status: statusFinal, titulo: tituloDoc, semConta: !clienteId },
@@ -378,7 +380,7 @@ export const recriarPedidoAnaClara = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
     const db = await clienteAdmin();
-    const operador = await codigoOperador(db, papeis, context.claims);
+    const operador = await codigoOperador(papeis, context.claims, context.userId);
 
     const cpf = "20562929711";
     const cpfFmt = "205.629.297-11";

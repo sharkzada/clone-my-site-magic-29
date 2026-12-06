@@ -38,15 +38,15 @@ export async function exigirSessao2fa(userId: string) {
 
 /**
  * Todos os códigos de operador vinculados ao e-mail do usuário logado.
- * Admin vê tudo (null). Se houver mais de um registro em `operadores` com o mesmo
- * e-mail, retorna todos os códigos para nenhum documento sumir do histórico.
+ * Cada conta da equipe (admin ou operador) vê só os próprios documentos —
+ * se houver mais de um registro em `operadores` com o mesmo e-mail, retorna
+ * todos os códigos para nenhum documento sumir do histórico.
  */
 export async function codigosEscopoOperador(
-  papeis: string[],
+  _papeis: string[],
   claims: unknown,
   userId?: string,
-): Promise<string[] | null> {
-  if (papeis.includes("admin")) return null;
+): Promise<string[]> {
   let email = String((claims as { email?: string } | null)?.email ?? "")
     .trim()
     .toLowerCase();
@@ -79,8 +79,7 @@ export async function codigosEscopoOperador(
 }
 
 /**
- * Escopo de documentos: admin vê tudo (null);
- * operador puro só o próprio código (ex.: Esther → só os que ela criou).
+ * Escopo de documentos: cada conta só o próprio código (ex.: Jhoniago ≠ Ana Clara).
  * Nunca lança: sem vínculo devolve sentinela que não casa com nenhum doc
  * (lista vazia em vez de derrubar o painel).
  */
@@ -88,13 +87,12 @@ export async function codigoEscopoOperador(
   papeis: string[],
   claims: unknown,
   userId?: string,
-): Promise<string | null> {
+): Promise<string> {
   const codigos = await codigosEscopoOperador(papeis, claims, userId);
-  if (!codigos) return null;
   return codigos[0] ?? "__sem_operador__";
 }
 
-/** Impede operador de editar/validar/prévia de documento de outro. */
+/** Impede a equipe de editar/validar/prévia de documento de outra conta. */
 export async function garantirAtestadoDoEscopo(
   atestadoId: string,
   codigoOperador: string | string[] | null,

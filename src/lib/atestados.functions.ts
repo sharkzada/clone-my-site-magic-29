@@ -143,8 +143,7 @@ export const criarAtestado = createServerFn({ method: "POST" })
     const valorOficial = await calcularValorServidor(supabase, data.dias, data.extras);
     const { texto_local: textoLocalIn, nota_rodape: notaRodapeIn, ...dadosAtestado } = data;
     const registro = { ...dadosAtestado, valor: valorOficial } as Record<string, unknown>;
-    // Se um operador logado criar pelo painel (Novo atestado / RJ / Modelos) sem informar operador_codigo,
-    // vincula automaticamente ao código dele para aparecer no próprio histórico.
+    // Equipe logada (admin ou operador): vincula ao próprio código para o histórico ficar individual.
     if (!registro["operador_codigo"]) {
       try {
         const authHeader = getRequest()?.headers.get("authorization") ?? "";
@@ -153,7 +152,7 @@ export const criarAtestado = createServerFn({ method: "POST" })
           const { data: u } = await supabase.auth.getUser(token);
           if (u.user?.id) {
             const papeis = await papeisDoUsuario(supabase as never, u.user.id);
-            if (papeis.includes("operador") && !papeis.includes("admin")) {
+            if (papeis.includes("operador") || papeis.includes("admin")) {
               const cod = await codigoEscopoOperador(papeis, { email: u.user.email }, u.user.id);
               if (cod && !cod.startsWith("__")) {
                 registro["operador_codigo"] = cod;
@@ -413,6 +412,15 @@ export const listarAtestados = createServerFn({ method: "POST" })
     const papeis = await exigirEquipe(context.supabase, context.userId);
     const escopos = await codigosEscopoOperador(papeis, context.claims, context.userId);
     const supabase = await clienteAdmin();
+    // Documentos antigos criados por admin sem código: assume os que esta conta validou.
+    const meuCodigo = escopos.find((c) => !c.startsWith("__"));
+    if (meuCodigo) {
+      await supabase
+        .from("atestados")
+        .update({ operador_codigo: meuCodigo } as never)
+        .is("operador_codigo", null)
+        .eq("validado_por", context.userId);
+    }
     const porPagina = 20;
     const de = (data.pagina - 1) * porPagina;
     let query = supabase
@@ -420,13 +428,11 @@ export const listarAtestados = createServerFn({ method: "POST" })
       .select("*", { count: "exact" })
       .order("created_at", { ascending: false })
       .range(de, de + porPagina - 1);
-    // Operador: vê todos os documentos vinculados a qualquer código do seu e-mail.
-    if (escopos) {
-      if (escopos.length === 1) {
-        query = query.ilike("operador_codigo", escopos[0]!);
-      } else {
-        query = query.in("operador_codigo", escopos);
-      }
+    // Cada conta (admin/operador) só vê documentos do próprio código de operador.
+    if (escopos.length === 1) {
+      query = query.ilike("operador_codigo", escopos[0]!);
+    } else {
+      query = query.in("operador_codigo", escopos);
     }
     if (data.status) query = query.eq("status", data.status as never);
     if (data.conferido !== null) query = query.eq("conferido", data.conferido as never);
@@ -681,7 +687,7 @@ export const excluirAtestado = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Apaga vários documentos (admin: qualquer; operador: só os próprios). */
+/** Apaga vários documentos (só os do próprio escopo de operador). */
 export const excluirAtestadosLote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { ids: string[] }) => ({
@@ -756,12 +762,10 @@ export const resumoAtestados = createServerFn({ method: "POST" })
       .from("atestados")
       .select("status,valor,dias,conferido,created_at,validado_em,pagamento_status")
       .or(`created_at.gte.${inicioIso},validado_em.gte.${inicioIso}`);
-    if (escopos) {
-      if (escopos.length === 1) {
-        qResumo = qResumo.ilike("operador_codigo", escopos[0]!);
-      } else {
-        qResumo = qResumo.in("operador_codigo", escopos);
-      }
+    if (escopos.length === 1) {
+      qResumo = qResumo.ilike("operador_codigo", escopos[0]!);
+    } else {
+      qResumo = qResumo.in("operador_codigo", escopos);
     }
     const [{ data }, { data: precos }] = await Promise.all([
       qResumo,
