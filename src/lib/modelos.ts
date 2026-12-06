@@ -181,6 +181,15 @@ export function normalizarModelo(bruto: Partial<ModeloAtestado> | null | undefin
 
 const cachePorId = new Map<string, ModeloAtestado>();
 
+/** Invalida o cache de um modelo (após editar rodapé/texto no painel). */
+export function invalidarCacheModelo(id?: string | null) {
+  if (!id) {
+    cachePorId.clear();
+    return;
+  }
+  cachePorId.delete(id);
+}
+
 /**
  * Matriz oficial de cada hospital: mesmo corpo do documento padrão,
  * já com a logo e o nome da instituição escolhida no formulário.

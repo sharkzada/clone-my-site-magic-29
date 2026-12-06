@@ -101,7 +101,13 @@ import { AvisosCrmPainel } from "@/components/admin/AvisosCrmPainel";
 import { CuponsPainel } from "@/components/admin/CuponsPainel";
 import { MarketingPainel } from "@/components/admin/MarketingPainel";
 import { ComoUsarPainel } from "@/components/admin/ComoUsarPainel";
-import { useModeloPorId, MODELO_PADRAO, PLACEHOLDERS } from "@/lib/modelos";
+import {
+  useModeloPorId,
+  invalidarCacheModelo,
+  MODELO_PADRAO,
+  PLACEHOLDERS,
+  textoLocalPorTitulo,
+} from "@/lib/modelos";
 import { useNomesOperadores } from "@/lib/operadores";
 
 import { CampoCid } from "@/components/CampoCid";
@@ -1667,6 +1673,8 @@ function paraInputDataHora(iso: string): string {
 }
 
 function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void }) {
+  const modeloDoc = useModeloPorId(item.modelo_id ?? null);
+  const tituloDoc = String(item.problema ?? modeloDoc?.titulo ?? "ATESTADO MÉDICO");
 
   const inicial = useMemo(() => {
     const base: Record<string, string> = {};
@@ -1680,11 +1688,28 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
     }
     base["observacoes_admin"] = item.observacoes_admin ?? "";
     base["texto_corpo"] = item.texto_corpo ?? "";
+    base["texto_local"] = "";
+    base["nota_rodape"] = "";
     return base;
   }, [item]);
 
   const [form, setForm] = useState(inicial);
+  const [rodapeCarregado, setRodapeCarregado] = useState(false);
   const [msg, setMsg] = useState("");
+
+  // Preenche rodapé a partir da matriz ligada (ou padrão do título).
+  useEffect(() => {
+    if (rodapeCarregado) return;
+    if (item.modelo_id && !modeloDoc) return;
+    setForm((f) => ({
+      ...f,
+      texto_local: modeloDoc
+        ? String(modeloDoc.texto_local ?? "")
+        : textoLocalPorTitulo(tituloDoc),
+      nota_rodape: modeloDoc ? String(modeloDoc.nota_rodape ?? "") : MODELO_PADRAO.nota_rodape,
+    }));
+    setRodapeCarregado(true);
+  }, [item.modelo_id, modeloDoc, rodapeCarregado, tituloDoc]);
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
@@ -1704,6 +1729,8 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
     }
     try {
       await salvarAtestado({ data: { id: item.id, campos } });
+      if (item.modelo_id) invalidarCacheModelo(item.modelo_id);
+      else invalidarCacheModelo();
       onSalvo();
     } catch (err) {
       setMsg((err as Error).message);
@@ -1839,6 +1866,60 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
         <span className="mt-1 block text-[11px] font-normal text-muted-foreground">
           Marcadores disponíveis: {PLACEHOLDERS.map((p) => p.chave).join("")}
         </span>
+      </label>
+      <label className="block text-xs font-semibold">
+        <span className="flex flex-wrap items-center justify-between gap-2">
+          Rodapé (local/data)
+          <span className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() =>
+                setForm({
+                  ...form,
+                  texto_local: textoLocalPorTitulo(tituloDoc),
+                })
+              }
+              className="text-[11px] font-semibold text-primary underline"
+            >
+              Preencher padrão
+            </button>
+            <button
+              type="button"
+              onClick={() => setForm({ ...form, texto_local: "", nota_rodape: "" })}
+              className="text-[11px] font-semibold text-destructive underline"
+            >
+              Remover rodapé
+            </button>
+          </span>
+        </span>
+        <textarea
+          rows={2}
+          value={form["texto_local"] ?? ""}
+          onChange={(e) => setForm({ ...form, texto_local: e.target.value })}
+          placeholder="{cidade}{estado}, {data_extenso}."
+          className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+        />
+        <span className="mt-1 block text-[11px] font-normal text-muted-foreground">
+          Aparece no final do documento. Deixe em branco ou use Remover rodapé para ocultar.
+        </span>
+      </label>
+      <label className="block text-xs font-semibold">
+        <span className="flex items-center justify-between gap-3">
+          Nota do rodapé
+          <button
+            type="button"
+            onClick={() => setForm({ ...form, nota_rodape: "" })}
+            className="text-[11px] font-semibold text-destructive underline"
+          >
+            Remover nota
+          </button>
+        </span>
+        <textarea
+          rows={3}
+          value={form["nota_rodape"] ?? ""}
+          onChange={(e) => setForm({ ...form, nota_rodape: e.target.value })}
+          className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+        />
       </label>
       <label className="block text-xs font-semibold">
         Observações internas

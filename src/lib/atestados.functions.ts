@@ -451,10 +451,63 @@ export const salvarAtestado = createServerFn({ method: "POST" })
     const supabase = await clienteAdmin();
     const { error } = await supabase.from("atestados").update(campos as never).eq("id", data.id);
     if (error) throw new Error("Não foi possível salvar as alterações.");
+
+    // Rodapé (texto_local / nota_rodape) fica no modelo ligado — permite editar ou remover no painel.
+    const editaRodape = "texto_local" in data.campos || "nota_rodape" in data.campos;
+    if (editaRodape) {
+      const textoLocal =
+        "texto_local" in data.campos ? String(data.campos["texto_local"] ?? "").slice(0, 500) : null;
+      const notaRodape =
+        "nota_rodape" in data.campos ? String(data.campos["nota_rodape"] ?? "").slice(0, 2000) : null;
+      const { data: atual } = await supabase
+        .from("atestados")
+        .select("modelo_id,paciente_nome,problema,hospital,medico_nome,medico_crm,medico_uf,texto_corpo")
+        .eq("id", data.id)
+        .maybeSingle();
+      let modeloId = (atual?.modelo_id as string | null) ?? null;
+      if (modeloId) {
+        const patch: Record<string, string> = {};
+        if (textoLocal !== null) patch["texto_local"] = textoLocal;
+        if (notaRodape !== null) patch["nota_rodape"] = notaRodape;
+        const { error: eMod } = await supabase
+          .from("modelos_atestado")
+          .update(patch as never)
+          .eq("id", modeloId);
+        if (eMod) throw new Error("Não foi possível atualizar o rodapé do documento.");
+      } else {
+        // Documento sem matriz própria: cria uma só pra este atestado.
+        const { data: novoModelo, error: eNovo } = await supabase
+          .from("modelos_atestado")
+          .insert({
+            nome: `Edição · ${String(atual?.paciente_nome ?? "").slice(0, 60) || data.id.slice(0, 8)}`,
+            padrao: false,
+            visivel: false,
+            ordem: 999,
+            titulo: String(atual?.problema ?? "ATESTADO MÉDICO").slice(0, 80) || "ATESTADO MÉDICO",
+            texto_corpo: String(atual?.texto_corpo ?? "").slice(0, 4000),
+            texto_local: textoLocal ?? "{cidade}{estado}, {data_extenso}.",
+            nota_rodape: notaRodape ?? "",
+            hospital_nome: String(atual?.hospital ?? "").slice(0, 120),
+            medico_nome: String(atual?.medico_nome ?? "").slice(0, 120),
+            medico_crm: String(atual?.medico_crm ?? "").slice(0, 30),
+            medico_uf: String(atual?.medico_uf ?? "").slice(0, 2),
+          } as never)
+          .select("id")
+          .single();
+        if (eNovo || !novoModelo) throw new Error("Não foi possível criar o rodapé do documento.");
+        modeloId = novoModelo.id as string;
+        const { error: eLink } = await supabase
+          .from("atestados")
+          .update({ modelo_id: modeloId } as never)
+          .eq("id", data.id);
+        if (eLink) throw new Error("Não foi possível vincular o rodapé ao documento.");
+      }
+    }
+
     const { registrarLog } = await import("./logs.server");
     await registrarLog({
       evento: "atestado.editado",
-      descricao: `Atestado editado (${Object.keys(campos).join(", ")})`,
+      descricao: `Atestado editado (${[...Object.keys(campos), ...(editaRodape ? ["rodape"] : [])].join(", ")})`,
       ator_id: context.userId,
       ator_email: (context.claims as { email?: string } | null)?.email ?? null,
       entidade: "atestados",

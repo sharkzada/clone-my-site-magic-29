@@ -12,7 +12,6 @@ import {
   preencher,
   TEXTO_CORPO_ATESTADO,
   textoCorpoPorTitulo,
-  textoLocalPorTitulo,
   useModeloAtestado,
   type ModeloAtestado,
 } from "@/lib/modelos";
@@ -210,8 +209,9 @@ export function AtestadoDocumento({
     .replace(/\n*\{cidade\}(?:\{estado\}|\/\{estado\}|\/\{uf\}),?\s*\{data_extenso\}\.?\s*$/i, "")
     .trimEnd();
   const corpoTexto = preencher(templateCorpo, valores);
+  // String vazia = rodapé removido de propósito (não força cidade/data de novo).
   const notaRodape = (modelo.nota_rodape || "").trim();
-  const textoLocal = (modelo.texto_local || "").trim() || textoLocalPorTitulo(titulo);
+  const textoLocal = (modelo.texto_local || "").trim();
   const rotuloCid = preencher(
     (modelo.rotulo_cid || "CID 10 - {cid}").trim() || "CID 10 - {cid}",
     valores,
