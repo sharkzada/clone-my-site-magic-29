@@ -18,6 +18,8 @@ import { buscarPacientes, enviarPersonalizado, type PacienteEncontrado } from "@
 import { medicoPorEmailOperador } from "@/lib/medico-operador";
 import { diaBrasilIso, paraInputDataHoraBrasil } from "@/lib/data-brasil";
 import { CampoMedicoPorUf } from "@/components/CampoMedicoPorUf";
+import { CampoUf, CampoCidade } from "@/components/CampoBusca";
+import { buscarCep, formatarCep } from "@/lib/viacep";
 
 /** Sempre calendário/horário de Brasília — não o fuso da máquina. */
 const hoje = () => diaBrasilIso(new Date());
@@ -105,6 +107,7 @@ export function AtestadoPersonalizadoPainel({
     acompanhadoCpf: "",
     nascimento: "",
     telefone: "",
+    cep: "",
     cidade: "",
     estado: "SP",
     dias: 1,
@@ -118,6 +121,8 @@ export function AtestadoPersonalizadoPainel({
   const [pago, setPago] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [msg, setMsg] = useState("");
+  const [buscandoCep, setBuscandoCep] = useState(false);
+  const [cepMsg, setCepMsg] = useState("");
   const [codigoCriado, setCodigoCriado] = useState("");
   const [tituloPrincipal, setTituloPrincipal] = useState<string>(
     tituloInicial?.trim() || "ATESTADO MÉDICO",
@@ -223,6 +228,29 @@ export function AtestadoPersonalizadoPainel({
 
   function m<K extends keyof ModeloAtestado>(k: K, v: ModeloAtestado[K]) {
     setModelo((x) => ({ ...x, [k]: v }));
+  }
+
+  async function aoDigitarCep(valor: string) {
+    const formatado = formatarCep(valor);
+    setP((prev) => ({ ...prev, cep: formatado }));
+    const digitos = formatado.replace(/\D/g, "");
+    if (digitos.length !== 8) {
+      setCepMsg("");
+      return;
+    }
+    setBuscandoCep(true);
+    const dados = await buscarCep(digitos);
+    setBuscandoCep(false);
+    if (!dados) {
+      setCepMsg("CEP não encontrado — preencha UF e cidade manualmente.");
+      return;
+    }
+    setCepMsg(`${dados.cidade} - ${dados.uf}`);
+    setP((prev) => ({
+      ...prev,
+      cidade: dados.cidade || prev.cidade,
+      estado: dados.uf || prev.estado,
+    }));
   }
 
   function adicionarExtra() {
@@ -497,12 +525,32 @@ export function AtestadoPersonalizadoPainel({
               <input type="datetime-local" value={p.emitidoEm} onChange={(e) => setP({ ...p, emitidoEm: e.target.value })} className={input} />
             </label>
             <label className="block">
-              <span className="text-sm font-semibold">Cidade</span>
-              <input value={p.cidade} onChange={(e) => setP({ ...p, cidade: e.target.value })} className={input} />
+              <span className="text-sm font-semibold">
+                CEP {buscandoCep ? <span className="text-xs font-normal text-muted-foreground">buscando…</span> : null}
+              </span>
+              <input
+                value={p.cep}
+                onChange={(e) => void aoDigitarCep(e.target.value)}
+                placeholder="00000-000"
+                inputMode="numeric"
+                className={input}
+              />
+              {cepMsg ? <span className="mt-1 block text-xs text-muted-foreground">{cepMsg}</span> : null}
             </label>
             <label className="block">
               <span className="text-sm font-semibold">UF</span>
-              <input value={p.estado} maxLength={2} onChange={(e) => setP({ ...p, estado: e.target.value.toUpperCase() })} className={input} />
+              <CampoUf
+                value={p.estado}
+                onChange={(uf) => setP((prev) => ({ ...prev, estado: uf, cidade: "" }))}
+              />
+            </label>
+            <label className="block">
+              <span className="text-sm font-semibold">Cidade</span>
+              <CampoCidade
+                uf={p.estado}
+                value={p.cidade}
+                onChange={(cidade) => setP((prev) => ({ ...prev, cidade }))}
+              />
             </label>
             <label className="block sm:col-span-2">
               <span className="flex items-center gap-1.5 text-sm font-semibold">
