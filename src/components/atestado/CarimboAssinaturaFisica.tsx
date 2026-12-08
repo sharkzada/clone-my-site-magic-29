@@ -34,7 +34,7 @@ export function CarimboAssinaturaFisica({ nome, crm, uf, compacto = false }: Pro
           <div
             className="absolute inset-0 z-[1] flex flex-col items-center justify-center select-none text-center leading-tight"
             style={{
-              color: "#1e4db7",
+              color: "#6b9eef",
               transform: "rotate(-7deg)",
               fontFamily: "Georgia, 'Times New Roman', serif",
               fontWeight: 700,
@@ -70,7 +70,7 @@ export function CarimboAssinaturaFisica({ nome, crm, uf, compacto = false }: Pro
         <div
           className="relative z-[1] mx-auto select-none px-[2%] pt-[3.5cqw]"
           style={{
-            color: "#1e4db7",
+            color: "#6b9eef",
             transform: "rotate(-8deg)",
             fontFamily: "Georgia, 'Times New Roman', serif",
             fontWeight: 700,
