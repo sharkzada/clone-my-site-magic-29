@@ -180,21 +180,21 @@ export function AtestadoMatrizFisica({
             )}
           </div>
 
-          <div className="flex w-[52%] gap-[1.6cqw] rounded-[0.6cqw] bg-[#f4f4f4] p-[1.4cqw] ring-1 ring-black/20">
-            <div className="flex-1">
-              <p className="text-[1.5cqw] font-bold leading-tight">{qrTitulo}</p>
-              <ol className="mt-[0.7cqw] space-y-[0.3cqw] text-[1.25cqw] leading-tight">
+          <div className="flex w-[52%] items-start gap-[1.6cqw] rounded-[0.6cqw] bg-[#f4f4f4] p-[1.4cqw] ring-1 ring-black/20">
+            <div className="min-w-0 flex-1">
+              <p className="m-0 text-[1.5cqw] font-bold leading-[1.3]">{qrTitulo}</p>
+              <ol className="m-0 mt-[0.8cqw] flex list-none flex-col gap-[0.65cqw] p-0 text-[1.2cqw] leading-[1.4]">
                 {qrPassos.map((passo, i) => (
-                  <li key={`${passo}-${i}`} className="flex gap-[0.6cqw]">
-                    <span className="mt-[0.1cqw] flex size-[1.5cqw] shrink-0 items-center justify-center rounded-full text-[1cqw] font-bold ring-1 ring-black">
+                  <li key={`${passo}-${i}`} className="flex items-start gap-[0.6cqw]">
+                    <span className="mt-[0.15cqw] flex size-[1.55cqw] shrink-0 items-center justify-center rounded-full text-[1cqw] font-bold leading-none ring-1 ring-black">
                       {i + 1}
                     </span>
-                    <span>{passo}</span>
+                    <span className="min-w-0 flex-1 leading-[1.4]">{passo}</span>
                   </li>
                 ))}
               </ol>
             </div>
-            <div className="flex w-[10cqw] shrink-0 items-start justify-end">
+            <div className="flex w-[10cqw] shrink-0 items-start justify-end pt-[0.2cqw]">
               {qr ? (
                 <img src={qr} alt={`QR ${dados.codigo}`} className="w-full" />
               ) : (
