@@ -64,12 +64,13 @@ export function AtestadoMatrizFisica({
     modelo.hospital_nome.trim() ||
     dados.hospital?.trim() ||
     "";
+  // Preferir logos coloridas da matriz digital (HOSPITAIS); evita P&B dos PDFs antigos.
   const logo =
-    logoMatrizFisica(dados.hospital) ||
-    logoMatrizFisica(modelo.hospital_nome) ||
-    modelo.logo_url?.trim() ||
     logoHospital(dados.hospital) ||
     logoHospital(modelo.hospital_nome) ||
+    logoMatrizFisica(dados.hospital) ||
+    logoMatrizFisica(modelo.hospital_nome) ||
+    (!/matrizes-celso\/logo-/i.test(modelo.logo_url || "") ? modelo.logo_url?.trim() : null) ||
     null;
 
   const medico =

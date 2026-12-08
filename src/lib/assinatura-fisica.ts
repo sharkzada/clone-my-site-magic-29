@@ -1,8 +1,10 @@
 /**
  * Matriz clássica com assinatura física (Celso).
- * Cada instituição tem logo própria extraída dos PDFs PREVIA/PRONTO;
- * a assinatura manuscrita é única e só aparece no documento validado.
+ * Logos coloridas = mesmas da matriz digital (HOSPITAIS).
+ * A assinatura manuscrita é única e só aparece no documento validado.
  */
+
+import { logoHospital, rotuloHospital } from "./hospitais";
 
 export type TipoAssinatura = "digital" | "fisica";
 
@@ -18,28 +20,14 @@ export const MEDICO_ASSINATURA_FISICA = {
 /** PNG estático — mesma assinatura em todas as instituições. */
 export const ASSINATURA_FISICA_URL = "/matrizes-celso/assinatura-celso.png";
 
-/** Logos oficiais da matriz Celso por hospital (pasta public/matrizes-celso). */
-const LOGOS_MATRIZ_FISICA: { match: RegExp; url: string; rotulo: string }[] = [
-  { match: /amil/i, url: "/matrizes-celso/logo-amil.png", rotulo: "Amil" },
-  { match: /bradesco/i, url: "/matrizes-celso/logo-bradesco.png", rotulo: "Bradesco Saúde" },
-  { match: /hapvida|hapvda/i, url: "/matrizes-celso/logo-hapvida.png", rotulo: "Hapvida" },
-  { match: /\bsus\b/i, url: "/matrizes-celso/logo-sus.png", rotulo: "SUS" },
-  { match: /camilo/i, url: "/matrizes-celso/logo-sao-camilo.png", rotulo: "SÃO CAMILO" },
-  { match: /\bubs\b/i, url: "/matrizes-celso/logo-ubs.png", rotulo: "UBS" },
-  { match: /unimed/i, url: "/matrizes-celso/logo-unimed.png", rotulo: "UNIMED" },
-  { match: /\bupa\b/i, url: "/matrizes-celso/logo-upa.png", rotulo: "UPA" },
-];
-
+/** Mesma logo colorida da matriz digital. */
 export function logoMatrizFisica(hospital: string | null | undefined): string | null {
-  const nome = String(hospital ?? "").trim();
-  if (!nome) return null;
-  return LOGOS_MATRIZ_FISICA.find((l) => l.match.test(nome))?.url ?? null;
+  return logoHospital(hospital);
 }
 
+/** Mesmo rótulo oficial da matriz digital. */
 export function rotuloMatrizFisica(hospital: string | null | undefined): string | null {
-  const nome = String(hospital ?? "").trim();
-  if (!nome) return null;
-  return LOGOS_MATRIZ_FISICA.find((l) => l.match.test(nome))?.rotulo ?? null;
+  return rotuloHospital(hospital);
 }
 
 export function ehAssinaturaFisica(extras: string[] | null | undefined): boolean {
