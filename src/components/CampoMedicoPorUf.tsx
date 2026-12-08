@@ -66,7 +66,7 @@ export function CampoMedicoPorUf({
       </label>
 
       <label className="block text-xs font-semibold sm:col-span-2">
-        Médico ({uf ? "1 masculino · 1 feminino" : "escolha a UF"})
+        Médico ({uf ? "2 por UF" : "escolha a UF"})
         <select
           value={chaveAtual}
           disabled={!lista.length}
