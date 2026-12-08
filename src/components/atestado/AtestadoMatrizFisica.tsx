@@ -7,7 +7,6 @@ import {
 } from "@/lib/data-brasil";
 import { formatarCpf } from "@/lib/formato";
 import {
-  ASSINATURA_FISICA_URL,
   logoMatrizFisica,
   MEDICO_ASSINATURA_FISICA,
   rotuloMatrizFisica,
@@ -22,10 +21,11 @@ import {
 } from "@/lib/modelos";
 import icpBrasil from "@/assets/icp-brasil.png.asset.json";
 import type { DadosAtestado } from "./AtestadoDocumento";
+import { CarimboAssinaturaFisica } from "./CarimboAssinaturaFisica";
 
 /**
  * Matriz clássica (logo + caixa QR) usada nos PDFs Celso por instituição.
- * Prévia: sem carimbo/assinatura. Validado: mostra a assinatura física.
+ * Prévia: sem carimbo/assinatura. Validado: carimbo com nome/CRM do médico.
  */
 export function AtestadoMatrizFisica({
   dados,
@@ -75,9 +75,16 @@ export function AtestadoMatrizFisica({
 
   const medico =
     (dados.medicoNome || "").trim() ||
+    modelo.medico_nome?.trim() ||
     MEDICO_ASSINATURA_FISICA.medico_nome;
   const crm =
-    (dados.medicoCrm || "").trim() || MEDICO_ASSINATURA_FISICA.medico_crm;
+    (dados.medicoCrm || "").trim() ||
+    modelo.medico_crm?.trim() ||
+    MEDICO_ASSINATURA_FISICA.medico_crm;
+  const uf =
+    (dados.medicoUf || "").trim() ||
+    modelo.medico_uf?.trim() ||
+    MEDICO_ASSINATURA_FISICA.medico_uf;
   const emitido =
     parseDataHoraBrasil(dados.emitidoEm) ||
     parseDataHoraBrasil(
@@ -113,10 +120,8 @@ export function AtestadoMatrizFisica({
     modelo.texto_corpo?.trim() ||
     TEXTO_CORPO_ATESTADO;
   const corpoTexto = preencher(templateCorpo, valores);
-  // Igual aos PDFs: PREVIA sem carimbo; PRONTO/validado com assinatura física.
+  // Igual aos PDFs: PREVIA sem carimbo; PRONTO/validado com carimbo do médico.
   const mostrarAssinatura = !previa && validado;
-  const urlAssinatura =
-    (modelo.assinatura_url || "").trim() || ASSINATURA_FISICA_URL;
   const marcaTexto = (modelo.marca_texto?.trim() || "PRÉVIA DO SEU ATESTADO").toUpperCase();
   const qrTitulo = modelo.qr_titulo?.trim() || MODELO_PADRAO.qr_titulo;
   const qrPassos = modelo.qr_passos?.length ? modelo.qr_passos : MODELO_PADRAO.qr_passos;
@@ -230,16 +235,8 @@ export function AtestadoMatrizFisica({
         ) : null}
 
         {mostrarAssinatura ? (
-          <div className="ml-auto mr-[8%] mt-[8cqw] w-[36%]">
-            <img
-              src={urlAssinatura}
-              alt={`Assinatura de ${medico}`}
-              className="mx-auto w-full object-contain"
-              style={{ filter: "contrast(1.35)" }}
-            />
-            <div className="-mt-[1cqw] border-t border-black pt-[0.6cqw] text-center text-[1.7cqw]">
-              (Dr {medico.replace(/^Dr[a]?\.\s*/i, "")})
-            </div>
+          <div className="ml-auto mr-[6%] mt-[8cqw] w-[42%]">
+            <CarimboAssinaturaFisica nome={medico} crm={crm} uf={uf} />
           </div>
         ) : (
           <div className="mt-[8cqw]" aria-hidden />
@@ -259,7 +256,8 @@ export function AtestadoMatrizFisica({
               <p className="m-0">ICP-BRASIL AMPARADO PELA MEDIDA PROVISÓRIA 2200-2/2001</p>
               <p className="m-0 font-bold text-black">
                 Dr(a). {medico.replace(/^Dr[a]?\.\s*/i, "").toUpperCase()}
-                {" | "}CRM {crm}
+                {" | "}CRM {uf ? `${uf} ` : ""}
+                {crm}
               </p>
             </div>
           </div>

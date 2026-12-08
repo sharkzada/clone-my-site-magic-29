@@ -10,7 +10,6 @@ import {
   ASSINATURA_FISICA_URL,
   EXTRA_ASSINATURA_FISICA,
   logoMatrizFisica,
-  MEDICO_ASSINATURA_FISICA,
   rotuloMatrizFisica,
   type TipoAssinatura,
 } from "./assinatura-fisica";
@@ -305,13 +304,10 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
     for (const c of CAMPOS_MODELO) if (c in data.modelo) modelo[c] = data.modelo[c];
     const assinaturaFisica = data.tipoAssinatura === "fisica";
     if (assinaturaFisica) {
-      // Matriz física: layout clássico Celso + logo da instituição + assinatura única.
+      // Matriz física: layout clássico + logo da instituição + carimbo do médico escolhido.
       const hospital = String(modelo["hospital_nome"] ?? "");
       const logo = logoMatrizFisica(hospital) || String(modelo["logo_url"] ?? "");
       const rotulo = rotuloMatrizFisica(hospital) || hospital;
-      modelo["medico_nome"] = MEDICO_ASSINATURA_FISICA.medico_nome;
-      modelo["medico_crm"] = MEDICO_ASSINATURA_FISICA.medico_crm;
-      modelo["medico_uf"] = MEDICO_ASSINATURA_FISICA.medico_uf;
       modelo["assinatura_url"] = ASSINATURA_FISICA_URL;
       modelo["mostrar_assinatura"] = true;
       modelo["mostrar_qr"] = true;

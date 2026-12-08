@@ -23,10 +23,10 @@ import { buscarCep, formatarCep } from "@/lib/viacep";
 import {
   ASSINATURA_FISICA_URL,
   logoMatrizFisica,
-  MEDICO_ASSINATURA_FISICA,
   rotuloMatrizFisica,
   type TipoAssinatura,
 } from "@/lib/assinatura-fisica";
+import { CarimboAssinaturaFisica } from "@/components/atestado/CarimboAssinaturaFisica";
 
 /** Sempre calendário/horário de Brasília — não o fuso da máquina. */
 const hoje = () => diaBrasilIso(new Date());
@@ -131,10 +131,7 @@ export function AtestadoPersonalizadoPainel({
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [cepMsg, setCepMsg] = useState("");
   const [tipoAssinatura, setTipoAssinatura] = useState<TipoAssinatura>("digital");
-  const medicoAntesFisica = useRef<{
-    medico_nome: string;
-    medico_crm: string;
-    medico_uf: string;
+  const digitalAntesFisica = useRef<{
     assinatura_url: string;
     mostrar_assinatura: boolean;
   } | null>(null);
@@ -253,9 +250,9 @@ export function AtestadoPersonalizadoPainel({
     const hospital = base.hospital_nome || base.nome;
     const logo = logoMatrizFisica(hospital) || logoMatrizFisica(base.nome) || base.logo_url;
     const rotulo = rotuloMatrizFisica(hospital) || rotuloMatrizFisica(base.nome) || base.hospital_nome;
+    // Mantém o médico já escolhido; só troca layout + marca de carimbo físico.
     return {
       ...base,
-      ...MEDICO_ASSINATURA_FISICA,
       hospital_nome: rotulo || base.hospital_nome,
       logo_url: logo || base.logo_url,
       assinatura_url: ASSINATURA_FISICA_URL,
@@ -267,25 +264,19 @@ export function AtestadoPersonalizadoPainel({
   function escolherTipoAssinatura(tipo: TipoAssinatura) {
     if (tipo === tipoAssinatura) return;
     if (tipo === "fisica") {
-      medicoAntesFisica.current = {
-        medico_nome: modelo.medico_nome,
-        medico_crm: modelo.medico_crm,
-        medico_uf: modelo.medico_uf,
+      digitalAntesFisica.current = {
         assinatura_url: modelo.assinatura_url,
         mostrar_assinatura: modelo.mostrar_assinatura,
       };
       setModelo((x) => aplicarMatrizFisicaNoModelo(x));
     } else {
-      const prev = medicoAntesFisica.current;
+      const prev = digitalAntesFisica.current;
       const base = bases.find((b) => b.id === baseId);
       setModelo((x) => ({
         ...x,
-        medico_nome: prev?.medico_nome ?? MODELO_PADRAO.medico_nome,
-        medico_crm: prev?.medico_crm ?? MODELO_PADRAO.medico_crm,
-        medico_uf: prev?.medico_uf ?? MODELO_PADRAO.medico_uf,
+        // Médico continua o selecionado; só restaura assinatura digital / logo da base.
         assinatura_url: prev?.assinatura_url ?? "",
         mostrar_assinatura: prev?.mostrar_assinatura ?? true,
-        // Volta logo/instituição da matriz digital selecionada.
         logo_url: base?.logo_url ?? x.logo_url,
         hospital_nome: base?.hospital_nome ?? x.hospital_nome,
       }));
@@ -797,9 +788,9 @@ export function AtestadoPersonalizadoPainel({
             <div className="rounded-xl border border-border bg-surface/40 p-3">
               <p className="text-sm font-semibold">Tipo de assinatura / matriz</p>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Digital: layout atual com selo ICP. Física: matriz clássica dos PDFs Celso (logo +
-                caixa QR de cada hospital). A assinatura manuscrita some na prévia e aparece só no
-                documento validado.
+                Digital: layout atual com selo ICP. Física: matriz clássica (logo + caixa QR) com
+                carimbo padrão — o nome e o CRM vêm do médico escolhido abaixo. O carimbo some na
+                prévia e aparece só no documento validado.
               </p>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <button
@@ -822,41 +813,34 @@ export function AtestadoPersonalizadoPainel({
                       : "border-border bg-background hover:bg-muted/40"
                   }`}
                 >
-                  Assinatura física (Celso)
+                  Assinatura física (carimbo)
                 </button>
               </div>
               {tipoAssinatura === "fisica" ? (
-                <div className="mt-3 flex items-center gap-3 rounded-lg border border-dashed border-border bg-background px-3 py-2">
-                  <img
-                    src={ASSINATURA_FISICA_URL}
-                    alt="Assinatura física Celso"
-                    className="h-12 w-auto object-contain"
+                <div className="mt-3 rounded-lg border border-dashed border-border bg-background px-3 py-2">
+                  <CarimboAssinaturaFisica
+                    compacto
+                    nome={modelo.medico_nome}
+                    crm={modelo.medico_crm}
+                    uf={modelo.medico_uf}
                   />
-                  <div className="text-xs leading-relaxed">
-                    <p className="font-semibold">{MEDICO_ASSINATURA_FISICA.medico_nome}</p>
-                    <p className="text-muted-foreground">
-                      CRM {MEDICO_ASSINATURA_FISICA.medico_crm} / {MEDICO_ASSINATURA_FISICA.medico_uf}
-                    </p>
-                  </div>
                 </div>
               ) : null}
             </div>
 
-            {tipoAssinatura === "digital" ? (
-              <CampoMedicoPorUf
-                medicoNome={modelo.medico_nome}
-                medicoCrm={modelo.medico_crm}
-                medicoUf={modelo.medico_uf}
-                onChange={(v) =>
-                  setModelo((x) => ({
-                    ...x,
-                    medico_nome: v.medico_nome,
-                    medico_crm: v.medico_crm,
-                    medico_uf: v.medico_uf,
-                  }))
-                }
-              />
-            ) : null}
+            <CampoMedicoPorUf
+              medicoNome={modelo.medico_nome}
+              medicoCrm={modelo.medico_crm}
+              medicoUf={modelo.medico_uf}
+              onChange={(v) =>
+                setModelo((x) => ({
+                  ...x,
+                  medico_nome: v.medico_nome,
+                  medico_crm: v.medico_crm,
+                  medico_uf: v.medico_uf,
+                }))
+              }
+            />
           </div>
         </section>
 
