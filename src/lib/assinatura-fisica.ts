@@ -24,7 +24,7 @@ export const MEDICO_ASSINATURA_FISICA = {
  */
 export const ASSINATURA_FISICA_URL = "/matrizes-celso/assinatura-celso.png";
 
-/** Rubrica padrão (rabisco tipo L) — fixa; nome/CRM mudam no carimbo. */
+/** Rubrica preta extraída dos PDFs PRONTO Celso (fixa; nome/CRM mudam no carimbo). */
 export const RUBRICA_FISICA_URL = "/matrizes-celso/rubrica-padrao.png";
 
 /** Mesma logo colorida da matriz digital. */
