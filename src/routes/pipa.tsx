@@ -8,6 +8,7 @@ import {
   Download,
   Eye,
   IdCard,
+  Loader2,
   LogOut,
   Moon,
   Pencil,
@@ -120,7 +121,12 @@ import {
   ehTipoDocumentoConhecido,
   rotuloTipoDocumento,
 } from "@/lib/tipos-documento-atestado";
-import { recriarPedidoAnaClara } from "@/lib/personalizado.functions";
+import {
+  buscarPacientes,
+  recriarPedidoAnaClara,
+  type PacienteEncontrado,
+} from "@/lib/personalizado.functions";
+import { formatarCep } from "@/lib/viacep";
 
 /** Coluna TIPO / CONDIÇÃO: personalizado mostra o tipo legível; site mostra a condição. */
 function rotuloTipoCondicao(item: { problema: string | null; extras?: string[] | null }) {
@@ -1556,6 +1562,55 @@ function NovoAtestado({ onCriado }: { onCriado: () => void }) {
   });
   const [msg, setMsg] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const [termo, setTermo] = useState("");
+  const [buscando, setBuscando] = useState(false);
+  const [resultados, setResultados] = useState<PacienteEncontrado[]>([]);
+  const buscaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  async function buscarPaciente(texto = termo) {
+    const t = texto.trim();
+    if (t.length < 3) {
+      setResultados([]);
+      return;
+    }
+    setBuscando(true);
+    try {
+      setResultados(await buscarPacientes({ data: { termo: t } }));
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setBuscando(false);
+    }
+  }
+
+  function onTermoPaciente(v: string) {
+    const digitos = v.replace(/\D/g, "");
+    const pareceCpf = digitos.length >= 3 && digitos.length <= 11 && !/[a-zA-Z@]/.test(v);
+    const exibir = pareceCpf ? formatarCpf(digitos) : v;
+    setTermo(exibir);
+    if (buscaTimer.current) clearTimeout(buscaTimer.current);
+    buscaTimer.current = setTimeout(() => {
+      if (pareceCpf && digitos.length >= 6) void buscarPaciente(digitos);
+      else if (!pareceCpf && exibir.trim().length >= 3) void buscarPaciente(exibir);
+    }, 350);
+  }
+
+  function selecionarPaciente(c: PacienteEncontrado) {
+    setResultados([]);
+    setTermo(c.cpf ? formatarCpf(c.cpf) : c.nome || c.email);
+    setForm((f) => ({
+      ...f,
+      paciente_nome: c.nome || f["paciente_nome"] || "",
+      cpf: c.cpf ? formatarCpf(c.cpf) : f["cpf"] || "",
+      telefone: c.telefone ? formatarTelefone(c.telefone) : f["telefone"] || "",
+      email: c.email || f["email"] || "",
+      nascimento: c.nascimento?.slice(0, 10) || f["nascimento"] || "",
+      cidade: c.cidade || f["cidade"] || "",
+      estado: (c.estado || f["estado"] || "SP").slice(0, 2).toUpperCase(),
+      endereco: c.endereco || f["endereco"] || "",
+      cep: c.cep ? formatarCep(c.cep) : f["cep"] || "",
+    }));
+  }
 
   const campo = (chave: string, rotulo: string, tipo = "text", span?: boolean) => (
     <label key={chave} className={`block text-xs font-semibold${span ? " sm:col-span-2" : ""}`}>
@@ -1622,6 +1677,55 @@ function NovoAtestado({ onCriado }: { onCriado: () => void }) {
 
   return (
     <form onSubmit={criar} className="space-y-4">
+      <div className="space-y-2">
+        <p className="text-xs font-semibold">Buscar paciente já cadastrado</p>
+        <p className="text-[11px] text-muted-foreground">
+          Digite nome ou CPF. Se já existir documento validado no sistema, os dados são
+          preenchidos. Se não achar, preencha do zero abaixo.
+        </p>
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              value={termo}
+              onChange={(e) => onTermoPaciente(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void buscarPaciente())}
+              placeholder="Buscar por nome ou CPF…"
+              className="w-full rounded-xl border border-border bg-background py-2.5 pl-10 pr-3 text-sm outline-none focus:border-primary"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => void buscarPaciente()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
+          >
+            {buscando ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
+            Buscar
+          </button>
+        </div>
+        {resultados.length > 0 && (
+          <ul className="max-h-44 divide-y divide-border overflow-y-auto rounded-xl border border-border">
+            {resultados.map((r) => (
+              <li key={r.key}>
+                <button
+                  type="button"
+                  onClick={() => selecionarPaciente(r)}
+                  className="w-full px-3 py-2.5 text-left text-sm hover:bg-surface"
+                >
+                  <span className="font-semibold">{r.nome || "(sem nome)"}</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    {r.cpf ? `CPF ${formatarCpf(r.cpf)}` : "Sem CPF"}
+                    {r.telefone ? ` · ${formatarTelefone(r.telefone)}` : ""}
+                    {r.cidade ? ` · ${r.cidade}${r.estado ? `/${r.estado}` : ""}` : ""}
+                    {r.docs > 0 ? ` · ${r.docs} doc(s)` : ""}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       <div className="grid gap-3 sm:grid-cols-2">
         {campo("paciente_nome", "Nome do paciente *")}
         {campo("telefone", "Telefone *")}

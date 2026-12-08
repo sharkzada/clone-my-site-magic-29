@@ -15,7 +15,23 @@ import {
   type TipoAssinatura,
 } from "./assinatura-fisica";
 
-export type PacienteEncontrado = { user_id: string; nome: string; email: string; cpf: string | null };
+/** Paciente já conhecido no sistema (docs validados / conta). */
+export type PacienteEncontrado = {
+  /** Chave estável pra lista (CPF, user_id ou nome). */
+  key: string;
+  user_id: string | null;
+  nome: string;
+  email: string;
+  cpf: string | null;
+  telefone: string | null;
+  nascimento: string | null;
+  cidade: string | null;
+  estado: string | null;
+  endereco: string | null;
+  cep: string | null;
+  /** Quantidade de documentos encontrados (preferência: validados). */
+  docs: number;
+};
 
 async function emailOperador(
   db: Awaited<ReturnType<typeof clienteAdmin>>,
@@ -49,7 +65,67 @@ async function codigoOperador(
   return codigo;
 }
 
-/** Procura pacientes com conta pelo CPF (usado em atestados anteriores), nome ou e-mail. */
+type LinhaAtestadoPaciente = {
+  cliente_id: string | null;
+  paciente_nome: string | null;
+  cpf: string | null;
+  telefone: string | null;
+  email: string | null;
+  nascimento: string | null;
+  cidade: string | null;
+  estado: string | null;
+  endereco: string | null;
+  cep: string | null;
+  status: string | null;
+  created_at: string | null;
+};
+
+function chavePaciente(a: {
+  cliente_id?: string | null;
+  cpf?: string | null;
+  paciente_nome?: string | null;
+}) {
+  const cpf = String(a.cpf ?? "").replace(/\D/g, "");
+  if (cpf.length >= 11) return `cpf:${cpf.slice(0, 11)}`;
+  if (a.cliente_id) return `uid:${a.cliente_id}`;
+  const nome = String(a.paciente_nome ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+  return nome ? `nome:${nome}` : "";
+}
+
+function mesclarPaciente(
+  mapa: Map<string, PacienteEncontrado>,
+  a: LinhaAtestadoPaciente,
+  conta?: { user_id: string; nome: string | null; email: string | null } | null,
+) {
+  const key = chavePaciente(a);
+  if (!key) return;
+  const atual = mapa.get(key);
+  const cpfDigitos = String(a.cpf ?? "").replace(/\D/g, "");
+  const pick = (novo: string | null | undefined, velho: string | null | undefined) =>
+    (String(novo ?? "").trim() || String(velho ?? "").trim() || null);
+  mapa.set(key, {
+    key,
+    user_id: conta?.user_id ?? a.cliente_id ?? atual?.user_id ?? null,
+    nome: (conta?.nome || a.paciente_nome || atual?.nome || "").trim(),
+    email: (conta?.email || a.email || atual?.email || "").trim(),
+    cpf: cpfDigitos || atual?.cpf || null,
+    telefone: pick(a.telefone, atual?.telefone),
+    nascimento: pick(a.nascimento, atual?.nascimento),
+    cidade: pick(a.cidade, atual?.cidade),
+    estado: pick(a.estado, atual?.estado),
+    endereco: pick(a.endereco, atual?.endereco),
+    cep: pick(a.cep, atual?.cep),
+    docs: (atual?.docs ?? 0) + 1,
+  });
+}
+
+/**
+ * Busca pacientes já conhecidos no sistema (docs validados e contas)
+ * por CPF, nome ou e-mail — para pré-preencher Personalizado / Novo atestado.
+ */
 export const buscarPacientes = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { termo: string }) => ({ termo: String(input?.termo ?? "").trim().slice(0, 80) }))
@@ -60,69 +136,107 @@ export const buscarPacientes = createServerFn({ method: "POST" })
     if (termo.length < 3) return [] as PacienteEncontrado[];
     const digitos = termo.replace(/\D/g, "");
     const achados = new Map<string, PacienteEncontrado>();
+    const cols =
+      "cliente_id,paciente_nome,cpf,telefone,email,nascimento,cidade,estado,endereco,cep,status,created_at";
+
+    async function puxarAtestados(filtro: string, preferValidado: boolean) {
+      let q = db
+        .from("atestados")
+        .select(cols)
+        .order("created_at", { ascending: false })
+        .limit(40);
+      if (preferValidado) q = q.eq("status", "validado");
+      q = q.or(filtro);
+      const { data: linhas } = await q;
+      return (linhas ?? []) as unknown as LinhaAtestadoPaciente[];
+    }
 
     if (digitos.length >= 6) {
-      // CPF com ou sem pontuação no banco.
-      const { data: at } = await db
-        .from("atestados")
-        .select("cliente_id,cpf")
-        .not("cliente_id", "is", null)
-        .or(`cpf.ilike.%${digitos}%,cpf.ilike.%${digitos.slice(0, 3)}.${digitos.slice(3)}%`)
-        .limit(40);
-      const ids = [...new Set((at ?? []).map((a) => a.cliente_id as string).filter(Boolean))];
-      if (ids.length) {
-        const { data: cl } = await db.from("clientes").select("user_id,nome,email").in("user_id", ids);
-        for (const c of cl ?? []) {
-          const cpf =
-            (at ?? []).find((a) => a.cliente_id === c.user_id && String(a.cpf ?? "").replace(/\D/g, "").includes(digitos))
-              ?.cpf ??
-            (at ?? []).find((a) => a.cliente_id === c.user_id)?.cpf ??
-            null;
-          achados.set(c.user_id, {
-            user_id: c.user_id,
-            nome: c.nome ?? "",
-            email: c.email ?? "",
-            cpf: cpf ? String(cpf) : null,
-          });
-        }
-      }
-      // Match exato de 11 dígitos: também tenta formatado.
-      if (digitos.length === 11) {
-        const fmt = digitos.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
-        const { data: atExato } = await db
-          .from("atestados")
-          .select("cliente_id,cpf")
-          .not("cliente_id", "is", null)
-          .or(`cpf.eq.${digitos},cpf.eq.${fmt}`)
-          .limit(20);
-        const ids2 = [...new Set((atExato ?? []).map((a) => a.cliente_id as string).filter(Boolean))];
-        if (ids2.length) {
-          const { data: cl2 } = await db.from("clientes").select("user_id,nome,email").in("user_id", ids2);
-          for (const c of cl2 ?? []) {
-            achados.set(c.user_id, {
-              user_id: c.user_id,
-              nome: c.nome ?? "",
-              email: c.email ?? "",
-              cpf: digitos,
-            });
-          }
-        }
+      const fmt =
+        digitos.length === 11
+          ? digitos.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4")
+          : "";
+      const filtroCpf = [
+        `cpf.ilike.%${digitos}%`,
+        digitos.length >= 9 ? `cpf.ilike.%${digitos.slice(0, 3)}.${digitos.slice(3)}%` : null,
+        fmt ? `cpf.eq.${fmt}` : null,
+        digitos.length === 11 ? `cpf.eq.${digitos}` : null,
+      ]
+        .filter(Boolean)
+        .join(",");
+      const validados = await puxarAtestados(filtroCpf, true);
+      for (const a of validados) mesclarPaciente(achados, a);
+      if (achados.size < 8) {
+        const outros = await puxarAtestados(filtroCpf, false);
+        for (const a of outros) mesclarPaciente(achados, a);
       }
     }
-    const busca = termo.replace(/[%,()]/g, " ");
+
+    const busca = termo.replace(/[%,()]/g, " ").trim();
     if (busca.length >= 3 && digitos.length < 11) {
+      const filtroNome = `paciente_nome.ilike.%${busca}%`;
+      const validados = await puxarAtestados(filtroNome, true);
+      for (const a of validados) mesclarPaciente(achados, a);
+      if (achados.size < 8) {
+        const outros = await puxarAtestados(filtroNome, false);
+        for (const a of outros) mesclarPaciente(achados, a);
+      }
       const { data: cl } = await db
         .from("clientes")
         .select("user_id,nome,email")
         .or(`nome.ilike.%${busca}%,email.ilike.%${busca}%`)
         .limit(20);
       for (const c of cl ?? []) {
-        if (!achados.has(c.user_id)) {
-          achados.set(c.user_id, { user_id: c.user_id, nome: c.nome ?? "", email: c.email ?? "", cpf: null });
+        const key = `uid:${c.user_id}`;
+        if (achados.has(key) || [...achados.values()].some((p) => p.user_id === c.user_id)) continue;
+        // Enriquece com último atestado da conta, se houver.
+        const { data: ult } = await db
+          .from("atestados")
+          .select(cols)
+          .eq("cliente_id", c.user_id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (ult) {
+          mesclarPaciente(achados, ult as unknown as LinhaAtestadoPaciente, c);
+        } else {
+          achados.set(key, {
+            key,
+            user_id: c.user_id,
+            nome: c.nome ?? "",
+            email: c.email ?? "",
+            cpf: null,
+            telefone: null,
+            nascimento: null,
+            cidade: null,
+            estado: null,
+            endereco: null,
+            cep: null,
+            docs: 0,
+          });
         }
       }
     }
-    return [...achados.values()].slice(0, 20);
+
+    // Completa e-mail/nome da conta quando só veio do atestado.
+    const idsConta = [...new Set([...achados.values()].map((p) => p.user_id).filter(Boolean))] as string[];
+    if (idsConta.length) {
+      const { data: cl } = await db.from("clientes").select("user_id,nome,email").in("user_id", idsConta);
+      for (const c of cl ?? []) {
+        for (const [k, p] of achados) {
+          if (p.user_id !== c.user_id) continue;
+          achados.set(k, {
+            ...p,
+            nome: p.nome || c.nome || "",
+            email: p.email || c.email || "",
+          });
+        }
+      }
+    }
+
+    return [...achados.values()]
+      .sort((a, b) => b.docs - a.docs || a.nome.localeCompare(b.nome, "pt-BR"))
+      .slice(0, 20);
   });
 
 type Modelo = Record<string, string | boolean | string[] | number | null>;

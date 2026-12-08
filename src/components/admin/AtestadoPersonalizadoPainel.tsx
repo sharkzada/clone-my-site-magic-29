@@ -358,14 +358,24 @@ export function AtestadoPersonalizadoPainel({
   }
 
   function selecionar(c: PacienteEncontrado) {
-    setCliente(c);
+    // Só vincula conta do site se existir user_id; dados do doc sempre pré-preenchem.
+    setCliente(c.user_id ? c : null);
     setResultados([]);
     setTermo(c.cpf ? formatarCpf(c.cpf) : c.nome || c.email);
     setP((x) => ({
       ...x,
       nome: c.nome || x.nome,
       cpf: c.cpf ? formatarCpf(c.cpf) : x.cpf,
+      telefone: c.telefone ? formatarTelefone(c.telefone) : x.telefone,
+      nascimento: c.nascimento?.slice(0, 10) || x.nascimento,
+      cidade: c.cidade || x.cidade,
+      estado: (c.estado || x.estado || "SP").slice(0, 2).toUpperCase(),
+      enderecoHospital: c.endereco || x.enderecoHospital,
+      cep: c.cep ? c.cep : x.cep,
     }));
+    if (c.cep && c.cep.replace(/\D/g, "").length === 8) {
+      void aoDigitarCep(c.cep);
+    }
   }
 
   function carregarLogo(file: File | undefined) {
@@ -487,8 +497,8 @@ export function AtestadoPersonalizadoPainel({
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {ehAcompanhamento
-              ? "Preencha o acompanhante (quem precisa da declaração) e o paciente que foi acompanhado — nome e CPF dos dois."
-              : "Conta no site é opcional: se veio por WhatsApp ou outro canal, preencha só os dados abaixo e salve — depois valide no Histórico."}
+              ? "Busque o acompanhante por nome ou CPF (docs já validados). Se não existir, preencha do zero."
+              : "Busque por nome ou CPF — se a pessoa já tiver documento no sistema, os dados vêm preenchidos. Se não achar, preencha do zero."}
           </p>
           <div className="mt-2 flex gap-2">
             <div className="relative flex-1">
@@ -497,7 +507,7 @@ export function AtestadoPersonalizadoPainel({
                 value={termo}
                 onChange={(e) => onTermoChange(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && void buscar()}
-                placeholder="Buscar conta (CPF, nome ou e-mail) — opcional"
+                placeholder="Buscar por nome ou CPF…"
                 className="w-full rounded-xl border border-border bg-background py-2.5 pl-10 pr-3 text-sm outline-none focus:border-primary"
               />
             </div>
@@ -513,12 +523,15 @@ export function AtestadoPersonalizadoPainel({
           {resultados.length > 0 && (
             <ul className="mt-2 max-h-48 divide-y divide-border overflow-y-auto rounded-xl border border-border">
               {resultados.map((r) => (
-                <li key={r.user_id}>
+                <li key={r.key}>
                   <button type="button" onClick={() => selecionar(r)} className="w-full px-3 py-2.5 text-left text-sm hover:bg-surface">
                     <span className="font-semibold">{r.nome || "(sem nome)"}</span>
                     <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {r.email}
-                      {r.cpf ? ` · CPF ${formatarCpf(r.cpf)}` : ""}
+                      {r.cpf ? `CPF ${formatarCpf(r.cpf)}` : "Sem CPF"}
+                      {r.telefone ? ` · ${formatarTelefone(r.telefone)}` : ""}
+                      {r.cidade ? ` · ${r.cidade}${r.estado ? `/${r.estado}` : ""}` : ""}
+                      {r.docs > 0 ? ` · ${r.docs} doc(s)` : ""}
+                      {r.email ? ` · ${r.email}` : ""}
                     </span>
                   </button>
                 </li>
@@ -534,8 +547,8 @@ export function AtestadoPersonalizadoPainel({
             </p>
           ) : (
             <p className="mt-2 rounded-xl border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
-              Sem conta vinculada — o documento só fica no Histórico da equipe (filtro pelo título,
-              ex. Pedido de Exame).
+              Sem conta vinculada — o documento só fica no Histórico. Se a busca não achar ninguém,
+              preencha os campos abaixo do zero.
             </p>
           )}
 
