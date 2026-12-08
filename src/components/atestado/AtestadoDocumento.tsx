@@ -17,6 +17,7 @@ import {
 } from "@/lib/modelos";
 import { SeloIcpQualificada } from "@/components/documento/SeloIcpQualificada";
 import { textoLegalDocumento } from "@/lib/texto-legal-documento";
+import { AtestadoMatrizFisica } from "./AtestadoMatrizFisica";
 
 export type DadosAtestado = {
   codigo: string;
@@ -87,25 +88,45 @@ function emissaoCompleta(dados: DadosAtestado) {
   return formatarEmissaoBrasil(emitido);
 }
 
-/**
- * Atestado com a mesma matriz visual do encaminhamento (relatório CFM),
- * mantendo os textos/campos do atestado (paciente, dias, CID, corpo etc.).
- */
-export function AtestadoDocumento({
-  dados,
-  previa = false,
-  validado = false,
-  marcaDagua = false,
-  modelo: modeloProp,
-  onEditarCampo,
-}: {
+type PropsAtestado = {
   dados: DadosAtestado;
   previa?: boolean;
   validado?: boolean;
   marcaDagua?: boolean;
   modelo?: ModeloAtestado;
   onEditarCampo?: (campo: string) => void;
-}) {
+};
+
+/**
+ * Escolhe a matriz: física (clássica Celso por hospital) ou digital (layout CFM + ICP).
+ */
+export function AtestadoDocumento(props: PropsAtestado) {
+  if (props.dados.tipoAssinatura === "fisica") {
+    return (
+      <AtestadoMatrizFisica
+        dados={props.dados}
+        previa={props.previa}
+        validado={props.validado}
+        marcaDagua={props.marcaDagua}
+        {...(props.modelo ? { modelo: props.modelo } : {})}
+      />
+    );
+  }
+  return <AtestadoMatrizDigital {...props} />;
+}
+
+/**
+ * Atestado com a mesma matriz visual do encaminhamento (relatório CFM),
+ * mantendo os textos/campos do atestado (paciente, dias, CID, corpo etc.).
+ */
+function AtestadoMatrizDigital({
+  dados,
+  previa = false,
+  validado = false,
+  marcaDagua = false,
+  modelo: modeloProp,
+  onEditarCampo,
+}: PropsAtestado) {
   const modelo = useModeloAtestado(modeloProp, dados.hospital);
   const [qr, setQr] = useState("");
   const origem = typeof window === "undefined" ? "" : window.location.origin;
@@ -199,13 +220,7 @@ export function AtestadoDocumento({
   };
 
   const titulo = (dados.tituloDocumento || modelo.titulo || "ATESTADO MÉDICO").trim();
-  const ehFisica = dados.tipoAssinatura === "fisica";
-  const legal = textoLegalDocumento(titulo, ehFisica ? "fisica" : "digital");
-  const urlAssinaturaFisica =
-    (modelo.assinatura_url || "").trim() || (ehFisica ? "/assinatura-celso-fisica.png" : "");
-  // Prévia: sem imagem (matriz PREVIA). Validado/pronto: mostra a assinatura manuscrita.
-  const mostrarAssinaturaFisica =
-    ehFisica && modelo.mostrar_assinatura !== false && !!urlAssinaturaFisica && validado && !previa;
+  const legal = textoLegalDocumento(titulo, "digital");
   // Tudo que estiver no formulário (texto/anotações) vai direto pro documento.
   // Cidade/data nunca ficam no meio do corpo — vão no rodapé via texto_local (igual ao atestado).
   const templateCorpoBruto =
@@ -433,44 +448,6 @@ export function AtestadoDocumento({
       {/* Empurra local/data + nota para perto do rodapé (como nos documentos antigos). */}
       <div style={{ flex: 1, minHeight: "8cqw" }} aria-hidden />
 
-      {mostrarAssinaturaFisica ? (
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "flex-end",
-            marginTop: "1cqw",
-            marginBottom: "0.6cqw",
-            paddingRight: "4%",
-          }}
-        >
-          <div style={{ width: "38%", textAlign: "center" }}>
-            <img
-              src={urlAssinaturaFisica}
-              alt={`Assinatura de ${medico}`}
-              style={{
-                width: "100%",
-                maxHeight: "14cqw",
-                objectFit: "contain",
-                display: "block",
-                margin: "0 auto",
-                filter: "contrast(1.25)",
-              }}
-            />
-            <p
-              style={{
-                ...linha,
-                marginTop: "0.4cqw",
-                fontSize: "2cqw",
-                fontWeight: 600,
-                lineHeight: 1.25,
-              }}
-            >
-              ({medico})
-            </p>
-          </div>
-        </div>
-      ) : null}
-
       {textoLocal ? (
         <p
           style={{
@@ -516,34 +493,13 @@ export function AtestadoDocumento({
           gap: "1.8cqw",
         }}
       >
-        {ehFisica ? (
-          <div
-            style={{
-              width: "28%",
-              flexShrink: 0,
-              fontSize: "2cqw",
-              lineHeight: 1.3,
-              color: "#000",
-              paddingBottom: "0.2cqw",
-            }}
-          >
-            <p style={{ ...linha, fontWeight: 700 }}>
-              Dr(a). {medico}
-            </p>
-            <p style={{ ...linha, marginTop: "0.35cqw" }}>
-              CRM {crm}
-              {uf ? ` / ${uf}` : ""}
-            </p>
-          </div>
-        ) : (
-          <SeloIcpQualificada
-            estilo={{
-              width: "28%",
-              flexShrink: 0,
-              fontSize: "2.35cqw",
-            }}
-          />
-        )}
+        <SeloIcpQualificada
+          estilo={{
+            width: "28%",
+            flexShrink: 0,
+            fontSize: "2.35cqw",
+          }}
+        />
 
         <div
           style={{

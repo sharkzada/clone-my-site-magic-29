@@ -9,7 +9,9 @@ import { preencher } from "./modelos";
 import {
   ASSINATURA_FISICA_URL,
   EXTRA_ASSINATURA_FISICA,
+  logoMatrizFisica,
   MEDICO_ASSINATURA_FISICA,
+  rotuloMatrizFisica,
   type TipoAssinatura,
 } from "./assinatura-fisica";
 
@@ -189,12 +191,18 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
     for (const c of CAMPOS_MODELO) if (c in data.modelo) modelo[c] = data.modelo[c];
     const assinaturaFisica = data.tipoAssinatura === "fisica";
     if (assinaturaFisica) {
-      // Matriz física: sempre Celso + imagem única (todas as instituições).
+      // Matriz física: layout clássico Celso + logo da instituição + assinatura única.
+      const hospital = String(modelo["hospital_nome"] ?? "");
+      const logo = logoMatrizFisica(hospital) || String(modelo["logo_url"] ?? "");
+      const rotulo = rotuloMatrizFisica(hospital) || hospital;
       modelo["medico_nome"] = MEDICO_ASSINATURA_FISICA.medico_nome;
       modelo["medico_crm"] = MEDICO_ASSINATURA_FISICA.medico_crm;
       modelo["medico_uf"] = MEDICO_ASSINATURA_FISICA.medico_uf;
       modelo["assinatura_url"] = ASSINATURA_FISICA_URL;
       modelo["mostrar_assinatura"] = true;
+      modelo["mostrar_qr"] = true;
+      if (rotulo) modelo["hospital_nome"] = rotulo;
+      if (logo) modelo["logo_url"] = logo;
     } else {
       // Operador com médico próprio (Esther → Abdalla): grava nele, sem Verônica.
       const medOp = medicoPorEmailOperador(await emailOperador(db, context.claims, context.userId));

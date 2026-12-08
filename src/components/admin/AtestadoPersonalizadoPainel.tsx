@@ -22,7 +22,9 @@ import { CampoUf, CampoCidade } from "@/components/CampoBusca";
 import { buscarCep, formatarCep } from "@/lib/viacep";
 import {
   ASSINATURA_FISICA_URL,
+  logoMatrizFisica,
   MEDICO_ASSINATURA_FISICA,
+  rotuloMatrizFisica,
   type TipoAssinatura,
 } from "@/lib/assinatura-fisica";
 
@@ -220,27 +222,46 @@ export function AtestadoPersonalizadoPainel({
       const chaveCorpo = `${b.nome} ${titulo}`;
       const usaMatriz = temCorpoMatrizEspecifico(chaveCorpo);
       const corpo = usaMatriz ? textoCorpoPorTitulo(chaveCorpo) : b.texto_corpo;
-      setModelo({
+      const montado: ModeloAtestado = {
         ...b,
         titulo,
         marca_texto: marcaDaTitulo(titulo),
         texto_corpo: corpo,
         // Sempre no rodapé (flex); acompanhamento usa Cidade/UF.
         texto_local: textoLocalPorTitulo(titulo),
-      });
+      };
+      // Assinatura física: troca a matriz inteira (logo do hospital Celso + médico).
+      setModelo(tipoAssinatura === "fisica" ? aplicarMatrizFisicaNoModelo(montado) : montado);
       setTituloPrincipal(titulo);
       setAdicionais([]);
       setNovoAdicional("");
-      // Garante médico do operador mesmo se a base trouxer Verônica.
-      void supabase.auth.getUser().then(({ data: sess }) => {
-        const medOp = medicoPorEmailOperador(sess.user?.email);
-        if (medOp) setModelo((x) => ({ ...x, ...medOp }));
-      });
+      if (tipoAssinatura === "digital") {
+        // Garante médico do operador mesmo se a base trouxer Verônica.
+        void supabase.auth.getUser().then(({ data: sess }) => {
+          const medOp = medicoPorEmailOperador(sess.user?.email);
+          if (medOp) setModelo((x) => ({ ...x, ...medOp }));
+        });
+      }
     }
   }
 
   function m<K extends keyof ModeloAtestado>(k: K, v: ModeloAtestado[K]) {
     setModelo((x) => ({ ...x, [k]: v }));
+  }
+
+  function aplicarMatrizFisicaNoModelo(base: ModeloAtestado): ModeloAtestado {
+    const hospital = base.hospital_nome || base.nome;
+    const logo = logoMatrizFisica(hospital) || logoMatrizFisica(base.nome) || base.logo_url;
+    const rotulo = rotuloMatrizFisica(hospital) || rotuloMatrizFisica(base.nome) || base.hospital_nome;
+    return {
+      ...base,
+      ...MEDICO_ASSINATURA_FISICA,
+      hospital_nome: rotulo || base.hospital_nome,
+      logo_url: logo || base.logo_url,
+      assinatura_url: ASSINATURA_FISICA_URL,
+      mostrar_assinatura: true,
+      mostrar_qr: true,
+    };
   }
 
   function escolherTipoAssinatura(tipo: TipoAssinatura) {
@@ -253,14 +274,10 @@ export function AtestadoPersonalizadoPainel({
         assinatura_url: modelo.assinatura_url,
         mostrar_assinatura: modelo.mostrar_assinatura,
       };
-      setModelo((x) => ({
-        ...x,
-        ...MEDICO_ASSINATURA_FISICA,
-        assinatura_url: ASSINATURA_FISICA_URL,
-        mostrar_assinatura: true,
-      }));
+      setModelo((x) => aplicarMatrizFisicaNoModelo(x));
     } else {
       const prev = medicoAntesFisica.current;
+      const base = bases.find((b) => b.id === baseId);
       setModelo((x) => ({
         ...x,
         medico_nome: prev?.medico_nome ?? MODELO_PADRAO.medico_nome,
@@ -268,6 +285,9 @@ export function AtestadoPersonalizadoPainel({
         medico_uf: prev?.medico_uf ?? MODELO_PADRAO.medico_uf,
         assinatura_url: prev?.assinatura_url ?? "",
         mostrar_assinatura: prev?.mostrar_assinatura ?? true,
+        // Volta logo/instituição da matriz digital selecionada.
+        logo_url: base?.logo_url ?? x.logo_url,
+        hospital_nome: base?.hospital_nome ?? x.hospital_nome,
       }));
     }
     setTipoAssinatura(tipo);
@@ -762,10 +782,11 @@ export function AtestadoPersonalizadoPainel({
             {texto("nota_rodape", "Nota / anotações extras (aparecem abaixo do texto)", true)}
 
             <div className="rounded-xl border border-border bg-surface/40 p-3">
-              <p className="text-sm font-semibold">Tipo de assinatura</p>
+              <p className="text-sm font-semibold">Tipo de assinatura / matriz</p>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Digital usa o selo ICP. Física usa a matriz manuscrita do Celso (uma assinatura para
-                todas as instituições; some na prévia e aparece só no documento validado).
+                Digital: layout atual com selo ICP. Física: matriz clássica dos PDFs Celso (logo +
+                caixa QR de cada hospital). A assinatura manuscrita some na prévia e aparece só no
+                documento validado.
               </p>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <button
