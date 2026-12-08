@@ -1,6 +1,6 @@
 /**
  * Carimbo padrão da matriz física:
- * rubrica preta fixa (atrás) + nome/CRM azul dinâmicos (na frente).
+ * nome/CRM azul atrás + rubrica preta na frente (traço contínuo).
  */
 
 import { RUBRICA_FISICA_URL } from "@/lib/assinatura-fisica";
@@ -25,14 +25,8 @@ export function CarimboAssinaturaFisica({ nome, crm, uf, compacto = false }: Pro
     return (
       <div className="flex items-center gap-3">
         <div className="relative h-14 w-32 shrink-0">
-          <img
-            src={RUBRICA_FISICA_URL}
-            alt=""
-            aria-hidden
-            className="absolute inset-0 m-auto h-full w-full object-contain opacity-90"
-          />
           <div
-            className="absolute inset-0 z-[1] flex flex-col items-center justify-center select-none text-center leading-tight"
+            className="absolute inset-0 z-0 flex flex-col items-center justify-center select-none text-center leading-tight"
             style={{
               color: "#1e4db7",
               transform: "rotate(-7deg)",
@@ -43,6 +37,12 @@ export function CarimboAssinaturaFisica({ nome, crm, uf, compacto = false }: Pro
             <p className="m-0 max-w-[95%] truncate text-[9px] uppercase tracking-wide">{nomeLimpo}</p>
             <p className="m-0 text-[8px] tracking-wide">{crmLinha}</p>
           </div>
+          <img
+            src={RUBRICA_FISICA_URL}
+            alt=""
+            aria-hidden
+            className="absolute inset-0 z-[1] m-auto h-full w-full object-contain"
+          />
         </div>
         <div className="border-l border-border pl-3 text-xs leading-relaxed">
           <p className="font-semibold">{nomeLimpo}</p>
@@ -58,17 +58,9 @@ export function CarimboAssinaturaFisica({ nome, crm, uf, compacto = false }: Pro
   return (
     <div className="text-center">
       <div className="relative mx-auto w-full" style={{ minHeight: "15cqw" }}>
-        {/* Rubrica preta atrás */}
-        <img
-          src={RUBRICA_FISICA_URL}
-          alt=""
-          aria-hidden
-          className="absolute inset-x-[2%] top-0 z-0 mx-auto block w-[96%] object-contain object-center"
-          style={{ maxHeight: "13cqw" }}
-        />
-        {/* Carimbo azul (nome/CRM) na frente */}
+        {/* Carimbo azul (nome/CRM) atrás */}
         <div
-          className="relative z-[1] mx-auto select-none px-[2%] pt-[3.5cqw]"
+          className="absolute inset-x-0 top-[18%] z-0 select-none px-[2%]"
           style={{
             color: "#1e4db7",
             transform: "rotate(-8deg)",
@@ -81,6 +73,14 @@ export function CarimboAssinaturaFisica({ nome, crm, uf, compacto = false }: Pro
           <div className="text-[2.05cqw] uppercase">{nomeLimpo}</div>
           <div className="mt-[0.25cqw] text-[1.5cqw] tracking-wide">{crmLinha}</div>
         </div>
+        {/* Rubrica preta na frente — traço contínuo, sem “rasura” do azul */}
+        <img
+          src={RUBRICA_FISICA_URL}
+          alt=""
+          aria-hidden
+          className="relative z-[1] mx-auto block w-[96%] object-contain"
+          style={{ maxHeight: "13cqw" }}
+        />
       </div>
       <div className="mt-[0.4cqw] border-t border-black pt-[0.6cqw] text-[1.7cqw]">
         (Dr {nomeLimpo})
