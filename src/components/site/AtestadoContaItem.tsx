@@ -147,6 +147,10 @@ export function AtestadoAcoes({
           dataEmissao: s("data_emissao"),
           emitidoEm: s("emitido_em"),
           textoCorpo: s("texto_corpo"),
+          tipoAssinatura: Array.isArray(c["extras"]) &&
+            (c["extras"] as string[]).some((e) => String(e).toLowerCase() === "assinatura_fisica")
+              ? "fisica"
+              : "digital",
         },
         ...(r.modelo ? { modelo: r.modelo as unknown as ModeloAtestado } : {}),
       });

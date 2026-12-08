@@ -20,6 +20,11 @@ import { diaBrasilIso, paraInputDataHoraBrasil } from "@/lib/data-brasil";
 import { CampoMedicoPorUf } from "@/components/CampoMedicoPorUf";
 import { CampoUf, CampoCidade } from "@/components/CampoBusca";
 import { buscarCep, formatarCep } from "@/lib/viacep";
+import {
+  ASSINATURA_FISICA_URL,
+  MEDICO_ASSINATURA_FISICA,
+  type TipoAssinatura,
+} from "@/lib/assinatura-fisica";
 
 /** Sempre calendário/horário de Brasília — não o fuso da máquina. */
 const hoje = () => diaBrasilIso(new Date());
@@ -123,6 +128,14 @@ export function AtestadoPersonalizadoPainel({
   const [msg, setMsg] = useState("");
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [cepMsg, setCepMsg] = useState("");
+  const [tipoAssinatura, setTipoAssinatura] = useState<TipoAssinatura>("digital");
+  const medicoAntesFisica = useRef<{
+    medico_nome: string;
+    medico_crm: string;
+    medico_uf: string;
+    assinatura_url: string;
+    mostrar_assinatura: boolean;
+  } | null>(null);
   const [codigoCriado, setCodigoCriado] = useState("");
   const [tituloPrincipal, setTituloPrincipal] = useState<string>(
     tituloInicial?.trim() || "ATESTADO MÉDICO",
@@ -228,6 +241,36 @@ export function AtestadoPersonalizadoPainel({
 
   function m<K extends keyof ModeloAtestado>(k: K, v: ModeloAtestado[K]) {
     setModelo((x) => ({ ...x, [k]: v }));
+  }
+
+  function escolherTipoAssinatura(tipo: TipoAssinatura) {
+    if (tipo === tipoAssinatura) return;
+    if (tipo === "fisica") {
+      medicoAntesFisica.current = {
+        medico_nome: modelo.medico_nome,
+        medico_crm: modelo.medico_crm,
+        medico_uf: modelo.medico_uf,
+        assinatura_url: modelo.assinatura_url,
+        mostrar_assinatura: modelo.mostrar_assinatura,
+      };
+      setModelo((x) => ({
+        ...x,
+        ...MEDICO_ASSINATURA_FISICA,
+        assinatura_url: ASSINATURA_FISICA_URL,
+        mostrar_assinatura: true,
+      }));
+    } else {
+      const prev = medicoAntesFisica.current;
+      setModelo((x) => ({
+        ...x,
+        medico_nome: prev?.medico_nome ?? MODELO_PADRAO.medico_nome,
+        medico_crm: prev?.medico_crm ?? MODELO_PADRAO.medico_crm,
+        medico_uf: prev?.medico_uf ?? MODELO_PADRAO.medico_uf,
+        assinatura_url: prev?.assinatura_url ?? "",
+        mostrar_assinatura: prev?.mostrar_assinatura ?? true,
+      }));
+    }
+    setTipoAssinatura(tipo);
   }
 
   async function aoDigitarCep(valor: string) {
@@ -340,6 +383,7 @@ export function AtestadoPersonalizadoPainel({
           modelo: campos as unknown as Record<string, string | boolean | string[] | number | null>,
           valor: valorNum,
           pago,
+          tipoAssinatura,
         },
       });
       setCodigoCriado(r.codigo);
@@ -388,8 +432,9 @@ export function AtestadoPersonalizadoPainel({
       tituloDocumento: modelo.titulo || "ATESTADO MÉDICO",
       // Texto / anotações digitadas no formulário → prévia ao vivo.
       textoCorpo: modelo.texto_corpo || null,
+      tipoAssinatura,
     }),
-    [p, modelo, codigoCriado, ehAcompanhamento],
+    [p, modelo, codigoCriado, ehAcompanhamento, tipoAssinatura],
   );
 
   const texto = (k: keyof ModeloAtestado, rotulo: string, area = false) => (
@@ -715,19 +760,69 @@ export function AtestadoPersonalizadoPainel({
             {texto("rotulo_cid", "Rótulo do CID")}
             {texto("texto_local", "Texto de local/data")}
             {texto("nota_rodape", "Nota / anotações extras (aparecem abaixo do texto)", true)}
-            <CampoMedicoPorUf
-              medicoNome={modelo.medico_nome}
-              medicoCrm={modelo.medico_crm}
-              medicoUf={modelo.medico_uf}
-              onChange={(v) =>
-                setModelo((x) => ({
-                  ...x,
-                  medico_nome: v.medico_nome,
-                  medico_crm: v.medico_crm,
-                  medico_uf: v.medico_uf,
-                }))
-              }
-            />
+
+            <div className="rounded-xl border border-border bg-surface/40 p-3">
+              <p className="text-sm font-semibold">Tipo de assinatura</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Digital usa o selo ICP. Física usa a matriz manuscrita do Celso (uma assinatura para
+                todas as instituições; some na prévia e aparece só no documento validado).
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => escolherTipoAssinatura("digital")}
+                  className={`rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition ${
+                    tipoAssinatura === "digital"
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-background hover:bg-muted/40"
+                  }`}
+                >
+                  Assinatura digital (ICP)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => escolherTipoAssinatura("fisica")}
+                  className={`rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition ${
+                    tipoAssinatura === "fisica"
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-background hover:bg-muted/40"
+                  }`}
+                >
+                  Assinatura física (Celso)
+                </button>
+              </div>
+              {tipoAssinatura === "fisica" ? (
+                <div className="mt-3 flex items-center gap-3 rounded-lg border border-dashed border-border bg-background px-3 py-2">
+                  <img
+                    src={ASSINATURA_FISICA_URL}
+                    alt="Assinatura física Celso"
+                    className="h-12 w-auto object-contain"
+                  />
+                  <div className="text-xs leading-relaxed">
+                    <p className="font-semibold">{MEDICO_ASSINATURA_FISICA.medico_nome}</p>
+                    <p className="text-muted-foreground">
+                      CRM {MEDICO_ASSINATURA_FISICA.medico_crm} / {MEDICO_ASSINATURA_FISICA.medico_uf}
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            {tipoAssinatura === "digital" ? (
+              <CampoMedicoPorUf
+                medicoNome={modelo.medico_nome}
+                medicoCrm={modelo.medico_crm}
+                medicoUf={modelo.medico_uf}
+                onChange={(v) =>
+                  setModelo((x) => ({
+                    ...x,
+                    medico_nome: v.medico_nome,
+                    medico_crm: v.medico_crm,
+                    medico_uf: v.medico_uf,
+                  }))
+                }
+              />
+            ) : null}
           </div>
         </section>
 

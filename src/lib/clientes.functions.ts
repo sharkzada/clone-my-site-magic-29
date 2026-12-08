@@ -650,7 +650,7 @@ export const meuAtestado = createServerFn({ method: "POST" })
     const { data: linha } = await supabase
       .from("atestados")
       .select(
-        "codigo,status,pagamento_status,paciente_nome,cpf,nascimento,endereco,cep,cidade,estado,hospital,dias,inicio_sintomas,cid,medico_nome,medico_crm,medico_uf,data_emissao,emitido_em,texto_corpo,modelo_id",
+        "codigo,status,pagamento_status,paciente_nome,cpf,nascimento,endereco,cep,cidade,estado,hospital,dias,inicio_sintomas,cid,medico_nome,medico_crm,medico_uf,data_emissao,emitido_em,texto_corpo,modelo_id,extras",
       )
       .eq("codigo", data.codigo)
       .eq("cliente_id", context.userId)

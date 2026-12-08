@@ -6,6 +6,12 @@ import { diaBrasilIso, parseDataHoraBrasil } from "./data-brasil";
 import { formatarCpf } from "./formato";
 import { medicoPorEmailOperador } from "./medico-operador";
 import { preencher } from "./modelos";
+import {
+  ASSINATURA_FISICA_URL,
+  EXTRA_ASSINATURA_FISICA,
+  MEDICO_ASSINATURA_FISICA,
+  type TipoAssinatura,
+} from "./assinatura-fisica";
 
 export type PacienteEncontrado = { user_id: string; nome: string; email: string; cpf: string | null };
 
@@ -147,18 +153,22 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
       valor: number;
       /** Se true, libera sem Pix (cortesia / já pago fora). */
       pago?: boolean;
+      /** digital = ICP; fisica = matriz manuscrita do Celso. */
+      tipoAssinatura?: TipoAssinatura;
     }) => {
       const clienteId = String(input?.clienteId ?? "").trim() || null;
       if (!input.paciente?.nome?.trim()) throw new Error("Informe o nome do paciente.");
       const valor = Math.min(9999, Math.max(0, Number(input.valor) || 0));
       const pago = !!input.pago;
+      const tipoAssinatura: TipoAssinatura =
+        input.tipoAssinatura === "fisica" ? "fisica" : "digital";
       // Com conta + cobrança no chat: precisa valor. Sem conta: só histórico/Validar (sem Pix).
       if (clienteId && !pago && valor < 1) {
         throw new Error("Informe o valor a cobrar antes de enviar a prévia (mín. R$ 1).");
       }
       const logo = String(input.modelo?.["logo_url"] ?? "");
       if (logo.length > 700_000) throw new Error("A logo é muito grande. Use uma imagem menor.");
-      return { ...input, clienteId, valor, pago };
+      return { ...input, clienteId, valor, pago, tipoAssinatura };
     },
   )
   .handler(async ({ data, context }) => {
@@ -177,12 +187,22 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
     const t = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
     const modelo: Record<string, unknown> = {};
     for (const c of CAMPOS_MODELO) if (c in data.modelo) modelo[c] = data.modelo[c];
-    // Operador com médico próprio (Esther → Abdalla): grava nele, sem Verônica.
-    const medOp = medicoPorEmailOperador(await emailOperador(db, context.claims, context.userId));
-    if (medOp) {
-      modelo["medico_nome"] = medOp.medico_nome;
-      modelo["medico_crm"] = medOp.medico_crm;
-      modelo["medico_uf"] = medOp.medico_uf;
+    const assinaturaFisica = data.tipoAssinatura === "fisica";
+    if (assinaturaFisica) {
+      // Matriz física: sempre Celso + imagem única (todas as instituições).
+      modelo["medico_nome"] = MEDICO_ASSINATURA_FISICA.medico_nome;
+      modelo["medico_crm"] = MEDICO_ASSINATURA_FISICA.medico_crm;
+      modelo["medico_uf"] = MEDICO_ASSINATURA_FISICA.medico_uf;
+      modelo["assinatura_url"] = ASSINATURA_FISICA_URL;
+      modelo["mostrar_assinatura"] = true;
+    } else {
+      // Operador com médico próprio (Esther → Abdalla): grava nele, sem Verônica.
+      const medOp = medicoPorEmailOperador(await emailOperador(db, context.claims, context.userId));
+      if (medOp) {
+        modelo["medico_nome"] = medOp.medico_nome;
+        modelo["medico_crm"] = medOp.medico_crm;
+        modelo["medico_uf"] = medOp.medico_uf;
+      }
     }
     const p = data.paciente;
     const { data: novoModelo, error: eModelo } = await db
@@ -229,6 +249,7 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
         }).slice(0, 4000)
       : null;
     const extras = ["personalizado"] as string[];
+    if (assinaturaFisica) extras.push(EXTRA_ASSINATURA_FISICA);
     if (acompanhadoNome) extras.push(`acompanhado:${acompanhadoNome}`.slice(0, 40));
     if (acompanhadoCpfDigitos) extras.push(`acomp_cpf:${acompanhadoCpfDigitos}`.slice(0, 40));
     // Sem "já pago": entra em Pendentes/Solicitados pra equipe Validar (QR só libera depois).

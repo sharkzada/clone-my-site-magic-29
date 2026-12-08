@@ -5,6 +5,7 @@ import { consultarAtestado } from "@/lib/atestados.functions";
 import { formatarData, porExtenso } from "@/lib/atestado-tipos";
 import { formatarCpf } from "@/lib/formato";
 import { MODELO_PADRAO, type ModeloAtestado } from "@/lib/modelos";
+import { ehAssinaturaFisica } from "@/lib/assinatura-fisica";
 import { AtestadoDocumento, type DadosAtestado } from "@/components/atestado/AtestadoDocumento";
 import { baixarComoPdf } from "@/lib/pdf";
 import {
@@ -159,6 +160,11 @@ function Validacao() {
     emitidoEm: dados.emitido_em,
     textoCorpo: dados.texto_corpo,
     tituloDocumento: tituloDoc,
+    tipoAssinatura: ehAssinaturaFisica(
+      (dados as { extras?: string[] | null }).extras,
+    )
+      ? "fisica"
+      : "digital",
   };
 
   if (verDoc) {

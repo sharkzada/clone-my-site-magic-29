@@ -20,6 +20,10 @@ function assinar(rotulo: string, medico: string, dataHora: string, leis: string)
   return `${rotulo} assinado digitalmente por ${medico} em ${dataHora}, ${leis}.`;
 }
 
+function assinarFisico(rotulo: string, medico: string, dataHora: string, leis: string) {
+  return `${rotulo} assinado por ${medico} em ${dataHora}, ${leis}.`;
+}
+
 const TEXTOS: Record<string, TextoLegalDocumento> = {
   "ATESTADO MÉDICO": {
     rotulo: "Atestado médico",
@@ -140,16 +144,35 @@ const TEXTOS: Record<string, TextoLegalDocumento> = {
 };
 
 /** Resolve o bloco legal a partir do título / tipo impresso no documento. */
-export function textoLegalDocumento(tituloOuTipo: string): TextoLegalDocumento {
+export function textoLegalDocumento(
+  tituloOuTipo: string,
+  tipoAssinatura: "digital" | "fisica" = "digital",
+): TextoLegalDocumento {
   const p = principalDoTitulo(tituloOuTipo);
-  if (TEXTOS[p]) return TEXTOS[p]!;
-  if (/DECLARA/.test(p)) return TEXTOS["DECLARAÇÃO DE COMPARECIMENTO"]!;
-  if (/ACOMPANH/.test(p)) return TEXTOS["ATESTADO DE ACOMPANHAMENTO"]!;
-  if (/RECEITA|PRESCRI/.test(p)) return TEXTOS["RECEITA MÉDICA"]!;
-  if (/EXAME/.test(p)) return TEXTOS["PEDIDO DE EXAME"]!;
-  if (/LAUDO/.test(p)) return TEXTOS["LAUDO MÉDICO"]!;
-  if (/RELAT[ÓO]RIO/.test(p)) return TEXTOS["RELATÓRIO MÉDICO"]!;
-  if (/ENCAMINH/.test(p)) return TEXTOS["ENCAMINHAMENTO MÉDICO"]!;
-  if (/ATESTADO/.test(p)) return TEXTOS["ATESTADO MÉDICO"]!;
-  return TEXTOS["ATESTADO MÉDICO"]!;
+  const base =
+    TEXTOS[p] ??
+    (/DECLARA/.test(p)
+      ? TEXTOS["DECLARAÇÃO DE COMPARECIMENTO"]
+      : /ACOMPANH/.test(p)
+        ? TEXTOS["ATESTADO DE ACOMPANHAMENTO"]
+        : /RECEITA|PRESCRI/.test(p)
+          ? TEXTOS["RECEITA MÉDICA"]
+          : /EXAME/.test(p)
+            ? TEXTOS["PEDIDO DE EXAME"]
+            : /LAUDO/.test(p)
+              ? TEXTOS["LAUDO MÉDICO"]
+              : /RELAT[ÓO]RIO/.test(p)
+                ? TEXTOS["RELATÓRIO MÉDICO"]
+                : /ENCAMINH/.test(p)
+                  ? TEXTOS["ENCAMINHAMENTO MÉDICO"]
+                  : TEXTOS["ATESTADO MÉDICO"])!;
+
+  if (tipoAssinatura !== "fisica") return base;
+
+  // Assinatura física: remove menção a certificado digital / ICP no rodapé.
+  const leisFisicas = "conforme Resolução CFM nº 2.299/2021 e Resolução CFM nº 2.381/2024";
+  return {
+    ...base,
+    assinatura: (m, d) => assinarFisico(base.rotulo, m, d, leisFisicas),
+  };
 }

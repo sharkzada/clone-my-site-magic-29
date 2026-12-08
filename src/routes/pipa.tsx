@@ -108,6 +108,7 @@ import {
   PLACEHOLDERS,
   textoLocalPorTitulo,
 } from "@/lib/modelos";
+import { ehAssinaturaFisica } from "@/lib/assinatura-fisica";
 import { useNomesOperadores } from "@/lib/operadores";
 
 import { CampoCid } from "@/components/CampoCid";
@@ -1333,6 +1334,7 @@ function Painel({
               emitidoEm: previa.emitido_em ?? null,
               textoCorpo: previa.texto_corpo ?? null,
               tituloDocumento: previa.problema ?? modeloPrevia?.titulo ?? null,
+              tipoAssinatura: ehAssinaturaFisica(previa.extras) ? "fisica" : "digital",
             }}
           />
         </Modal>

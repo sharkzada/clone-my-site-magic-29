@@ -330,7 +330,7 @@ export const consultarAtestado = createServerFn({ method: "GET" })
     const { data: linha } = await supabase
       .from("atestados")
       .select(
-        "codigo,status,paciente_nome,cpf,nascimento,endereco,cep,dias,inicio_sintomas,data_emissao,emitido_em,medico_nome,medico_crm,medico_uf,cid,hospital,cidade,estado,problema,texto_corpo,modelo_id",
+        "codigo,status,paciente_nome,cpf,nascimento,endereco,cep,dias,inicio_sintomas,data_emissao,emitido_em,medico_nome,medico_crm,medico_uf,cid,hospital,cidade,estado,problema,texto_corpo,modelo_id,extras",
       )
       .ilike("codigo", data.codigo)
       .maybeSingle();
@@ -370,6 +370,9 @@ export const consultarAtestado = createServerFn({ method: "GET" })
       problema: (registro["problema"] as string) ?? null,
       texto_corpo: valido ? ((registro["texto_corpo"] as string) ?? null) : null,
       cid: valido ? ((registro["cid"] as string) ?? null) : null,
+      extras: Array.isArray(registro["extras"])
+        ? (registro["extras"] as string[])
+        : [],
     };
   });
 
