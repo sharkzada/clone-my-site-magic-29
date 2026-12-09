@@ -454,15 +454,15 @@ export function MatrizAtestado({
           </div>
         ) : null}
 
-        {/* Empurra cidade/data + carimbo para perto do rodapé. */}
-        <div style={{ flex: 1, minHeight: fisica ? "6cqw" : "8cqw" }} aria-hidden />
+        {/* Empurra cidade/data + carimbo para baixo (perto do rodapé). */}
+        <div style={{ flex: 1, minHeight: fisica ? "14cqw" : "8cqw" }} aria-hidden />
 
         {textoLocal ? (
           <p
             style={{
               ...linha,
-              marginTop: "1cqw",
-              marginBottom: "1.2cqw",
+              marginTop: fisica ? "3cqw" : "1cqw",
+              marginBottom: fisica ? "2.5cqw" : "1.2cqw",
               fontSize: "2.4cqw",
               lineHeight: 1.35,
               whiteSpace: "pre-wrap",
@@ -479,15 +479,15 @@ export function MatrizAtestado({
               style={{
                 marginLeft: "auto",
                 marginRight: "0",
-                marginTop: "1.5cqw",
-                marginBottom: "1.5cqw",
+                marginTop: "2.5cqw",
+                marginBottom: "3cqw",
                 width: "44%",
               }}
             >
               <CarimboAssinaturaFisica nome={medico} crm={crm} uf={uf} />
             </div>
           ) : (
-            <div style={{ marginTop: "1.5cqw", marginBottom: "1.5cqw", minHeight: "12cqw" }} aria-hidden />
+            <div style={{ marginTop: "2.5cqw", marginBottom: "3cqw", minHeight: "12cqw" }} aria-hidden />
           )
         ) : null}
 
