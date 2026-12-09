@@ -454,18 +454,8 @@ export function MatrizAtestado({
           </div>
         ) : null}
 
-        {/* Física: carimbo do médico logo abaixo do CID (sem QR em lugar nenhum). */}
-        {fisica ? (
-          mostrarCarimboFisico ? (
-            <div style={{ marginLeft: "auto", marginRight: "4%", marginTop: "4cqw", width: "42%" }}>
-              <CarimboAssinaturaFisica nome={medico} crm={crm} uf={uf} />
-            </div>
-          ) : (
-            <div style={{ marginTop: "4cqw", minHeight: "8cqw" }} aria-hidden />
-          )
-        ) : null}
-
-        <div style={{ flex: 1, minHeight: fisica ? "4cqw" : "8cqw" }} aria-hidden />
+        {/* Empurra cidade/data + carimbo para perto do rodapé. */}
+        <div style={{ flex: 1, minHeight: fisica ? "6cqw" : "8cqw" }} aria-hidden />
 
         {textoLocal ? (
           <p
@@ -482,11 +472,30 @@ export function MatrizAtestado({
           </p>
         ) : null}
 
+        {/* Física: carimbo no canto inferior direito (abaixo da cidade/data, acima do rodapé). */}
+        {fisica ? (
+          mostrarCarimboFisico ? (
+            <div
+              style={{
+                marginLeft: "auto",
+                marginRight: "0",
+                marginTop: "1.5cqw",
+                marginBottom: "1.5cqw",
+                width: "44%",
+              }}
+            >
+              <CarimboAssinaturaFisica nome={medico} crm={crm} uf={uf} />
+            </div>
+          ) : (
+            <div style={{ marginTop: "1.5cqw", marginBottom: "1.5cqw", minHeight: "12cqw" }} aria-hidden />
+          )
+        ) : null}
+
         {notaRodape ? (
           <p
             style={{
               ...linha,
-              marginTop: textoLocal ? "0.4cqw" : "1cqw",
+              marginTop: textoLocal || fisica ? "0.4cqw" : "1cqw",
               marginBottom: "1cqw",
               fontSize: "2.2cqw",
               lineHeight: 1.35,

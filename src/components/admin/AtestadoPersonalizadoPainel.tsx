@@ -795,7 +795,8 @@ export function AtestadoPersonalizadoPainel({
               <p className="text-sm font-semibold">Tipo de assinatura / matriz</p>
               <p className="mt-1 text-[11px] text-muted-foreground">
                 Digital: sempre Verônica com selo ICP + QR. Física: mesma matriz, sem QR, com
-                carimbo do médico (por UF) abaixo do CID — some na prévia e aparece só no validado.
+                carimbo do médico (por UF) no canto inferior direito — some na prévia e aparece só
+                no validado.
               </p>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <button
