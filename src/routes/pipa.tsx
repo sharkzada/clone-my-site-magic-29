@@ -189,7 +189,9 @@ function Admin() {
       setEmail(info.email);
       if (!info.papeis.length) setEstado("sem-acesso");
       else if (!info.totpConfigurado) setEstado("2fa-config");
-      // 2FA no dia a dia só nas abas Integrações e Avisos — médico entra direto no painel.
+      // Porta de entrada: exige autenticador antes de abrir o painel.
+      // Fluxo médico (validar/editar/chat) segue sem re-pedir 2FA na sessão.
+      else if (!info.verificado) setEstado("2fa-codigo");
       else setEstado("painel");
     } catch (e) {
       setErro((e as Error).message);
@@ -391,7 +393,7 @@ function PedirTotp({ onOk, onSair }: { onOk: () => void; onSair: () => void }) {
       <ShieldCheck className="mx-auto size-9 text-primary" />
       <h1 className="mt-3 text-lg font-bold">Verificação em duas etapas</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Digite o código atual do seu autenticador.
+        Para abrir o painel, digite o código atual do seu autenticador.
       </p>
       <form onSubmit={enviar} className="mt-5 space-y-3">
         <input

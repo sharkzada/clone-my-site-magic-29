@@ -18,8 +18,8 @@ export async function exigirEquipe(supabase: SupabaseClient, userId: string) {
   if (!papeis.includes("admin") && !papeis.includes("operador")) {
     throw new Error("Acesso restrito à equipe.");
   }
-  // 2FA de sessão NÃO é exigido no fluxo médico (editar/validar/chat).
-  // Só Integrações e Avisos pedem o código (ver exigirSessao2fa).
+  // 2FA já é exigido na porta de entrada do /pipa.
+  // Fluxo médico (editar/validar/chat) não re-pede o autenticador a cada ação.
   return papeis;
 }
 
