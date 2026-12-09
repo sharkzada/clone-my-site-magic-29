@@ -7,7 +7,7 @@ import {
 } from "@/lib/data-brasil";
 import { formatarCpf } from "@/lib/formato";
 import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
-import { logoHospital } from "@/lib/hospitais";
+import { logoHospital, rotuloHospital } from "@/lib/hospitais";
 import {
   preencher,
   TEXTO_CORPO_ATESTADO,
@@ -202,9 +202,15 @@ export function MatrizAtestado({
   const enderecoLinha =
     dados.endereco?.trim() ||
     [dados.cidade?.trim(), dados.estado?.trim()].filter(Boolean).join(" ");
+  // Hospital do atestado (edição Amil→UPA) manda sobre o modelo antigo.
+  const instituicao =
+    rotuloHospital(dados.hospital) ||
+    dados.hospital?.trim() ||
+    modelo.hospital_nome.trim() ||
+    "";
   const logoUrl =
-    modelo.logo_url?.trim() ||
     logoHospital(dados.hospital) ||
+    modelo.logo_url?.trim() ||
     logoHospital(modelo.hospital_nome) ||
     null;
   const logoExterna = /^https?:\/\//i.test(logoUrl ?? "");
@@ -228,7 +234,7 @@ export function MatrizAtestado({
     estado: dados.estado ? ` - ${dados.estado}` : "",
     uf: dados.estado?.trim() || "",
     data_extenso: dataExtenso(emissao),
-    hospital: modelo.hospital_nome.trim() || dados.hospital?.trim() || "Clínica Médica Parceira",
+    hospital: instituicao || "Clínica Médica Parceira",
     medico,
     crm,
     cid: dados.cid ?? "",
@@ -254,8 +260,6 @@ export function MatrizAtestado({
   );
   const dataHoraAssinatura = emissaoCompleta(dados);
   const linha = { margin: 0, padding: 0 } as const;
-  const instituicao =
-    modelo.hospital_nome.trim() || dados.hospital?.trim() || "";
   // Física: carimbo só no documento validado (igual regra anterior).
   const mostrarCarimboFisico = fisica && !previa && validado;
 
