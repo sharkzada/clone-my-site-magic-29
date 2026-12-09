@@ -49,6 +49,7 @@ export const MEDICOS_POR_UF: MedicoPorUf[] = [
   { nome: "ACÁCIO FERREIRA NUNES", crm: "6972", uf: "PI", sexo: "M" },
   { nome: "ABILIO MOURA CARDOSO LOPES", crm: "812641", uf: "RJ", sexo: "M" },
   { nome: "ABNER DAVID FADLALLAH", crm: "1209655", uf: "RJ", sexo: "M" },
+  { nome: "VERÔNICA HÜHNE DE VASCONCELLOS", crm: "52-1106937", uf: "RJ", sexo: "F" },
   { nome: "ADALBERTO ATSUSHI HAMAGUCHI PORTO", crm: "8612", uf: "RN", sexo: "M" },
   { nome: "ADEMAR ALEXANDRE DE MORAIS", crm: "4951", uf: "RN", sexo: "M" },
   { nome: "ABDALLA JUMA ABDALLA ABDEL HAMID", crm: "17972", uf: "RS", sexo: "M" },
