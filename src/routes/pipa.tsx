@@ -109,12 +109,19 @@ import {
   PLACEHOLDERS,
   textoLocalPorTitulo,
 } from "@/lib/modelos";
-import { ehAssinaturaFisica } from "@/lib/assinatura-fisica";
+import {
+  ASSINATURA_FISICA_URL,
+  comExtraAssinaturaFisica,
+  ehAssinaturaFisica,
+  EXTRA_ASSINATURA_FISICA,
+  type TipoAssinatura,
+} from "@/lib/assinatura-fisica";
 import { useNomesOperadores } from "@/lib/operadores";
 
 import { CampoCid } from "@/components/CampoCid";
 import { CampoUf, CampoCidade } from "@/components/CampoBusca";
 import { CampoMedicoPorUf } from "@/components/CampoMedicoPorUf";
+import { CarimboAssinaturaFisica } from "@/components/atestado/CarimboAssinaturaFisica";
 import {
   abaHistoricoPorChave,
   ehAbaHistorico,
@@ -1937,6 +1944,9 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
   }, [item]);
 
   const [form, setForm] = useState(inicial);
+  const [tipoAssinatura, setTipoAssinatura] = useState<TipoAssinatura>(() =>
+    ehAssinaturaFisica(item.extras) ? "fisica" : "digital",
+  );
   const [rodapeCarregado, setRodapeCarregado] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -1970,6 +1980,19 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
     } else if (form["data_emissao"]) {
       campos["data_emissao"] = String(form["data_emissao"]).slice(0, 10);
     }
+    // Tipo de assinatura (igual Personalizado): digital ICP ou carimbo físico.
+    const extrasBase = (item.extras ?? []).filter(
+      (e) => String(e).trim().toLowerCase() !== EXTRA_ASSINATURA_FISICA,
+    );
+    if (tipoAssinatura === "fisica") {
+      campos["extras"] = comExtraAssinaturaFisica(extrasBase);
+      campos["assinatura_url"] = ASSINATURA_FISICA_URL;
+      campos["mostrar_assinatura"] = true;
+    } else {
+      campos["extras"] = extrasBase;
+      campos["assinatura_url"] = "";
+      campos["mostrar_assinatura"] = true;
+    }
     try {
       await salvarAtestado({ data: { id: item.id, campos } });
       if (item.modelo_id) invalidarCacheModelo(item.modelo_id);
@@ -1984,24 +2007,12 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
     <form onSubmit={salvar} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
         {CAMPOS_EDITAVEIS.map((campo) => {
-          if (campo.chave === "medico_crm" || campo.chave === "medico_uf") return null;
-          if (campo.chave === "medico_nome") {
-            return (
-              <CampoMedicoPorUf
-                key="medico-por-uf"
-                medicoNome={form["medico_nome"] ?? ""}
-                medicoCrm={form["medico_crm"] ?? ""}
-                medicoUf={form["medico_uf"] ?? ""}
-                onChange={(v) =>
-                  setForm((f) => ({
-                    ...f,
-                    medico_nome: v.medico_nome,
-                    medico_crm: v.medico_crm,
-                    medico_uf: v.medico_uf,
-                  }))
-                }
-              />
-            );
+          if (
+            campo.chave === "medico_crm" ||
+            campo.chave === "medico_uf" ||
+            campo.chave === "medico_nome"
+          ) {
+            return null;
           }
           if (campo.chave === "hospital") {
             return (
@@ -2089,6 +2100,63 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
         })}
 
       </div>
+
+      <div className="rounded-xl border border-border bg-surface/40 p-3">
+        <p className="text-sm font-semibold">Tipo de assinatura</p>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          Igual ao Personalizado: digital com selo ICP ou física com carimbo + médico por UF.
+        </p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setTipoAssinatura("digital")}
+            className={`rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition ${
+              tipoAssinatura === "digital"
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border bg-background hover:bg-muted/40"
+            }`}
+          >
+            Assinatura digital (ICP)
+          </button>
+          <button
+            type="button"
+            onClick={() => setTipoAssinatura("fisica")}
+            className={`rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition ${
+              tipoAssinatura === "fisica"
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border bg-background hover:bg-muted/40"
+            }`}
+          >
+            Assinatura física (carimbo)
+          </button>
+        </div>
+        {tipoAssinatura === "fisica" ? (
+          <div className="mt-3 rounded-lg border border-dashed border-border bg-background px-3 py-2">
+            <CarimboAssinaturaFisica
+              compacto
+              nome={form["medico_nome"] ?? ""}
+              crm={form["medico_crm"] ?? ""}
+              uf={form["medico_uf"] ?? ""}
+            />
+          </div>
+        ) : null}
+        <div className="mt-3">
+          <CampoMedicoPorUf
+            medicoNome={form["medico_nome"] ?? ""}
+            medicoCrm={form["medico_crm"] ?? ""}
+            medicoUf={form["medico_uf"] ?? ""}
+            onChange={(v) =>
+              setForm((f) => ({
+                ...f,
+                medico_nome: v.medico_nome,
+                medico_crm: v.medico_crm,
+                medico_uf: v.medico_uf,
+              }))
+            }
+          />
+        </div>
+      </div>
+
       <label className="block text-xs font-semibold">
         <span className="flex items-center justify-between gap-3">
           Texto do atestado (opcional)

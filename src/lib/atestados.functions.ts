@@ -498,18 +498,28 @@ export const salvarAtestado = createServerFn({ method: "POST" })
       "texto_corpo",
       "valor",
       "status",
+      "extras",
     ];
     const campos: Record<string, unknown> = {};
     for (const chave of permitidos) {
       if (chave in data.campos) campos[chave] = data.campos[chave] === "" ? null : data.campos[chave];
     }
+    if ("extras" in campos) {
+      const brutos = Array.isArray(campos["extras"]) ? (campos["extras"] as unknown[]) : [];
+      campos["extras"] = brutos
+        .map((e) => String(e ?? "").trim().slice(0, 40))
+        .filter(Boolean)
+        .slice(0, 10);
+    }
     const supabase = await clienteAdmin();
     const { error } = await supabase.from("atestados").update(campos as never).eq("id", data.id);
     if (error) throw new Error("Não foi possível salvar as alterações.");
 
-    // Rodapé (texto_local / nota_rodape) fica no modelo ligado — permite editar ou remover no painel.
+    // Rodapé / assinatura no modelo ligado (texto_local, nota_rodape, carimbo físico).
     const editaRodape = "texto_local" in data.campos || "nota_rodape" in data.campos;
-    if (editaRodape) {
+    const editaAssinaturaModelo =
+      "assinatura_url" in data.campos || "mostrar_assinatura" in data.campos;
+    if (editaRodape || editaAssinaturaModelo) {
       const textoLocal =
         "texto_local" in data.campos ? String(data.campos["texto_local"] ?? "").slice(0, 500) : null;
       const notaRodape =
@@ -521,15 +531,25 @@ export const salvarAtestado = createServerFn({ method: "POST" })
         .maybeSingle();
       let modeloId = (atual?.modelo_id as string | null) ?? null;
       if (modeloId) {
-        const patch: Record<string, string> = {};
+        const patch: Record<string, string | boolean> = {};
         if (textoLocal !== null) patch["texto_local"] = textoLocal;
         if (notaRodape !== null) patch["nota_rodape"] = notaRodape;
+        if ("assinatura_url" in data.campos) {
+          patch["assinatura_url"] = String(data.campos["assinatura_url"] ?? "").slice(0, 500);
+        }
+        if ("mostrar_assinatura" in data.campos) {
+          patch["mostrar_assinatura"] = Boolean(data.campos["mostrar_assinatura"]);
+        }
+        // Mantém médico do formulário no modelo (carimbo dinâmico).
+        if ("medico_nome" in campos) patch["medico_nome"] = String(campos["medico_nome"] ?? "").slice(0, 120);
+        if ("medico_crm" in campos) patch["medico_crm"] = String(campos["medico_crm"] ?? "").slice(0, 30);
+        if ("medico_uf" in campos) patch["medico_uf"] = String(campos["medico_uf"] ?? "").slice(0, 2);
         const { error: eMod } = await supabase
           .from("modelos_atestado")
           .update(patch as never)
           .eq("id", modeloId);
-        if (eMod) throw new Error("Não foi possível atualizar o rodapé do documento.");
-      } else {
+        if (eMod) throw new Error("Não foi possível atualizar o rodapé/assinatura do documento.");
+      } else if (editaRodape) {
         // Documento sem matriz própria: cria uma só pra este atestado.
         const { data: novoModelo, error: eNovo } = await supabase
           .from("modelos_atestado")
