@@ -286,7 +286,7 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
     for (const c of CAMPOS_MODELO) if (c in data.modelo) modelo[c] = data.modelo[c];
     const assinaturaFisica = data.tipoAssinatura === "fisica";
     if (assinaturaFisica) {
-      // Matriz física: layout clássico + logo da instituição + carimbo do médico escolhido (sem QR).
+      // Física: mesma matriz digital; marca carimbo + sem QR no documento.
       const hospital = String(modelo["hospital_nome"] ?? "");
       const logo = logoMatrizFisica(hospital) || String(modelo["logo_url"] ?? "");
       const rotulo = rotuloMatrizFisica(hospital) || hospital;

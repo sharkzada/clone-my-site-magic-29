@@ -794,9 +794,8 @@ export function AtestadoPersonalizadoPainel({
             <div className="rounded-xl border border-border bg-surface/40 p-3">
               <p className="text-sm font-semibold">Tipo de assinatura / matriz</p>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Digital: sempre Verônica com selo ICP (sem escolha de UF). Física: matriz clássica
-                sem caixa QR, com carimbo do médico escolhido por UF. O carimbo some na prévia e
-                aparece só no documento validado.
+                Digital: sempre Verônica com selo ICP + QR. Física: mesma matriz, sem QR, com
+                carimbo do médico (por UF) abaixo do CID — some na prévia e aparece só no validado.
               </p>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <button
@@ -919,10 +918,10 @@ export function AtestadoPersonalizadoPainel({
           )}
         </div>
         <PreviaAtestado
+          key={`previa-${tipoAssinatura}-${modelo.id}`}
           dados={dados}
           previa={!codigoCriado}
           validado={!!codigoCriado}
-          marcaDagua={!codigoCriado}
           modelo={modelo}
         />
         {previaPronta && !codigoCriado && (

@@ -2100,7 +2100,7 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
       <div className="rounded-xl border border-border bg-surface/40 p-3">
         <p className="text-sm font-semibold">Tipo de assinatura</p>
         <p className="mt-1 text-[11px] text-muted-foreground">
-          Digital: sempre Verônica (ICP). Física: carimbo + escolha do médico por UF.
+          Digital: Verônica (ICP + QR). Física: mesma matriz, carimbo abaixo do CID, sem QR.
         </p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <button
