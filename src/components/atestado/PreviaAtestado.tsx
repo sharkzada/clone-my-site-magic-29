@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Download, FileDown, Loader2 } from "lucide-react";
-import { toBlob } from "html-to-image";
-import { baixarComoPdf } from "@/lib/pdf";
+import { baixarComoPdf, capturarDocumentoBlob } from "@/lib/pdf";
 import { slugArquivoDocumento } from "@/lib/tipos-documento-atestado";
 import { AtestadoDocumento, type DadosAtestado } from "./AtestadoDocumento";
 import type { ModeloAtestado } from "@/lib/modelos";
@@ -58,8 +57,7 @@ export function PreviaAtestado({
 
 
   async function gerarImagem(alvo: HTMLDivElement | null) {
-    if (!alvo) return null;
-    return toBlob(alvo, { pixelRatio: 4, cacheBust: true, backgroundColor: "#ffffff" });
+    return capturarDocumentoBlob(alvo, 3);
   }
 
   async function copiar(alvo: HTMLDivElement | null, rotulo: string) {

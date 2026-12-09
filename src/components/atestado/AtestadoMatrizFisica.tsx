@@ -182,14 +182,21 @@ export function AtestadoMatrizFisica({
 
           <div className="flex w-[52%] items-start gap-[1.6cqw] rounded-[0.6cqw] bg-[#f4f4f4] p-[1.4cqw] ring-1 ring-black/20">
             <div className="min-w-0 flex-1">
-              <p className="m-0 text-[1.5cqw] font-bold leading-[1.3]">{qrTitulo}</p>
-              <ol className="m-0 mt-[0.8cqw] flex list-none flex-col gap-[0.65cqw] p-0 text-[1.2cqw] leading-[1.4]">
+              <p className="m-0 text-[1.5cqw] font-bold leading-[1.35]">{qrTitulo}</p>
+              {/* margin em vez de gap: html-to-image zera gap no PDF */}
+              <ol className="m-0 mt-[0.8cqw] list-none p-0 text-[1.2cqw] leading-[1.45]">
                 {qrPassos.map((passo, i) => (
-                  <li key={`${passo}-${i}`} className="flex items-start gap-[0.6cqw]">
+                  <li
+                    key={`${passo}-${i}`}
+                    className="flex items-start"
+                    style={{ marginTop: i === 0 ? 0 : "0.65cqw" }}
+                  >
                     <span className="mt-[0.15cqw] flex size-[1.55cqw] shrink-0 items-center justify-center rounded-full text-[1cqw] font-bold leading-none ring-1 ring-black">
                       {i + 1}
                     </span>
-                    <span className="min-w-0 flex-1 leading-[1.4]">{passo}</span>
+                    <span className="min-w-0 flex-1 leading-[1.45]" style={{ marginLeft: "0.6cqw" }}>
+                      {passo}
+                    </span>
                   </li>
                 ))}
               </ol>
@@ -204,17 +211,30 @@ export function AtestadoMatrizFisica({
           </div>
         </div>
 
-        <div className="mt-[3.4cqw] text-[2cqw] leading-[1.6]">
-          <p className="m-0 font-bold">Paciente:</p>
-          <p className="m-0">{dados.pacienteNome || "—"}</p>
-          <p className="m-0 font-bold">CPF do Paciente:</p>
-          <div className="flex flex-wrap items-baseline gap-x-[6cqw]">
-            <span>{cpfFmt}</span>
-            <span>Nascimento: {nascimento}</span>
-            <span>Emissão: {formatarEmissaoBrasil(emitido)}</span>
-          </div>
-          <p className="m-0 font-bold">Endereço:</p>
-          <p className="m-0">{endereco}</p>
+        {/* Margens (não gap): na captura PDF o html-to-image zera gap/cqw e as linhas colidem. */}
+        <div className="mt-[3.4cqw] text-[2cqw]" style={{ lineHeight: 1.45 }}>
+          <p className="m-0 font-bold" style={{ lineHeight: 1.45 }}>
+            Paciente:
+          </p>
+          <p className="m-0 break-words" style={{ lineHeight: 1.45 }}>
+            {dados.pacienteNome || "—"}
+          </p>
+          <p className="m-0 font-bold" style={{ marginTop: "0.7cqw", lineHeight: 1.45 }}>
+            CPF do Paciente:
+          </p>
+          <p className="m-0" style={{ lineHeight: 1.45 }}>
+            <span className="whitespace-nowrap tabular-nums">{cpfFmt}</span>
+            <span className="inline-block w-[4cqw]" aria-hidden />
+            <span className="whitespace-nowrap">Nascimento: {nascimento}</span>
+            <span className="inline-block w-[4cqw]" aria-hidden />
+            <span className="whitespace-nowrap">Emissão: {formatarEmissaoBrasil(emitido)}</span>
+          </p>
+          <p className="m-0 font-bold" style={{ marginTop: "0.7cqw", lineHeight: 1.45 }}>
+            Endereço:
+          </p>
+          <p className="m-0 break-words" style={{ lineHeight: 1.45 }}>
+            {endereco}
+          </p>
         </div>
 
         <div className="mt-[2.4cqw] border-t border-black" />

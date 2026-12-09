@@ -1,4 +1,4 @@
-import { toPng, toJpeg } from "html-to-image";
+import { toPng, toJpeg, toBlob } from "html-to-image";
 
 const TAMANHO_MAX = 8 * 1024 * 1024; // 8 MB
 
@@ -213,22 +213,158 @@ function liberarOverflow(alvo: HTMLElement) {
   return () => restaurar.forEach((fn) => fn());
 }
 
+/**
+ * html-to-image clona via SVG foreignObject e costuma:
+ * - zerar `gap` do flex/grid
+ * - quebrar unidades `cqw` / container queries
+ * Resultado: CPF cortado, labels sobrepostos (“rasuras”) só no PDF.
+ * Congela tipografia/espaçamento em px e transforma gap em margin.
+ */
+function congelarLayoutParaCaptura(raiz: HTMLElement) {
+  const restaurar: Array<() => void> = [];
+  const prevRootStyle = raiz.getAttribute("style");
+  const nos = [raiz, ...Array.from(raiz.querySelectorAll<HTMLElement>("*"))];
+
+  for (const el of nos) {
+    const prev = el.getAttribute("style");
+    const cs = getComputedStyle(el);
+    const display = cs.display;
+    const rowGap = parseFloat(cs.rowGap) || 0;
+    const colGap = parseFloat(cs.columnGap) || 0;
+    const isFlexOrGrid = display.includes("flex") || display.includes("grid");
+
+    if (isFlexOrGrid && (rowGap > 0 || colGap > 0)) {
+      const col =
+        cs.flexDirection === "column" ||
+        cs.flexDirection === "column-reverse" ||
+        cs.flexDirection.startsWith("column");
+      const filhos = Array.from(el.children) as HTMLElement[];
+      filhos.forEach((filho, i) => {
+        if (i === 0) return;
+        const prevF = filho.getAttribute("style");
+        if (col && rowGap > 0) {
+          const mt = parseFloat(getComputedStyle(filho).marginTop) || 0;
+          filho.style.marginTop = `${mt + rowGap}px`;
+        } else if (!col && colGap > 0) {
+          const ml = parseFloat(getComputedStyle(filho).marginLeft) || 0;
+          filho.style.marginLeft = `${ml + colGap}px`;
+        }
+        if (rowGap > 0 && !col) {
+          const mb = parseFloat(getComputedStyle(filho).marginBottom) || 0;
+          // flex-wrap: empurra a linha de baixo
+          filho.style.marginBottom = `${Math.max(mb, rowGap)}px`;
+        }
+        restaurar.push(() => {
+          if (prevF == null) filho.removeAttribute("style");
+          else filho.setAttribute("style", prevF);
+        });
+      });
+      el.style.gap = "0px";
+      el.style.rowGap = "0px";
+      el.style.columnGap = "0px";
+    }
+
+    el.style.fontSize = cs.fontSize;
+    el.style.lineHeight =
+      cs.lineHeight === "normal" ? cs.fontSize : cs.lineHeight;
+    el.style.letterSpacing = cs.letterSpacing;
+    el.style.marginTop = cs.marginTop;
+    el.style.marginBottom = cs.marginBottom;
+    el.style.marginLeft = cs.marginLeft;
+    el.style.marginRight = cs.marginRight;
+    el.style.paddingTop = cs.paddingTop;
+    el.style.paddingBottom = cs.paddingBottom;
+    el.style.paddingLeft = cs.paddingLeft;
+    el.style.paddingRight = cs.paddingRight;
+    if (cs.whiteSpace && cs.whiteSpace !== "normal") {
+      el.style.whiteSpace = cs.whiteSpace;
+    }
+
+    restaurar.push(() => {
+      if (prev == null) el.removeAttribute("style");
+      else el.setAttribute("style", prev);
+    });
+  }
+
+  // Desliga container queries depois de congelar px — evita cqw=0 no clone.
+  const w = Math.max(raiz.scrollWidth, raiz.offsetWidth, 1);
+  const h = Math.max(raiz.scrollHeight, raiz.offsetHeight, 1);
+  raiz.style.containerType = "normal";
+  raiz.style.width = `${w}px`;
+  raiz.style.height = `${h}px`;
+  raiz.style.maxHeight = "none";
+  raiz.style.overflow = "visible";
+  // Garante rollback da raiz ao estilo original (antes do freeze).
+  restaurar.push(() => {
+    if (prevRootStyle == null) raiz.removeAttribute("style");
+    else raiz.setAttribute("style", prevRootStyle);
+  });
+
+  return () => {
+    for (let i = restaurar.length - 1; i >= 0; i--) restaurar[i]!();
+  };
+}
+
+async function prepararCaptura(alvo: HTMLElement) {
+  const restaurarOverflow = liberarOverflow(alvo);
+  const restaurarImagens = await embedarImagens(alvo);
+  const restaurarLogo = reforcarLogoFundo(alvo);
+  await esperarImagens(alvo);
+  await new Promise<void>((r) => requestAnimationFrame(() => r()));
+  const restaurarLayout = congelarLayoutParaCaptura(alvo);
+  await new Promise<void>((r) => requestAnimationFrame(() => r()));
+  const w = Math.max(alvo.scrollWidth, alvo.offsetWidth, 1);
+  const h = Math.max(alvo.scrollHeight, alvo.offsetHeight, 1);
+  return {
+    w,
+    h,
+    restaurar: () => {
+      restaurarLogo();
+      restaurarImagens();
+      restaurarLayout();
+      restaurarOverflow();
+    },
+  };
+}
+
+/** PNG do documento com o mesmo freeze de layout do PDF (evita rasura só no download). */
+export async function capturarDocumentoBlob(
+  alvo: HTMLElement | null,
+  pixelRatio = 3,
+): Promise<Blob | null> {
+  if (!alvo) return null;
+  await esperarImagens(alvo);
+  const prep = await prepararCaptura(alvo);
+  try {
+    return await toBlob(alvo, {
+      cacheBust: false,
+      backgroundColor: "#ffffff",
+      skipAutoScale: true,
+      pixelRatio,
+      width: prep.w,
+      height: prep.h,
+      style: {
+        overflow: "visible",
+        width: `${prep.w}px`,
+        height: `${prep.h}px`,
+        maxHeight: "none",
+        containerType: "normal",
+      },
+    });
+  } finally {
+    prep.restaurar();
+  }
+}
+
 export async function baixarComoPdf(alvo: HTMLElement | null, nomeArquivo: string) {
   if (!alvo) return;
   const fechar = mostrarOverlayPdf("Gerando seu PDF…");
-  const restaurarOverflow = liberarOverflow(alvo);
-  let restaurarImagens = () => {};
-  let restaurarLogo = () => {};
+  let restaurar = () => {};
   try {
     await esperarImagens(alvo);
-    restaurarImagens = await embedarImagens(alvo);
-    restaurarLogo = reforcarLogoFundo(alvo);
-    await esperarImagens(alvo);
-    // Um frame a mais pra o browser pintar a logo de fundo.
-    await new Promise<void>((r) => requestAnimationFrame(() => r()));
-
-    const w = Math.max(alvo.scrollWidth, alvo.offsetWidth, 1);
-    const h = Math.max(alvo.scrollHeight, alvo.offsetHeight, 1);
+    const prep = await prepararCaptura(alvo);
+    restaurar = prep.restaurar;
+    const { w, h } = prep;
     const opts = {
       // Já embutimos as imgs em data URL — cacheBust quebrava a logo (CORS).
       cacheBust: false,
@@ -239,8 +375,10 @@ export async function baixarComoPdf(alvo: HTMLElement | null, nomeArquivo: strin
       height: h,
       style: {
         overflow: "visible",
+        width: `${w}px`,
         height: `${h}px`,
         maxHeight: "none",
+        containerType: "normal",
       },
     } as const;
 
@@ -267,9 +405,7 @@ export async function baixarComoPdf(alvo: HTMLElement | null, nomeArquivo: strin
     a.click();
     URL.revokeObjectURL(url);
   } finally {
-    restaurarLogo();
-    restaurarImagens();
-    restaurarOverflow();
+    restaurar();
     fechar();
   }
 }
