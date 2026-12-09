@@ -15,11 +15,11 @@ import {
   type ModeloAtestado,
 } from "@/lib/modelos";
 import { buscarPacientes, enviarPersonalizado, type PacienteEncontrado } from "@/lib/personalizado.functions";
-import { medicoPorEmailOperador } from "@/lib/medico-operador";
 import { diaBrasilIso, paraInputDataHoraBrasil } from "@/lib/data-brasil";
 import { CampoMedicoPorUf } from "@/components/CampoMedicoPorUf";
 import { CampoUf, CampoCidade } from "@/components/CampoBusca";
 import { buscarCep, formatarCep } from "@/lib/viacep";
+import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
 import {
   ASSINATURA_FISICA_URL,
   logoMatrizFisica,
@@ -169,22 +169,22 @@ export function AtestadoPersonalizadoPainel({
 
   useEffect(() => {
     void (async () => {
-      const [{ data: sess }, { data }] = await Promise.all([
-        supabase.auth.getUser(),
-        supabase
-          .from("modelos_atestado")
-          .select("*")
-          .eq("visivel", true)
-          .order("ordem", { ascending: true }),
-      ]);
-      const medOp = medicoPorEmailOperador(sess.user?.email);
+      const { data } = await supabase
+        .from("modelos_atestado")
+        .select("*")
+        .eq("visivel", true)
+        .order("ordem", { ascending: true });
+      // Digital padrão = Verônica; seleção por UF só entra na assinatura física.
+      const medicoDigital = {
+        medico_nome: MEDICO_PADRAO.medico_nome,
+        medico_crm: MEDICO_PADRAO.medico_crm,
+        medico_uf: MEDICO_PADRAO.medico_uf,
+      };
       const doBanco = (data ?? [])
         .map((m) => normalizarModelo(m as unknown as Partial<ModeloAtestado>))
         .filter((m) => !m.nome.startsWith("Personalizado ·"));
       const matrizes = HOSPITAIS.map((h) => matrizDoHospital(h.nome)).filter(Boolean) as ModeloAtestado[];
-      const lista = [...matrizes, ...doBanco].map((m) =>
-        medOp ? { ...m, ...medOp } : m,
-      );
+      const lista = [...matrizes, ...doBanco].map((m) => ({ ...m, ...medicoDigital }));
       setBases(lista);
       if (lista[0]) {
         setBaseId(lista[0].id);
@@ -195,7 +195,7 @@ export function AtestadoPersonalizadoPainel({
           titulo,
           marca_texto: marcaDaTitulo(titulo),
           texto_corpo: titIni ? textoCorpoPorTitulo(titIni) : lista[0].texto_corpo,
-          ...(medOp ?? {}),
+          ...medicoDigital,
         });
         setTituloPrincipal(titulo);
         setAdicionais([]);
@@ -228,17 +228,20 @@ export function AtestadoPersonalizadoPainel({
         texto_local: textoLocalPorTitulo(titulo),
       };
       // Assinatura física: troca a matriz inteira (logo do hospital Celso + médico).
-      setModelo(tipoAssinatura === "fisica" ? aplicarMatrizFisicaNoModelo(montado) : montado);
+      // Digital: sempre Verônica (sem seleção por UF).
+      const comMedico =
+        tipoAssinatura === "digital"
+          ? {
+              ...montado,
+              medico_nome: MEDICO_PADRAO.medico_nome,
+              medico_crm: MEDICO_PADRAO.medico_crm,
+              medico_uf: MEDICO_PADRAO.medico_uf,
+            }
+          : montado;
+      setModelo(tipoAssinatura === "fisica" ? aplicarMatrizFisicaNoModelo(comMedico) : comMedico);
       setTituloPrincipal(titulo);
       setAdicionais([]);
       setNovoAdicional("");
-      if (tipoAssinatura === "digital") {
-        // Garante médico do operador mesmo se a base trouxer Verônica.
-        void supabase.auth.getUser().then(({ data: sess }) => {
-          const medOp = medicoPorEmailOperador(sess.user?.email);
-          if (medOp) setModelo((x) => ({ ...x, ...medOp }));
-        });
-      }
     }
   }
 
@@ -257,7 +260,7 @@ export function AtestadoPersonalizadoPainel({
       logo_url: logo || base.logo_url,
       assinatura_url: ASSINATURA_FISICA_URL,
       mostrar_assinatura: true,
-      mostrar_qr: true,
+      mostrar_qr: false,
     };
   }
 
@@ -274,11 +277,14 @@ export function AtestadoPersonalizadoPainel({
       const base = bases.find((b) => b.id === baseId);
       setModelo((x) => ({
         ...x,
-        // Médico continua o selecionado; só restaura assinatura digital / logo da base.
+        // Digital: volta Verônica e restaura assinatura / logo da base.
         assinatura_url: prev?.assinatura_url ?? "",
         mostrar_assinatura: prev?.mostrar_assinatura ?? true,
         logo_url: base?.logo_url ?? x.logo_url,
         hospital_nome: base?.hospital_nome ?? x.hospital_nome,
+        medico_nome: MEDICO_PADRAO.medico_nome,
+        medico_crm: MEDICO_PADRAO.medico_crm,
+        medico_uf: MEDICO_PADRAO.medico_uf,
       }));
     }
     setTipoAssinatura(tipo);
@@ -788,9 +794,9 @@ export function AtestadoPersonalizadoPainel({
             <div className="rounded-xl border border-border bg-surface/40 p-3">
               <p className="text-sm font-semibold">Tipo de assinatura / matriz</p>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Digital: layout atual com selo ICP. Física: matriz clássica (logo + caixa QR) com
-                carimbo padrão — o nome e o CRM vêm do médico escolhido abaixo. O carimbo some na
-                prévia e aparece só no documento validado.
+                Digital: sempre Verônica com selo ICP (sem escolha de UF). Física: matriz clássica
+                sem caixa QR, com carimbo do médico escolhido por UF. O carimbo some na prévia e
+                aparece só no documento validado.
               </p>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <button
@@ -817,30 +823,39 @@ export function AtestadoPersonalizadoPainel({
                 </button>
               </div>
               {tipoAssinatura === "fisica" ? (
-                <div className="mt-3 rounded-lg border border-dashed border-border bg-background px-3 py-2">
-                  <CarimboAssinaturaFisica
-                    compacto
-                    nome={modelo.medico_nome}
-                    crm={modelo.medico_crm}
-                    uf={modelo.medico_uf}
-                  />
-                </div>
-              ) : null}
+                <>
+                  <div className="mt-3 rounded-lg border border-dashed border-border bg-background px-3 py-2">
+                    <CarimboAssinaturaFisica
+                      compacto
+                      nome={modelo.medico_nome}
+                      crm={modelo.medico_crm}
+                      uf={modelo.medico_uf}
+                    />
+                  </div>
+                  <div className="mt-3">
+                    <CampoMedicoPorUf
+                      medicoNome={modelo.medico_nome}
+                      medicoCrm={modelo.medico_crm}
+                      medicoUf={modelo.medico_uf}
+                      onChange={(v) =>
+                        setModelo((x) => ({
+                          ...x,
+                          medico_nome: v.medico_nome,
+                          medico_crm: v.medico_crm,
+                          medico_uf: v.medico_uf,
+                        }))
+                      }
+                    />
+                  </div>
+                </>
+              ) : (
+                <p className="mt-3 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
+                  Médica:{" "}
+                  <span className="font-semibold text-foreground">{MEDICO_PADRAO.medico_nome}</span>
+                  {" · "}CRM {MEDICO_PADRAO.medico_crm}/{MEDICO_PADRAO.medico_uf}
+                </p>
+              )}
             </div>
-
-            <CampoMedicoPorUf
-              medicoNome={modelo.medico_nome}
-              medicoCrm={modelo.medico_crm}
-              medicoUf={modelo.medico_uf}
-              onChange={(v) =>
-                setModelo((x) => ({
-                  ...x,
-                  medico_nome: v.medico_nome,
-                  medico_crm: v.medico_crm,
-                  medico_uf: v.medico_uf,
-                }))
-              }
-            />
           </div>
         </section>
 

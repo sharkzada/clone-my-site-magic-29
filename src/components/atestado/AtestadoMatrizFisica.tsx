@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { formatarData, porExtenso } from "@/lib/atestado-tipos";
 import {
   diaBrasilIso,
@@ -13,7 +12,6 @@ import {
 } from "@/lib/assinatura-fisica";
 import { logoHospital } from "@/lib/hospitais";
 import {
-  MODELO_PADRAO,
   preencher,
   TEXTO_CORPO_ATESTADO,
   useModeloAtestado,
@@ -24,7 +22,8 @@ import type { DadosAtestado } from "./AtestadoDocumento";
 import { CarimboAssinaturaFisica } from "./CarimboAssinaturaFisica";
 
 /**
- * Matriz clássica (logo + caixa QR) usada nos PDFs Celso por instituição.
+ * Matriz clássica (logo + carimbo) usada nos PDFs Celso por instituição.
+ * Sem caixa QR — validação fica só no código do rodapé.
  * Prévia: sem carimbo/assinatura. Validado: carimbo com nome/CRM do médico.
  */
 export function AtestadoMatrizFisica({
@@ -41,22 +40,6 @@ export function AtestadoMatrizFisica({
   modelo?: ModeloAtestado;
 }) {
   const modelo = useModeloAtestado(modeloProp, dados.hospital);
-  const [qr, setQr] = useState("");
-  const origem = typeof window === "undefined" ? "" : window.location.origin;
-  const urlConsulta = `${origem}/validar/${dados.codigo}`;
-
-  useEffect(() => {
-    import("qrcode")
-      .then(({ default: QRCode }) =>
-        QRCode.toDataURL(urlConsulta, {
-          margin: 0,
-          width: 260,
-          color: { dark: "#000000", light: "#ffffff" },
-        }),
-      )
-      .then(setQr)
-      .catch(() => setQr(""));
-  }, [urlConsulta]);
 
   const hospitalNome =
     rotuloMatrizFisica(dados.hospital) ||
@@ -123,8 +106,6 @@ export function AtestadoMatrizFisica({
   // Igual aos PDFs: PREVIA sem carimbo; PRONTO/validado com carimbo do médico.
   const mostrarAssinatura = !previa && validado;
   const marcaTexto = (modelo.marca_texto?.trim() || "PRÉVIA DO SEU ATESTADO").toUpperCase();
-  const qrTitulo = modelo.qr_titulo?.trim() || MODELO_PADRAO.qr_titulo;
-  const qrPassos = modelo.qr_passos?.length ? modelo.qr_passos : MODELO_PADRAO.qr_passos;
 
   return (
     <div
@@ -164,51 +145,19 @@ export function AtestadoMatrizFisica({
       ) : null}
 
       <div className="relative z-10 flex h-full flex-col">
-        {/* Cabeçalho: logo da instituição + caixa QR (matriz clássica). */}
-        <div className="flex items-start justify-between gap-[3cqw]">
-          <div className="flex h-[16cqw] w-[40%] items-center justify-center overflow-hidden">
-            {logo ? (
-              <img
-                src={logo}
-                alt={hospitalNome || "Instituição"}
-                className="max-h-full max-w-full object-contain"
-              />
-            ) : (
-              <span className="line-clamp-3 break-words text-center text-[2.6cqw] font-bold leading-tight">
-                {hospitalNome || "Instituição"}
-              </span>
-            )}
-          </div>
-
-          <div className="flex w-[52%] items-start gap-[1.6cqw] rounded-[0.6cqw] bg-[#f4f4f4] p-[1.4cqw] ring-1 ring-black/20">
-            <div className="min-w-0 flex-1">
-              <p className="m-0 text-[1.5cqw] font-bold leading-[1.35]">{qrTitulo}</p>
-              {/* margin em vez de gap: html-to-image zera gap no PDF */}
-              <ol className="m-0 mt-[0.8cqw] list-none p-0 text-[1.2cqw] leading-[1.45]">
-                {qrPassos.map((passo, i) => (
-                  <li
-                    key={`${passo}-${i}`}
-                    className="flex items-start"
-                    style={{ marginTop: i === 0 ? 0 : "0.65cqw" }}
-                  >
-                    <span className="mt-[0.15cqw] flex size-[1.55cqw] shrink-0 items-center justify-center rounded-full text-[1cqw] font-bold leading-none ring-1 ring-black">
-                      {i + 1}
-                    </span>
-                    <span className="min-w-0 flex-1 leading-[1.45]" style={{ marginLeft: "0.6cqw" }}>
-                      {passo}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-            <div className="flex w-[10cqw] shrink-0 items-start justify-end pt-[0.2cqw]">
-              {qr ? (
-                <img src={qr} alt={`QR ${dados.codigo}`} className="w-full" />
-              ) : (
-                <div className="aspect-square w-full bg-[#e5e5e5]" />
-              )}
-            </div>
-          </div>
+        {/* Cabeçalho: só logo da instituição (sem caixa QR na matriz física). */}
+        <div className="flex h-[16cqw] w-[48%] items-center justify-start overflow-hidden">
+          {logo ? (
+            <img
+              src={logo}
+              alt={hospitalNome || "Instituição"}
+              className="max-h-full max-w-full object-contain object-left"
+            />
+          ) : (
+            <span className="line-clamp-3 break-words text-left text-[2.6cqw] font-bold leading-tight">
+              {hospitalNome || "Instituição"}
+            </span>
+          )}
         </div>
 
         {/* Margens (não gap): na captura PDF o html-to-image zera gap/cqw e as linhas colidem. */}

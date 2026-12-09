@@ -4,7 +4,6 @@ import { clienteAdmin, codigoEscopoOperador, exigirEquipe } from "./atestados.se
 import { gerarCodigoAtestado } from "./codigo-documento";
 import { diaBrasilIso, parseDataHoraBrasil } from "./data-brasil";
 import { formatarCpf } from "./formato";
-import { medicoPorEmailOperador } from "./medico-operador";
 import { preencher } from "./modelos";
 import {
   ASSINATURA_FISICA_URL,
@@ -31,23 +30,6 @@ export type PacienteEncontrado = {
   /** Quantidade de documentos encontrados (preferência: validados). */
   docs: number;
 };
-
-async function emailOperador(
-  db: Awaited<ReturnType<typeof clienteAdmin>>,
-  claims: unknown,
-  userId?: string,
-) {
-  let email = String((claims as { email?: string })?.email ?? "")
-    .trim()
-    .toLowerCase();
-  if (!email && userId) {
-    const { data: authUser } = await db.auth.admin.getUserById(userId);
-    email = String(authUser.user?.email ?? "")
-      .trim()
-      .toLowerCase();
-  }
-  return email;
-}
 
 async function codigoOperador(
   papeis: string[],
@@ -304,23 +286,21 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
     for (const c of CAMPOS_MODELO) if (c in data.modelo) modelo[c] = data.modelo[c];
     const assinaturaFisica = data.tipoAssinatura === "fisica";
     if (assinaturaFisica) {
-      // Matriz física: layout clássico + logo da instituição + carimbo do médico escolhido.
+      // Matriz física: layout clássico + logo da instituição + carimbo do médico escolhido (sem QR).
       const hospital = String(modelo["hospital_nome"] ?? "");
       const logo = logoMatrizFisica(hospital) || String(modelo["logo_url"] ?? "");
       const rotulo = rotuloMatrizFisica(hospital) || hospital;
       modelo["assinatura_url"] = ASSINATURA_FISICA_URL;
       modelo["mostrar_assinatura"] = true;
-      modelo["mostrar_qr"] = true;
+      modelo["mostrar_qr"] = false;
       if (rotulo) modelo["hospital_nome"] = rotulo;
       if (logo) modelo["logo_url"] = logo;
     } else {
-      // Operador com médico próprio (Esther → Abdalla): grava nele, sem Verônica.
-      const medOp = medicoPorEmailOperador(await emailOperador(db, context.claims, context.userId));
-      if (medOp) {
-        modelo["medico_nome"] = medOp.medico_nome;
-        modelo["medico_crm"] = medOp.medico_crm;
-        modelo["medico_uf"] = medOp.medico_uf;
-      }
+      // Assinatura digital: sempre Verônica (sem seleção por UF / operador).
+      const { MEDICO_PADRAO } = await import("./encaminhamento-tipos");
+      modelo["medico_nome"] = MEDICO_PADRAO.medico_nome;
+      modelo["medico_crm"] = MEDICO_PADRAO.medico_crm;
+      modelo["medico_uf"] = MEDICO_PADRAO.medico_uf;
     }
     const p = data.paciente;
     const { data: novoModelo, error: eModelo } = await db

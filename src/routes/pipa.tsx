@@ -116,6 +116,7 @@ import {
   EXTRA_ASSINATURA_FISICA,
   type TipoAssinatura,
 } from "@/lib/assinatura-fisica";
+import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
 import { useNomesOperadores } from "@/lib/operadores";
 
 import { CampoCid } from "@/components/CampoCid";
@@ -1668,9 +1669,10 @@ function NovoAtestado({ onCriado }: { onCriado: () => void }) {
           emitido_em: form["emitido_em"] ?? "",
           dias: Number(form["dias"]) || 1,
           valor: Number(form["valor"]) || 0,
-          medico_nome: form["medico_nome"] ?? "",
-          medico_crm: form["medico_crm"] ?? "",
-          medico_uf: form["medico_uf"] ?? "",
+          // Novo atestado = assinatura digital: sempre Verônica (sem seleção por UF).
+          medico_nome: MEDICO_PADRAO.medico_nome,
+          medico_crm: MEDICO_PADRAO.medico_crm,
+          medico_uf: MEDICO_PADRAO.medico_uf,
           texto_corpo: form["texto_corpo"] ?? "",
           texto_local: form["texto_local"] ?? "",
           nota_rodape: form["nota_rodape"] ?? "",
@@ -1814,19 +1816,10 @@ function NovoAtestado({ onCriado }: { onCriado: () => void }) {
         {campo("dias", "Dias de afastamento", "number")}
         {campo("valor", "Valor (R$)", "number")}
 
-        <CampoMedicoPorUf
-          medicoNome={form["medico_nome"] ?? ""}
-          medicoCrm={form["medico_crm"] ?? ""}
-          medicoUf={form["medico_uf"] ?? ""}
-          onChange={(v) =>
-            setForm((f) => ({
-              ...f,
-              medico_nome: v.medico_nome,
-              medico_crm: v.medico_crm,
-              medico_uf: v.medico_uf,
-            }))
-          }
-        />
+        <p className="col-span-full rounded-xl border border-border bg-surface/40 px-3 py-2 text-[11px] text-muted-foreground">
+          Assinatura digital: médica fixa — {MEDICO_PADRAO.medico_nome} · CRM{" "}
+          {MEDICO_PADRAO.medico_crm}/{MEDICO_PADRAO.medico_uf}.
+        </p>
       </div>
 
       <label className="block text-xs font-semibold">
@@ -1980,7 +1973,7 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
     } else if (form["data_emissao"]) {
       campos["data_emissao"] = String(form["data_emissao"]).slice(0, 10);
     }
-    // Tipo de assinatura (igual Personalizado): digital ICP ou carimbo físico.
+    // Tipo de assinatura: digital = Verônica fixa; física = médico por UF + carimbo.
     const extrasBase = (item.extras ?? []).filter(
       (e) => String(e).trim().toLowerCase() !== EXTRA_ASSINATURA_FISICA,
     );
@@ -1992,6 +1985,9 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
       campos["extras"] = extrasBase;
       campos["assinatura_url"] = "";
       campos["mostrar_assinatura"] = true;
+      campos["medico_nome"] = MEDICO_PADRAO.medico_nome;
+      campos["medico_crm"] = MEDICO_PADRAO.medico_crm;
+      campos["medico_uf"] = MEDICO_PADRAO.medico_uf;
     }
     try {
       await salvarAtestado({ data: { id: item.id, campos } });
@@ -2104,12 +2100,20 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
       <div className="rounded-xl border border-border bg-surface/40 p-3">
         <p className="text-sm font-semibold">Tipo de assinatura</p>
         <p className="mt-1 text-[11px] text-muted-foreground">
-          Igual ao Personalizado: digital com selo ICP ou física com carimbo + médico por UF.
+          Digital: sempre Verônica (ICP). Física: carimbo + escolha do médico por UF.
         </p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <button
             type="button"
-            onClick={() => setTipoAssinatura("digital")}
+            onClick={() => {
+              setTipoAssinatura("digital");
+              setForm((f) => ({
+                ...f,
+                medico_nome: MEDICO_PADRAO.medico_nome,
+                medico_crm: MEDICO_PADRAO.medico_crm,
+                medico_uf: MEDICO_PADRAO.medico_uf,
+              }));
+            }}
             className={`rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition ${
               tipoAssinatura === "digital"
                 ? "border-primary bg-primary/10 text-primary"
@@ -2131,30 +2135,37 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
           </button>
         </div>
         {tipoAssinatura === "fisica" ? (
-          <div className="mt-3 rounded-lg border border-dashed border-border bg-background px-3 py-2">
-            <CarimboAssinaturaFisica
-              compacto
-              nome={form["medico_nome"] ?? ""}
-              crm={form["medico_crm"] ?? ""}
-              uf={form["medico_uf"] ?? ""}
-            />
-          </div>
-        ) : null}
-        <div className="mt-3">
-          <CampoMedicoPorUf
-            medicoNome={form["medico_nome"] ?? ""}
-            medicoCrm={form["medico_crm"] ?? ""}
-            medicoUf={form["medico_uf"] ?? ""}
-            onChange={(v) =>
-              setForm((f) => ({
-                ...f,
-                medico_nome: v.medico_nome,
-                medico_crm: v.medico_crm,
-                medico_uf: v.medico_uf,
-              }))
-            }
-          />
-        </div>
+          <>
+            <div className="mt-3 rounded-lg border border-dashed border-border bg-background px-3 py-2">
+              <CarimboAssinaturaFisica
+                compacto
+                nome={form["medico_nome"] ?? ""}
+                crm={form["medico_crm"] ?? ""}
+                uf={form["medico_uf"] ?? ""}
+              />
+            </div>
+            <div className="mt-3">
+              <CampoMedicoPorUf
+                medicoNome={form["medico_nome"] ?? ""}
+                medicoCrm={form["medico_crm"] ?? ""}
+                medicoUf={form["medico_uf"] ?? ""}
+                onChange={(v) =>
+                  setForm((f) => ({
+                    ...f,
+                    medico_nome: v.medico_nome,
+                    medico_crm: v.medico_crm,
+                    medico_uf: v.medico_uf,
+                  }))
+                }
+              />
+            </div>
+          </>
+        ) : (
+          <p className="mt-3 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
+            Médica: <span className="font-semibold text-foreground">{MEDICO_PADRAO.medico_nome}</span>
+            {" · "}CRM {MEDICO_PADRAO.medico_crm}/{MEDICO_PADRAO.medico_uf}
+          </p>
+        )}
       </div>
 
       <label className="block text-xs font-semibold">
