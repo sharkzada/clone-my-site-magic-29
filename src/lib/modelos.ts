@@ -215,7 +215,13 @@ export function matrizDoHospital(hospital: string | null | undefined): ModeloAte
  */
 export function useModeloAtestado(override?: ModeloAtestado, hospital?: string | null) {
   const hospitalPedido = hospital?.trim() || "";
-  const matrizPedido = hospitalPedido ? matrizDoHospital(hospitalPedido) : null;
+  // Sem instituição no pedido: não herda logo/nome do modelo antigo (ex.: SUS).
+  if (!hospitalPedido) {
+    const base = override ?? MODELO_PADRAO;
+    const limpo: ModeloAtestado = { ...base, hospital_nome: "", logo_url: "" };
+    return override ? limpo : comMedicoPadrao(limpo);
+  }
+  const matrizPedido = matrizDoHospital(hospitalPedido);
   const hospitalNome = hospitalPedido || override?.hospital_nome?.trim() || "";
   const matriz = matrizPedido ?? matrizDoHospital(hospitalNome);
   const base = override ?? matriz ?? MODELO_PADRAO;

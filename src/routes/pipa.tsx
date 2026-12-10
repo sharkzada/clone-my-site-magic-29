@@ -1599,7 +1599,6 @@ const CAMPOS_EDITAVEIS: { chave: keyof AtestadoRegistro; label: string; tipo?: s
   { chave: "cpf", label: "CPF" },
   { chave: "nascimento", label: "Nascimento", tipo: "date" },
   { chave: "cep", label: "CEP" },
-  { chave: "endereco", label: "Endereço" },
   { chave: "telefone", label: "Telefone" },
   { chave: "email", label: "E-mail" },
   { chave: "cidade", label: "Cidade" },
@@ -1608,6 +1607,7 @@ const CAMPOS_EDITAVEIS: { chave: keyof AtestadoRegistro; label: string; tipo?: s
   { chave: "dias", label: "Dias", tipo: "number" },
   { chave: "inicio_sintomas", label: "Início dos sintomas", tipo: "date" },
   { chave: "hospital", label: "Instituição" },
+  { chave: "endereco", label: "Endereço do hospital" },
   { chave: "cid", label: "CID-10" },
   { chave: "medico_nome", label: "Médico" },
   { chave: "medico_crm", label: "CRM" },
@@ -1856,7 +1856,7 @@ function NovoAtestado({ onCriado }: { onCriado: () => void }) {
             }
             className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
           >
-            <option value="">Não informado</option>
+            <option value="">Nenhuma instituição</option>
             {HOSPITAIS.map((h) => (
               <option key={h.nome} value={h.nome}>
                 {h.nome}
@@ -2102,7 +2102,7 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
                 }
                 className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
               >
-                <option value="">Não informado</option>
+                <option value="">Nenhuma instituição</option>
                 {HOSPITAIS.map((h) => (
                   <option key={h.nome} value={h.nome}>
                     {h.nome}
@@ -2143,6 +2143,23 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
                 onChange={(cidade) => setForm((f) => ({ ...f, cidade }))}
               />
             </label>
+            );
+          }
+          if (campo.chave === "endereco") {
+            return (
+              <label key={campo.chave} className="block text-xs font-semibold sm:col-span-2">
+                Endereço do hospital
+                <span className="ml-1 font-normal text-muted-foreground">
+                  (opcional — aparece no documento)
+                </span>
+                <input
+                  type="text"
+                  value={form["endereco"] ?? ""}
+                  onChange={(e) => setForm({ ...form, endereco: e.target.value })}
+                  placeholder="Ex.: Rua Maestro Cardim, 407 – Bela Vista, São Paulo – SP"
+                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+                />
+              </label>
             );
           }
           return (

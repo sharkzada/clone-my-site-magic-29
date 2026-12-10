@@ -176,13 +176,13 @@ export const criarAtestado = createServerFn({ method: "POST" })
         .eq("regiao", "RJ")
         .order("ordem", { ascending: true });
       const lista = (modelos ?? []) as { id: string; hospital_nome: string }[];
-      const alvo = (data.hospital ?? "").toLowerCase();
-      const achado =
-        lista.find(
-          (m) =>
-            alvo &&
+      const alvo = (data.hospital ?? "").toLowerCase().trim();
+      // Só vincula matriz se houver instituição; sem hospital não força a 1ª (ex.: SUS).
+      const achado = alvo
+        ? lista.find((m) =>
             (m.hospital_nome ?? "").toLowerCase().includes(alvo.split(" ")[0] ?? "@@"),
-        ) ?? lista[0];
+          )
+        : null;
       if (achado) registro["modelo_id"] = achado.id;
     }
     // Médico padrão = mesmo do encaminhamento (Verônica), se o pedido ainda não trouxe outro.
@@ -546,12 +546,18 @@ export const salvarAtestado = createServerFn({ method: "POST" })
           patch["mostrar_assinatura"] = Boolean(data.campos["mostrar_assinatura"]);
         }
         // Troca Amil→UPA (etc.): atualiza nome/logo no modelo ligado.
+        // Hospital vazio = nenhuma instituição → limpa logo antiga (ex.: SUS).
         if (editaHospital) {
           const { matrizHospital } = await import("./hospitais");
-          const hospitalNovo = String(campos["hospital"] ?? atual?.hospital ?? "").trim();
-          const matriz = matrizHospital(hospitalNovo);
-          patch["hospital_nome"] = (matriz?.rotulo || hospitalNovo).slice(0, 120);
-          if (matriz?.logo) patch["logo_url"] = String(matriz.logo).slice(0, 500);
+          const hospitalNovo = String(campos["hospital"] ?? "").trim();
+          if (!hospitalNovo) {
+            patch["hospital_nome"] = "";
+            patch["logo_url"] = "";
+          } else {
+            const matriz = matrizHospital(hospitalNovo);
+            patch["hospital_nome"] = (matriz?.rotulo || hospitalNovo).slice(0, 120);
+            patch["logo_url"] = matriz?.logo ? String(matriz.logo).slice(0, 500) : "";
+          }
         }
         // Mantém médico do formulário no modelo (carimbo dinâmico).
         if ("medico_nome" in campos) patch["medico_nome"] = String(campos["medico_nome"] ?? "").slice(0, 120);

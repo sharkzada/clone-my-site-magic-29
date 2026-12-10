@@ -202,17 +202,15 @@ export function MatrizAtestado({
   const enderecoLinha =
     dados.endereco?.trim() ||
     [dados.cidade?.trim(), dados.estado?.trim()].filter(Boolean).join(" ");
-  // Hospital do atestado (edição Amil→UPA) manda sobre o modelo antigo.
-  const instituicao =
-    rotuloHospital(dados.hospital) ||
-    dados.hospital?.trim() ||
-    modelo.hospital_nome.trim() ||
-    "";
-  const logoUrl =
-    logoHospital(dados.hospital) ||
-    modelo.logo_url?.trim() ||
-    logoHospital(modelo.hospital_nome) ||
-    null;
+  // Hospital do atestado manda. Vazio = nenhuma instituição (sem logo/nome do modelo antigo).
+  const hospitalPedido = String(dados.hospital ?? "").trim();
+  const semInstituicao = !hospitalPedido;
+  const instituicao = semInstituicao
+    ? ""
+    : rotuloHospital(dados.hospital) || hospitalPedido || "";
+  const logoUrl = semInstituicao
+    ? null
+    : logoHospital(dados.hospital) || modelo.logo_url?.trim() || null;
   const logoExterna = /^https?:\/\//i.test(logoUrl ?? "");
   const marcaTexto = (modelo.marca_texto?.trim() || "PRÉVIA DO SEU ATESTADO").toUpperCase();
 
@@ -234,7 +232,7 @@ export function MatrizAtestado({
     estado: dados.estado ? ` - ${dados.estado}` : "",
     uf: dados.estado?.trim() || "",
     data_extenso: dataExtenso(emissao),
-    hospital: instituicao || "Clínica Médica Parceira",
+    hospital: instituicao,
     medico,
     crm,
     cid: dados.cid ?? "",
