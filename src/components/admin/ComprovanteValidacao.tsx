@@ -15,7 +15,7 @@ import {
   temComprovantePdf,
 } from "@/lib/comprovante-pagamento";
 import { formatarTelefone } from "@/lib/formato";
-import { lerPdfComoDataUrl } from "@/lib/imagem-chat";
+import { comprimirImagem, lerPdfComoDataUrl } from "@/lib/imagem-chat";
 import { useNomesOperadores } from "@/lib/operadores";
 import { rotuloTipoDocumento } from "@/lib/tipos-documento-atestado";
 
@@ -25,7 +25,15 @@ function abrirDoItem(item: AtestadoRegistro) {
   abrirComprovantePdf(extrairComprovantePdf(item) || item.comprovante_pagamento);
 }
 
-/** Modal: anexa PDF do comprovante e só então valida o documento. */
+function ehPdf(file: File) {
+  return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+}
+
+function ehFoto(file: File) {
+  return file.type.startsWith("image/") || /\.(jpe?g|png|webp)$/i.test(file.name);
+}
+
+/** Modal: anexa PDF ou foto do comprovante e só então valida o documento. */
 export function ModalValidarComComprovante({
   item,
   onFechar,
@@ -36,7 +44,7 @@ export function ModalValidarComComprovante({
   onValidado: (item: AtestadoRegistro) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [pdf, setPdf] = useState("");
+  const [arquivo, setArquivo] = useState("");
   const [nomeArquivo, setNomeArquivo] = useState("");
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -44,16 +52,22 @@ export function ModalValidarComComprovante({
   async function aoEscolher(file: File | null) {
     setErro("");
     if (!file) {
-      setPdf("");
+      setArquivo("");
       setNomeArquivo("");
       return;
     }
     try {
-      const dataUrl = await lerPdfComoDataUrl(file);
-      setPdf(dataUrl);
+      const dataUrl = ehFoto(file)
+        ? await comprimirImagem(file)
+        : ehPdf(file)
+          ? await lerPdfComoDataUrl(file)
+          : (() => {
+              throw new Error("Escolha um PDF ou uma foto (JPG/PNG).");
+            })();
+      setArquivo(dataUrl);
       setNomeArquivo(file.name);
     } catch (e) {
-      setPdf("");
+      setArquivo("");
       setNomeArquivo("");
       setErro((e as Error).message);
     }
@@ -61,19 +75,19 @@ export function ModalValidarComComprovante({
 
   async function confirmar() {
     setErro("");
-    if (!pdf) {
-      setErro("Anexe o comprovante de pagamento em PDF.");
+    if (!arquivo) {
+      setErro("Anexe o comprovante de pagamento (PDF ou foto).");
       return;
     }
     setSalvando(true);
     try {
       const r = await definirStatus({
-        data: { id: item.id, status: "validado", comprovantePdf: pdf },
+        data: { id: item.id, status: "validado", comprovantePdf: arquivo },
       });
       onValidado({
         ...item,
         status: "validado",
-        comprovante_pagamento: pdf,
+        comprovante_pagamento: arquivo,
         validado_em: new Date().toISOString(),
         codigo: r.codigo || item.codigo,
       });
@@ -101,15 +115,16 @@ export function ModalValidarComComprovante({
         <p className="text-sm text-muted-foreground">
           Paciente: <span className="font-semibold text-foreground">{item.paciente_nome}</span>
         </p>
-        <p className="mt-3 text-sm font-semibold">Comprovante de pagamento (PDF)</p>
+        <p className="mt-3 text-sm font-semibold">Comprovante de pagamento</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Baixe o comprovante no WhatsApp e anexe aqui antes de concluir a validação.
+          Baixe o comprovante no WhatsApp e anexe aqui em PDF ou foto (JPG/PNG) antes de
+          concluir a validação.
         </p>
 
         <input
           ref={inputRef}
           type="file"
-          accept="application/pdf,.pdf"
+          accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/*"
           className="hidden"
           onChange={(e) => void aoEscolher(e.target.files?.[0] ?? null)}
         />
@@ -121,7 +136,7 @@ export function ModalValidarComComprovante({
             className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold hover:bg-muted/40"
           >
             <FileText className="size-4" />
-            {pdf ? "Trocar PDF" : "Escolher PDF"}
+            {arquivo ? "Trocar arquivo" : "Escolher PDF ou foto"}
           </button>
           {nomeArquivo ? (
             <span className="truncate text-xs font-semibold text-primary">{nomeArquivo}</span>
@@ -129,6 +144,14 @@ export function ModalValidarComComprovante({
             <span className="text-xs text-muted-foreground">Nenhum arquivo selecionado</span>
           )}
         </div>
+
+        {arquivo.startsWith("data:image/") ? (
+          <img
+            src={arquivo}
+            alt="Prévia do comprovante"
+            className="mt-3 max-h-48 rounded-xl border border-border object-contain"
+          />
+        ) : null}
 
         {erro ? (
           <p className="mt-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive">
@@ -148,7 +171,7 @@ export function ModalValidarComComprovante({
           <button
             type="button"
             onClick={() => void confirmar()}
-            disabled={salvando || !pdf}
+            disabled={salvando || !arquivo}
             className="inline-flex items-center gap-2 rounded-full bg-gold px-4 py-2 text-sm font-semibold text-deep disabled:opacity-50"
           >
             {salvando ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
@@ -200,8 +223,7 @@ export function PagaramComprovantePainel() {
         <div className="mr-auto">
           <h2 className="text-lg font-bold">Pagaram · com comprovante</h2>
           <p className="text-xs text-muted-foreground">
-            Documentos validados com PDF de pagamento anexado. Abra o comprovante a qualquer
-            momento.
+            Documentos validados com comprovante (PDF ou foto) anexado. Abra a qualquer momento.
           </p>
         </div>
         <form

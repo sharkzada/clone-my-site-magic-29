@@ -1,5 +1,5 @@
 /**
- * Comprovante PDF da validação.
+ * Comprovante da validação (PDF ou foto).
  * Preferência: coluna `comprovante_pagamento`.
  * Fallback (sem migration): bloco marcado em `observacoes_admin`.
  */
@@ -7,19 +7,29 @@
 const INICIO = "[[COMPROVANTE_PAGAMENTO]]";
 const FIM = "[[/COMPROVANTE_PAGAMENTO]]";
 
+function ehDataUrlComprovante(s: string) {
+  return (
+    s.startsWith("data:application/pdf") ||
+    s.startsWith("data:image/jpeg") ||
+    s.startsWith("data:image/jpg") ||
+    s.startsWith("data:image/png") ||
+    s.startsWith("data:image/webp")
+  );
+}
+
 export function extrairComprovantePdf(item: {
   comprovante_pagamento?: string | null;
   observacoes_admin?: string | null;
 }): string {
   const direto = String(item.comprovante_pagamento ?? "").trim();
-  if (direto.startsWith("data:application/pdf")) return direto;
+  if (ehDataUrlComprovante(direto)) return direto;
 
   const obs = String(item.observacoes_admin ?? "");
   const i = obs.indexOf(INICIO);
   const f = obs.indexOf(FIM);
   if (i < 0 || f <= i) return "";
   const bloco = obs.slice(i + INICIO.length, f).trim();
-  return bloco.startsWith("data:application/pdf") ? bloco : "";
+  return ehDataUrlComprovante(bloco) ? bloco : "";
 }
 
 export function temComprovantePdf(item: {

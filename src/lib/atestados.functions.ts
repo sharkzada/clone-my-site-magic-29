@@ -609,10 +609,18 @@ export const salvarAtestado = createServerFn({ method: "POST" })
 function limparComprovantePdf(v: unknown) {
   const s = String(v ?? "").trim();
   if (!s) return "";
-  if (!s.startsWith("data:application/pdf")) {
-    throw new Error("O comprovante precisa ser um arquivo PDF.");
+  const ok =
+    s.startsWith("data:application/pdf") ||
+    s.startsWith("data:image/jpeg") ||
+    s.startsWith("data:image/jpg") ||
+    s.startsWith("data:image/png") ||
+    s.startsWith("data:image/webp");
+  if (!ok) {
+    throw new Error("O comprovante precisa ser PDF ou foto (JPG/PNG).");
   }
-  if (s.length > 2_500_000) throw new Error("PDF do comprovante muito grande (máx. ~1,8 MB).");
+  if (s.length > 2_500_000) {
+    throw new Error("Comprovante muito grande (máx. ~1,8 MB).");
+  }
   return s;
 }
 
@@ -703,7 +711,7 @@ export const definirStatus = createServerFn({ method: "POST" })
       evento: `atestado.${data.status}`,
       descricao: `Status alterado para ${data.status}${
         codigoFinal ? ` (${codigoFinal})` : ""
-      }${data.status === "validado" && data.comprovantePdf ? " · com comprovante PDF" : ""}`,
+      }${data.status === "validado" && data.comprovantePdf ? " · com comprovante" : ""}`,
       nivel: data.status === "recusado" ? "alerta" : "info",
       ator_id: context.userId,
       ator_email: (context.claims as { email?: string } | null)?.email ?? null,
