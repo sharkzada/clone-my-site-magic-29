@@ -133,6 +133,7 @@ export type Database = {
           cidade: string | null
           cliente_id: string | null
           codigo: string
+          comprovante_pagamento: string | null
           conferido: boolean
           conferido_em: string | null
           conferido_por: string | null
@@ -184,6 +185,7 @@ export type Database = {
           cidade?: string | null
           cliente_id?: string | null
           codigo?: string
+          comprovante_pagamento?: string | null
           conferido?: boolean
           conferido_em?: string | null
           conferido_por?: string | null
@@ -234,6 +236,7 @@ export type Database = {
           cidade?: string | null
           cliente_id?: string | null
           codigo?: string
+          comprovante_pagamento?: string | null
           conferido?: boolean
           conferido_em?: string | null
           conferido_por?: string | null

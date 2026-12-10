@@ -602,9 +602,23 @@ export const salvarAtestado = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+function limparComprovantePdf(v: unknown) {
+  const s = String(v ?? "").trim();
+  if (!s) return "";
+  if (!s.startsWith("data:application/pdf")) {
+    throw new Error("O comprovante precisa ser um arquivo PDF.");
+  }
+  if (s.length > 2_500_000) throw new Error("PDF do comprovante muito grande (máx. ~1,8 MB).");
+  return s;
+}
+
 export const definirStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string; status: string }) => input)
+  .inputValidator((input: { id: string; status: string; comprovantePdf?: string | null }) => ({
+    id: String(input.id ?? ""),
+    status: String(input.status ?? ""),
+    comprovantePdf: input.comprovantePdf ? limparComprovantePdf(input.comprovantePdf) : "",
+  }))
   .handler(async ({ data, context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
     const escopo = await codigosEscopoOperador(papeis, context.claims, context.userId);
@@ -624,6 +638,8 @@ export const definirStatus = createServerFn({ method: "POST" })
     if (data.status === "validado") {
       campos["validado_em"] = new Date().toISOString();
       campos["validado_por"] = context.userId;
+      // Painel principal sempre envia o PDF; fluxos RJ/modelos podem validar sem anexo.
+      if (data.comprovantePdf) campos["comprovante_pagamento"] = data.comprovantePdf;
       // Não sobrescrever a emissão que o médico escolheu (ex.: dia 20).
       // Só preenche data_emissao se ainda estiver vazia.
       const dataJaTem = String(row?.data_emissao ?? "").trim().slice(0, 10);
@@ -642,8 +658,16 @@ export const definirStatus = createServerFn({ method: "POST" })
     }
     const { error } = await supabase.from("atestados").update(campos as never).eq("id", data.id);
     if (error) {
-      // Colisão de código promovido → gera outro e tenta de novo.
-      if (data.status === "validado" && campos["codigo"]) {
+      // Coluna ainda não migrada: tenta sem o comprovante (fluxo legado).
+      if (
+        data.status === "validado" &&
+        /comprovante_pagamento|column|does not exist/i.test(error.message)
+      ) {
+        throw new Error(
+          "Não foi possível salvar o comprovante. Aplique a migration 0033_comprovante_pagamento e tente de novo.",
+        );
+      } else if (data.status === "validado" && campos["codigo"]) {
+        // Colisão de código promovido → gera outro e tenta de novo.
         campos["codigo"] = gerarCodigoAtestado();
         const { error: e2 } = await supabase.from("atestados").update(campos as never).eq("id", data.id);
         if (e2) throw new Error("Não foi possível atualizar o status.");
@@ -658,7 +682,7 @@ export const definirStatus = createServerFn({ method: "POST" })
       evento: `atestado.${data.status}`,
       descricao: `Status alterado para ${data.status}${
         codigoFinal ? ` (${codigoFinal})` : ""
-      }`,
+      }${data.status === "validado" && data.comprovantePdf ? " · com comprovante PDF" : ""}`,
       nivel: data.status === "recusado" ? "alerta" : "info",
       ator_id: context.userId,
       ator_email: (context.claims as { email?: string } | null)?.email ?? null,
@@ -666,6 +690,56 @@ export const definirStatus = createServerFn({ method: "POST" })
       entidade_id: data.id,
     });
     return { ok: true, codigo: codigoFinal };
+  });
+
+/** Atestados validados com comprovante PDF anexado (aba Pagaram). */
+export const listarPagaramComprovante = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { busca?: string; pagina?: number }) => ({
+    busca: String(input?.busca ?? "").slice(0, 80),
+    pagina: Math.max(1, Number(input?.pagina) || 1),
+  }))
+  .handler(async ({ data, context }) => {
+    const papeis = await exigirEquipe(context.supabase, context.userId);
+    const escopos = await codigosEscopoOperador(papeis, context.claims, context.userId);
+    const supabase = await clienteAdmin();
+    const porPagina = 20;
+    const de = (data.pagina - 1) * porPagina;
+    let query = supabase
+      .from("atestados")
+      .select(
+        "id,codigo,paciente_nome,cpf,telefone,problema,hospital,valor,validado_em,created_at,operador_codigo,regiao,comprovante_pagamento,status",
+        { count: "exact" },
+      )
+      .eq("status", "validado")
+      .not("comprovante_pagamento", "is", null)
+      .order("validado_em", { ascending: false })
+      .range(de, de + porPagina - 1);
+    if (escopos.length === 1) {
+      query = query.ilike("operador_codigo", escopos[0]!);
+    } else {
+      query = query.in("operador_codigo", escopos);
+    }
+    if (data.busca) {
+      const termo = `%${data.busca}%`;
+      query = query.or(
+        `paciente_nome.ilike.${termo},codigo.ilike.${termo},telefone.ilike.${termo},cpf.ilike.${termo}`,
+      );
+    }
+    const { data: linhas, count, error } = await query;
+    if (error) {
+      if (/comprovante_pagamento|column|does not exist/i.test(error.message)) {
+        return { itens: [], total: 0, porPagina, pagina: data.pagina };
+      }
+      throw new Error("Falha ao carregar comprovantes.");
+    }
+    // Só entradas com PDF de fato (evita string vazia).
+    const itens = (linhas ?? []).filter((l) =>
+      String((l as { comprovante_pagamento?: string | null }).comprovante_pagamento ?? "")
+        .trim()
+        .startsWith("data:application/pdf"),
+    );
+    return { itens, total: count ?? itens.length, porPagina, pagina: data.pagina };
   });
 
 export const marcarConferido = createServerFn({ method: "POST" })

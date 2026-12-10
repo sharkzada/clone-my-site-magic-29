@@ -32,6 +32,8 @@ export type AtestadoRegistro = {
   texto_corpo?: string | null;
   conferido?: boolean;
   pagamento_status?: string | null;
+  /** Data URL do PDF anexado na validação (comprovante de pagamento). */
+  comprovante_pagamento?: string | null;
   modelo_id?: string | null;
   operador_codigo?: string | null;
   regiao?: string | null;
@@ -41,6 +43,23 @@ export type AtestadoRegistro = {
   created_at: string;
   updated_at: string;
 };
+
+/** Abre o PDF do comprovante (data URL) em nova aba. */
+export function abrirComprovantePdf(dataUrl: string | null | undefined) {
+  const s = String(dataUrl ?? "").trim();
+  if (!s.startsWith("data:application/pdf")) return false;
+  const w = window.open(s, "_blank", "noopener,noreferrer");
+  if (w) return true;
+  // Fallback se o popup for bloqueado: download.
+  const a = document.createElement("a");
+  a.href = s;
+  a.download = "comprovante-pagamento.pdf";
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  return true;
+}
 
 export type ConsultaPublica = {
   codigo: string;

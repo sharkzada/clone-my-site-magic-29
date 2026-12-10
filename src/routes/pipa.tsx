@@ -7,6 +7,7 @@ import {
   Copy,
   Download,
   Eye,
+  FileText,
   IdCard,
   Loader2,
   LogOut,
@@ -77,6 +78,11 @@ import {
   resumoAtestados,
   salvarAtestado,
 } from "@/lib/atestados.functions";
+import {
+  ModalValidarComComprovante,
+  PagaramComprovantePainel,
+  temComprovantePdf,
+} from "@/components/admin/ComprovanteValidacao";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -153,6 +159,7 @@ function rotuloTipoCondicao(item: { problema: string | null; extras?: string[] |
 
 import {
   STATUS_LABEL,
+  abrirComprovantePdf,
   formatarData,
   formatarDataHora,
   moeda,
@@ -443,6 +450,7 @@ const ABAS = [
   { chave: "hist-laudo", rotulo: "Laudos" },
   { chave: "hist-relatorio", rotulo: "Relatórios" },
   { chave: "solicitados", rotulo: "Pendentes" },
+  { chave: "pagaram", rotulo: "Pagaram" },
   { chave: "encaminhamentos", rotulo: "Documentos" },
   { chave: "avisos", rotulo: "Avisos" },
   { chave: "cupons", rotulo: "Cupons" },
@@ -501,6 +509,8 @@ function Painel({
   const [editando, setEditando] = useState<AtestadoRegistro | null>(null);
   const [previa, setPrevia] = useState<AtestadoRegistro | null>(null);
   const [verDados, setVerDados] = useState<AtestadoRegistro | null>(null);
+  const [validando, setValidando] = useState<AtestadoRegistro | null>(null);
+  const [tickPendentes, setTickPendentes] = useState(0);
   const modeloPrevia = useModeloPorId(previa?.modelo_id ?? null);
 
   const [copiarAoAbrir, setCopiarAoAbrir] = useState(false);
@@ -687,8 +697,22 @@ function Painel({
   }, [pagina, filtro, busca, tipoDocumento]);
 
 
-  async function mudarStatus(item: AtestadoRegistro, status: AtestadoStatus) {
-    await definirStatus({ data: { id: item.id, status } });
+  async function mudarStatus(
+    item: AtestadoRegistro,
+    status: AtestadoStatus,
+    comprovantePdf?: string,
+  ) {
+    if (status === "validado") {
+      setValidando(item);
+      return;
+    }
+    await definirStatus({
+      data: {
+        id: item.id,
+        status,
+        ...(comprovantePdf ? { comprovantePdf } : {}),
+      },
+    });
     setAviso(`Atestado ${item.codigo} agora está ${STATUS_LABEL[status].toLowerCase()}.`);
     void carregar();
   }
@@ -924,11 +948,14 @@ function Painel({
 
         {aba === "solicitados" && (
           <Solicitados
+            key={tickPendentes}
             onPrevia={setPrevia}
             onEditar={setEditando}
+            onValidar={setValidando}
             onMudou={() => void carregar()}
           />
         )}
+        {aba === "pagaram" && <PagaramComprovantePainel key={tickPendentes} />}
         {aba === "clarity" && podeVerOperadores && <ClarityPainel />}
         {aba === "integracoes" && <Integracoes />}
         {aba === "logs" && podeVerOperadores && <LogsPainel ehAdmin={ehAdmin} />}
@@ -961,7 +988,7 @@ function Painel({
                 {metaHistorico?.tituloPainel ?? "Histórico de documentos"}
               </h2>
               <p className="text-xs text-muted-foreground">
-                Mesmos botões do atestado: Validar, Prévia, Copiar, Conferir, Imprimir, Editar,
+                Validar (com PDF), Prévia, Copiar, Conferir, Imprimir, Editar, Comprovante,
                 Excluir. Marque os checkboxes para apagar em lote.
               </p>
             </div>
@@ -1219,6 +1246,14 @@ function Painel({
                           onClick={() => setEditando(item)}
                           icone={<Pencil className="size-3.5" />}
                         />
+                        {temComprovantePdf(item) ? (
+                          <Acao
+                            titulo="Visualizar comprovante"
+                            onClick={() => abrirComprovantePdf(item.comprovante_pagamento)}
+                            icone={<FileText className="size-3.5" />}
+                            destaque
+                          />
+                        ) : null}
                         <Acao
                           titulo="Ver dados"
                           onClick={() => setVerDados(item)}
@@ -1305,29 +1340,37 @@ function Painel({
             {...(modeloPrevia ? { modelo: modeloPrevia } : {})}
 
             acoes={
-              previa.status === "validado" ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void mudarStatus(previa, "pendente");
-                    setPrevia({ ...previa, status: "pendente" });
-                  }}
-                  className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
-                >
-                  <X className="size-4" /> Revogar validação
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void mudarStatus(previa, "validado");
-                    setPrevia({ ...previa, status: "validado" });
-                  }}
-                  className="inline-flex items-center gap-2 rounded-full bg-gold px-4 py-2 text-sm font-semibold text-deep"
-                >
-                  <ShieldCheck className="size-4" /> Validar documento
-                </button>
-              )
+              <>
+                {temComprovantePdf(previa) ? (
+                  <button
+                    type="button"
+                    onClick={() => abrirComprovantePdf(previa.comprovante_pagamento)}
+                    className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
+                  >
+                    <FileText className="size-4" /> Visualizar comprovante
+                  </button>
+                ) : null}
+                {previa.status === "validado" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void mudarStatus(previa, "pendente");
+                      setPrevia({ ...previa, status: "pendente" });
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
+                  >
+                    <X className="size-4" /> Revogar validação
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setValidando(previa)}
+                    className="inline-flex items-center gap-2 rounded-full bg-gold px-4 py-2 text-sm font-semibold text-deep"
+                  >
+                    <ShieldCheck className="size-4" /> Validar documento
+                  </button>
+                )}
+              </>
             }
             dados={{
               codigo: previa.codigo,
@@ -1360,6 +1403,20 @@ function Painel({
         <Modal onFechar={() => setVerDados(null)} titulo={`Dados · ${verDados.codigo}`}>
           <ModalDadosPaciente item={verDados} />
         </Modal>
+      )}
+
+      {validando && (
+        <ModalValidarComComprovante
+          item={validando}
+          onFechar={() => setValidando(null)}
+          onValidado={(atualizado) => {
+            setValidando(null);
+            setTickPendentes((n) => n + 1);
+            setAviso(`Atestado ${atualizado.codigo} validado com comprovante.`);
+            if (previa?.id === atualizado.id) setPrevia(atualizado);
+            void carregar();
+          }}
+        />
       )}
 
       {editando && (
@@ -2912,10 +2969,12 @@ function ConteudoSite({ ehAdmin }: { ehAdmin: boolean }) {
 function Solicitados({
   onPrevia,
   onEditar,
+  onValidar,
   onMudou,
 }: {
   onPrevia: (item: AtestadoRegistro) => void;
   onEditar: (item: AtestadoRegistro) => void;
+  onValidar: (item: AtestadoRegistro) => void;
   onMudou: () => void;
 }) {
   const [itens, setItens] = useState<AtestadoRegistro[]>([]);
@@ -2937,13 +2996,6 @@ function Solicitados({
   useEffect(() => {
     void carregar();
   }, []);
-
-  async function validar(item: AtestadoRegistro) {
-    await definirStatus({ data: { id: item.id, status: "validado" } });
-    setMsg(`Atestado ${item.codigo} validado.`);
-    await carregar();
-    onMudou();
-  }
 
   async function conferir(item: AtestadoRegistro) {
     await marcarConferido({ data: { id: item.id, conferido: true } });
@@ -3017,7 +3069,7 @@ function Solicitados({
             <div className="flex flex-wrap gap-1">
               <Acao
                 titulo="Validar"
-                onClick={() => void validar(item)}
+                onClick={() => onValidar(item)}
                 icone={<Check className="size-3.5" />}
                 destaque
               />
