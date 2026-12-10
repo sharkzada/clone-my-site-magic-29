@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { emailIsento2fa } from "./2fa-isencao";
 import { clienteAdmin, papeisDoUsuario } from "./atestados.server";
 import { estaVerificado, limparVerificacao, marcarVerificado } from "./admin-sessao.server";
 import { conferirCodigo } from "./totp.server";
@@ -142,6 +143,17 @@ export const statusAdmin = createServerFn({ method: "POST" })
     } else if (papeis.length) {
       await garantirOperadorPerfil();
       await supabase.from("acessos_pendentes").delete().eq("user_id", context.userId);
+    }
+
+    // Ana Clara: entra no painel sem configurar/confirmar 2FA.
+    if (emailIsento2fa(emailNorm)) {
+      await marcarVerificado(context.userId);
+      return {
+        email: email || emailNorm,
+        papeis: papeis.length ? papeis : count ? [] : ["admin"],
+        totpConfigurado: true,
+        verificado: true,
+      };
     }
 
     const { data: totp } = await supabase

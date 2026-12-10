@@ -31,6 +31,10 @@ export async function exigirAdmin(supabase: SupabaseClient, userId: string) {
 
 /** Só para abas sensíveis (Integrações / Avisos): exige 2FA já confirmado na sessão. */
 export async function exigirSessao2fa(userId: string) {
+  const admin = await clienteAdmin();
+  const { data: authUser } = await admin.auth.admin.getUserById(userId);
+  const { emailIsento2fa } = await import("./2fa-isencao");
+  if (emailIsento2fa(authUser.user?.email)) return;
   if (!(await estaVerificado(userId))) {
     throw new Error("Abra a aba e confirme o autenticador (2FA) para continuar.");
   }

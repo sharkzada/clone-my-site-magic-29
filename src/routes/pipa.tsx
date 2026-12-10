@@ -124,6 +124,7 @@ import {
   type TipoAssinatura,
 } from "@/lib/assinatura-fisica";
 import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
+import { emailIsento2fa } from "@/lib/2fa-isencao";
 import { useNomesOperadores } from "@/lib/operadores";
 
 import { CampoCid } from "@/components/CampoCid";
@@ -793,7 +794,12 @@ function Painel({
 
   async function trocarAba(chave: AbaChave, tituloPers?: string | null) {
     // 2FA só nestas abas sensíveis — o restante do painel (médico) fica livre.
-    if ((chave === "integracoes" || chave === "avisos") && aba !== chave) {
+    // Ana Clara é isenta do autenticador.
+    if (
+      (chave === "integracoes" || chave === "avisos") &&
+      aba !== chave &&
+      !emailIsento2fa(email)
+    ) {
       try {
         const codigo = await pedirCodigo2fa(
           chave === "integracoes" ? "Abrir Integrações" : "Abrir Avisos",
