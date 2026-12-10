@@ -272,6 +272,22 @@ export async function prepararContaCliente(): Promise<{
     capturarCupom();
     const r = await garantirCliente({ data: { ref: lerRef() } });
     const criado = Boolean((r as { criado?: boolean } | null)?.criado);
+    // Pedido feito como convidado: vincula pelo CPF/código salvos na sessão.
+    try {
+      const { lerClaimPedidoConvidado, limparClaimPedidoConvidado } = await import(
+        "./cliente-convidado"
+      );
+      const claim = lerClaimPedidoConvidado();
+      if (claim?.cpf || claim?.codigo) {
+        const { reivindicarPedidosConvidado } = await import("./liberar-conta-atestado.functions");
+        await reivindicarPedidosConvidado({
+          data: { cpf: claim.cpf, codigo: claim.codigo, telefone: claim.telefone },
+        });
+        limparClaimPedidoConvidado();
+      }
+    } catch {
+      /* não bloqueia login */
+    }
     let cupom: CupomGanho | null = null;
     const codigoCupom = lerCupom();
     if (codigoCupom) {

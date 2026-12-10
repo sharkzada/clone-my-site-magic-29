@@ -16,6 +16,7 @@ import {
   onboardingJaFeito,
   prepararContaCliente,
 } from "@/lib/conta-cliente";
+import { lerClaimPedidoConvidado } from "@/lib/cliente-convidado";
 import { BrandLogo } from "@/components/site/BrandLogo";
 
 type Busca = { voltar?: string | undefined; ref?: string | undefined; cupom?: string | undefined };
@@ -108,14 +109,22 @@ function Auth() {
         return false;
       }
     })();
-  const [modo, setModo] = useState<Modo>(veioHistorico ? "entrar" : "cadastrar");
+  const claimConvidado = (() => {
+    try {
+      return lerClaimPedidoConvidado();
+    } catch {
+      return null;
+    }
+  })();
+  const [modo, setModo] = useState<Modo>(veioHistorico && !claimConvidado ? "entrar" : "cadastrar");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [senha2, setSenha2] = useState("");
-  const [nome, setNome] = useState("");
+  const [nome, setNome] = useState(claimConvidado?.nome ?? "");
 
   const veioDoAtestado = voltar === "/solicitar-atestado" || Boolean(voltar?.includes("novo=1"));
   const veioDoChat = Boolean(voltar?.includes("minha-conta"));
+  const jaClienteConvidado = Boolean(claimConvidado?.cpf || claimConvidado?.codigo);
 
   function lerVoltarSalvo() {
     try {
@@ -323,26 +332,41 @@ function Auth() {
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[1.7rem]">
             {modo === "recuperar"
               ? "Recuperar senha"
-              : veioDoAtestado
-                ? "Falta só criar sua conta"
-                : veioDoChat
-                  ? "Crie sua conta para solicitar"
-                  : modo === "entrar"
-                    ? "Entrar na conta"
-                    : "Criar conta grátis"}
+              : jaClienteConvidado
+                ? "Você já é cliente — cadastre sua senha"
+                : veioDoAtestado
+                  ? "Falta só criar sua conta"
+                  : veioDoChat
+                    ? "Crie sua conta para solicitar"
+                    : modo === "entrar"
+                      ? "Entrar na conta"
+                      : "Criar conta grátis"}
           </h1>
           <p className="mt-2 text-[15px] leading-relaxed text-slate-600">
             {modo === "recuperar" ? (
               <>Informe o e-mail da conta. Enviamos um link para definir uma nova senha.</>
+            ) : jaClienteConvidado ? (
+              <>
+                Encontramos seu pedido
+                {claimConvidado?.codigo ? (
+                  <>
+                    {" "}
+                    <strong className="font-semibold text-slate-800">{claimConvidado.codigo}</strong>
+                  </>
+                ) : null}
+                . Defina e-mail e senha para acessar o histórico e baixar o PDF. Conta nova também
+                ganha <strong className="font-semibold text-teal-800">10% de desconto</strong>.
+              </>
             ) : veioDoAtestado || veioDoChat ? (
               <>
                 Conta <strong className="font-semibold text-slate-800">grátis</strong> com e-mail e
-                senha ou Google. Seu documento fica salvo pra baixar quando quiser.
+                senha ou Google — e <strong className="font-semibold text-teal-800">10% OFF</strong>{" "}
+                de boas-vindas. Seu documento fica salvo pra baixar quando quiser.
               </>
             ) : (
               <>
-                Veja seus atestados, fale no chat com a equipe médica e ganhe créditos indicando
-                amigos.
+                Veja seus atestados, fale com a equipe médica e ganhe{" "}
+                <strong className="font-semibold text-teal-800">10% OFF</strong> ao criar a conta.
               </>
             )}
           </p>

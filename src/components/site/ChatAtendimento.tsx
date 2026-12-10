@@ -21,7 +21,9 @@ import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
 import { MarcaIcone, MARCA } from "@/components/site/BrandLogo";
 import {
   abrirWhatsappAtendimento,
+  lerLeadWhatsapp,
   linkWhatsappAtendimento,
+  mensagemWhatsappComDados,
   MSG_WHATSAPP_ATENDIMENTO,
   MSG_WHATSAPP_ENCAMINHAMENTO,
   MSG_WHATSAPP_EXAMES,
@@ -208,7 +210,9 @@ export function ChatAtendimento({
   }, []);
 
   function chamarWhatsappDoutora(texto?: string) {
-    abrirWhatsappAtendimento(config, texto);
+    const lead = lerLeadWhatsapp();
+    const msg = mensagemWhatsappComDados(texto?.trim() || MSG_WHATSAPP_ATENDIMENTO, lead);
+    abrirWhatsappAtendimento(config, msg);
   }
   const [tema, setTema] = useState<TemaChat>(() => {
     if (typeof window === "undefined") return "claro";
@@ -674,15 +678,11 @@ export function ChatAtendimento({
   ).filter((m) => !ehResumoPedidoSoMedico(m.texto));
 
   useEffect(() => {
-    const h = (e: Event) => {
-      const d = (e as CustomEvent<{ mensagem?: string; canal?: Canal }>).detail ?? {};
-      setAberto(true);
-      if (d.canal) trocarCanal(d.canal);
-      if (d.mensagem) void enviar(d.mensagem);
-    };
+    // Evento legado do site: não abre mais webchat — vai para o menu WhatsApp/atestado.
+    const h = () => setMenuWpp(true);
     window.addEventListener("abrir-chat", h);
     return () => window.removeEventListener("abrir-chat", h);
-  }, [enviar]);
+  }, []);
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setLogado(Boolean(data.session)));
@@ -1351,19 +1351,24 @@ export function ChatAtendimento({
         {painel}
       </div>
     );
+  const leadWpp = lerLeadWhatsapp();
+  const msgAtendimento = mensagemWhatsappComDados(MSG_WHATSAPP_ATENDIMENTO, leadWpp);
+  const msgEncaminhamento = mensagemWhatsappComDados(MSG_WHATSAPP_ENCAMINHAMENTO, leadWpp);
+  const msgExames = mensagemWhatsappComDados(MSG_WHATSAPP_EXAMES, leadWpp);
+
   const itensMenuWpp = [
     {
       id: "atendimento",
-      titulo: "Atendimento Médico Online",
-      sub: "Consulta / pronto atendimento geral",
-      href: linkWhatsappAtendimento(config, MSG_WHATSAPP_ATENDIMENTO),
+      titulo: "Falar com a médica",
+      sub: "WhatsApp com seus dados para localizar rápido",
+      href: linkWhatsappAtendimento(config, msgAtendimento),
       externo: true,
       conversao: true,
     },
     {
       id: "atestado",
-      titulo: "Declaração e Atestado",
-      sub: "Triagem no site · prévia · Pix",
+      titulo: "Só quero o atestado",
+      sub: "Ir para solicitar atestado no site",
       href: "/solicitar-atestado",
       externo: false,
       conversao: false,
@@ -1372,7 +1377,7 @@ export function ChatAtendimento({
       id: "encaminhamento",
       titulo: "Encaminhamento Médico",
       sub: "Especialista · WhatsApp",
-      href: linkWhatsappAtendimento(config, MSG_WHATSAPP_ENCAMINHAMENTO),
+      href: linkWhatsappAtendimento(config, msgEncaminhamento),
       externo: true,
       conversao: true,
     },
@@ -1380,7 +1385,7 @@ export function ChatAtendimento({
       id: "exames",
       titulo: "Solicitação de Exames",
       sub: "Laboratório ou imagem · WhatsApp",
-      href: linkWhatsappAtendimento(config, MSG_WHATSAPP_EXAMES),
+      href: linkWhatsappAtendimento(config, msgExames),
       externo: true,
       conversao: true,
     },
@@ -1391,22 +1396,14 @@ export function ChatAtendimento({
     setMenuWpp(false);
   }
 
-  // Em /solicitar-atestado: o botão abre o WhatsApp direto (sem menu).
-  const wppDireto = caminho.startsWith("/solicitar-atestado");
-
+  // Sem webchat flutuante: só menu (WhatsApp ou solicitar atestado).
   function aoClicarWppFlutuante() {
-    if (wppDireto) {
-      conversaoContatoWhatsApp(config);
-      chamarWhatsappDoutora(MSG_WHATSAPP_ATENDIMENTO);
-      return;
-    }
     setMenuWpp((v) => !v);
   }
 
-  // No site: botão verde abre menu (WhatsApp / atestado / exames).
   return (
     <div className="fixed bottom-6 right-6 z-[80] flex flex-col items-end gap-3">
-      {menuWpp && !wppDireto && (
+      {menuWpp && (
         <>
           <button
             type="button"
@@ -1417,7 +1414,7 @@ export function ChatAtendimento({
           <div className="relative z-[80] w-[min(100vw-2rem,300px)] overflow-hidden rounded-2xl bg-background shadow-2xl ring-1 ring-black/10 animate-in fade-in slide-in-from-bottom-2">
             <div className="border-b border-border bg-[#075E54] px-4 py-3 text-white">
               <p className="text-sm font-extrabold">Como podemos ajudar?</p>
-              <p className="text-[11px] text-white/80">Escolha uma opção abaixo</p>
+              <p className="text-[11px] text-white/80">Falar no WhatsApp ou pedir atestado</p>
             </div>
             <ul className="divide-y divide-border">
               {itensMenuWpp.map((item) =>
@@ -1462,7 +1459,7 @@ export function ChatAtendimento({
             Precisa de atendimento médico?
           </p>
           <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-            {wppDireto ? "Toque para falar no WhatsApp" : "Toque no botão e escolha o que precisa"}
+            Toque e escolha: WhatsApp ou atestado
           </p>
         </button>
       )}
@@ -1470,11 +1467,11 @@ export function ChatAtendimento({
       <button
         type="button"
         onClick={aoClicarWppFlutuante}
-        aria-label={wppDireto ? "Abrir WhatsApp" : menuWpp ? "Fechar menu" : "Abrir menu de atendimento"}
-        aria-expanded={wppDireto ? undefined : menuWpp}
+        aria-label={menuWpp ? "Fechar menu" : "Abrir menu de atendimento"}
+        aria-expanded={menuWpp}
         className="relative z-[80] flex size-16 items-center justify-center rounded-full bg-[#25D366] text-white shadow-2xl transition-transform hover:scale-110"
       >
-        {menuWpp && !wppDireto ? (
+        {menuWpp ? (
           <X className="size-7" />
         ) : (
           <svg viewBox="0 0 24 24" className="size-9" aria-hidden fill="currentColor">
@@ -1482,12 +1479,6 @@ export function ChatAtendimento({
           </svg>
         )}
       </button>
-
-      {aberto && (
-        <div className="fixed inset-0 z-[81] flex items-end justify-end bg-black/20 p-3 sm:items-end sm:p-6">
-          <div className="relative w-full max-w-md">{painel}</div>
-        </div>
-      )}
     </div>
   );
 }

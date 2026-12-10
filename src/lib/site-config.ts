@@ -50,21 +50,16 @@ export type Adicional = {
   visivel: boolean;
 };
 
-export const ADICIONAIS_PADRAO: Adicional[] = [
-  // QR Code é obrigação de todo documento — não vende como adicional.
-  {
-    id: "pacote",
-    chave: "pacote",
-    titulo: "Pacote 3 Atestados",
-    descricao:
-      "Compre 3 atestados pelo preço de 2. Os créditos ficam na sua conta para usar quando precisar.",
-    preco: 39,
-    tag: "ECONOMIZE R$19",
-    icone: "plus",
-    ordem: 1,
-    visivel: true,
-  },
-];
+/** Upsells pagos removidos do checkout expresso — lista vazia de propósito. */
+export const ADICIONAIS_PADRAO: Adicional[] = [];
+
+/** Mensagem WhatsApp: paciente quer ajustar a prévia do atestado. */
+export const MSG_WHATSAPP_CORRIGIR_ATESTADO =
+  "Olá! O atestado não ficou como eu queria. Preciso que a médica corrija a prévia.";
+
+/** Mensagem WhatsApp: finalizar pedido e pagar só via Pix com a médica. */
+export const MSG_WHATSAPP_FINALIZAR_PIX =
+  "Olá! Quero finalizar meu atestado e fazer só o Pix. Pode me enviar o link de pagamento e, depois, peço o comprovante para anexar e validar o documento?";
 
 export const CONFIG_PADRAO: SiteConfig = {
   telefone: "(21) 97924-0665",
@@ -105,8 +100,73 @@ export const MSG_WHATSAPP_ENCAMINHAMENTO =
 export const MSG_WHATSAPP_EXAMES =
   "Olá! Gostaria de solicitar exames laboratoriais ou de imagem.";
 
-export const MSG_WHATSAPP_PERSONALIZADO =
-  "Olá! Preciso de um atestado personalizado (ou a prévia não ficou correta). Quero falar com a equipe — valor a consultar.";
+export const MSG_WHATSAPP_PERSONALIZADO = MSG_WHATSAPP_CORRIGIR_ATESTADO;
+
+/** Monta texto de WhatsApp com dados do paciente para a médica achar rápido no CRM. */
+export function mensagemWhatsappComDados(
+  base: string,
+  dados?: { nome?: string; cpf?: string; telefone?: string; codigo?: string } | null,
+) {
+  const linhas = [base.trim()];
+  const nome = String(dados?.nome ?? "").trim();
+  const cpf = String(dados?.cpf ?? "").trim();
+  const telefone = String(dados?.telefone ?? "").trim();
+  const codigo = String(dados?.codigo ?? "").trim();
+  if (nome || cpf || telefone || codigo) {
+    linhas.push("");
+    if (codigo) linhas.push(`*Código:* ${codigo}`);
+    if (nome) linhas.push(`*Nome:* ${nome}`);
+    if (cpf) linhas.push(`*CPF:* ${cpf}`);
+    if (telefone) linhas.push(`*Telefone:* ${telefone}`);
+  }
+  return linhas.join("\n");
+}
+
+const CHAVE_LEAD_WPP = "validdoc_lead_wpp_v1";
+
+export function gravarLeadWhatsapp(dados: {
+  nome?: string;
+  cpf?: string;
+  telefone?: string;
+  codigo?: string;
+}) {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(
+      CHAVE_LEAD_WPP,
+      JSON.stringify({
+        nome: String(dados.nome ?? "").trim().slice(0, 120),
+        cpf: String(dados.cpf ?? "").trim().slice(0, 20),
+        telefone: String(dados.telefone ?? "").trim().slice(0, 30),
+        codigo: String(dados.codigo ?? "").trim().slice(0, 40),
+      }),
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
+export function lerLeadWhatsapp(): {
+  nome: string;
+  cpf: string;
+  telefone: string;
+  codigo: string;
+} | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(CHAVE_LEAD_WPP);
+    if (!raw) return null;
+    const j = JSON.parse(raw) as Record<string, unknown>;
+    return {
+      nome: String(j.nome ?? "").trim(),
+      cpf: String(j.cpf ?? "").trim(),
+      telefone: String(j.telefone ?? "").trim(),
+      codigo: String(j.codigo ?? "").trim(),
+    };
+  } catch {
+    return null;
+  }
+}
 
 export function linkWhatsapp(config: SiteConfig) {
   const numero = config.whatsapp_numero.replace(/\D/g, "");
@@ -195,8 +255,8 @@ export function useAdicionais() {
         if (ativo && data && data.length)
           setItens(
             (data as unknown as Adicional[])
-              // CID e QR Code vão em todo documento — não vendem como adicional.
-              .filter((a) => a.chave !== "cid" && a.chave !== "qr")
+              // CID/QR/pacote não vendem mais no checkout expresso.
+              .filter((a) => a.chave !== "cid" && a.chave !== "qr" && a.chave !== "pacote")
               .map((a) => ({ ...a, preco: Number(a.preco) })),
           );
       });
@@ -205,7 +265,7 @@ export function useAdicionais() {
     };
   }, []);
 
-  return itens.filter((a) => a.chave !== "cid" && a.chave !== "qr");
+  return itens.filter((a) => a.chave !== "cid" && a.chave !== "qr" && a.chave !== "pacote");
 }
 
 export type PrecoDia = {
@@ -222,11 +282,33 @@ export const PRECOS_PADRAO: PrecoDia[] = [
   { dias: 1, preco: 39.9 },
   { dias: 2, preco: 42.9 },
   { dias: 3, preco: 49.9 },
+  { dias: 4, preco: 54.9 },
   { dias: 5, preco: 59.9 },
+  { dias: 6, preco: 64.9 },
   { dias: 7, preco: 69.9 },
+  { dias: 8, preco: 72.9 },
+  { dias: 9, preco: 75.9 },
   { dias: 10, preco: 79.9 },
-  { dias: 14, preco: 99.9 },
-  { dias: 15, preco: 89.9 },
+  { dias: 11, preco: 82.9 },
+  { dias: 12, preco: 85.9 },
+  { dias: 13, preco: 88.9 },
+  { dias: 14, preco: 94.9 },
+  { dias: 15, preco: 99.9 },
+  { dias: 16, preco: 104.9 },
+  { dias: 17, preco: 109.9 },
+  { dias: 18, preco: 114.9 },
+  { dias: 19, preco: 119.9 },
+  { dias: 20, preco: 124.9 },
+  { dias: 21, preco: 129.9 },
+  { dias: 22, preco: 134.9 },
+  { dias: 23, preco: 139.9 },
+  { dias: 24, preco: 144.9 },
+  { dias: 25, preco: 149.9 },
+  { dias: 26, preco: 154.9 },
+  { dias: 27, preco: 159.9 },
+  { dias: 28, preco: 164.9 },
+  { dias: 29, preco: 169.9 },
+  { dias: 30, preco: 174.9 },
 ].map((p, i) => ({
   id: `padrao-${p.dias}`,
   rotulo: "",
@@ -235,6 +317,24 @@ export const PRECOS_PADRAO: PrecoDia[] = [
   visivel: true,
   ...p,
 }));
+
+/** Une preços do banco com a tabela padrão (1–30 dias) para não perder dias novos. */
+function mesclarPrecosDias(db: PrecoDia[]): PrecoDia[] {
+  const porDia = new Map<number, PrecoDia>();
+  for (const p of PRECOS_PADRAO) porDia.set(p.dias, p);
+  for (const p of db) {
+    const dias = Number(p.dias);
+    if (!Number.isFinite(dias) || dias < 1 || dias > 30) continue;
+    porDia.set(dias, {
+      ...p,
+      dias,
+      preco: Number(p.preco),
+      ordem: dias,
+      visivel: true,
+    });
+  }
+  return [...porDia.values()].sort((a, b) => a.dias - b.dias);
+}
 
 export function usePrecosDias() {
   const [itens, setItens] = useState<PrecoDia[]>(PRECOS_PADRAO);
@@ -247,14 +347,10 @@ export function usePrecosDias() {
       .eq("visivel", true)
       .order("ordem", { ascending: true })
       .then(({ data }) => {
-        if (ativo && data && data.length)
-          setItens(
-            (data as unknown as PrecoDia[]).map((p) => ({
-              ...p,
-              preco: Number(p.preco),
-              dias: Number(p.dias),
-            })),
-          );
+        if (!ativo) return;
+        if (data && data.length) {
+          setItens(mesclarPrecosDias(data as unknown as PrecoDia[]));
+        }
       });
     return () => {
       ativo = false;

@@ -28,13 +28,17 @@ async function calcularValorServidor(
     supabase.from("precos_dias").select("dias,preco").eq("visivel", true),
     supabase.from("adicionais").select("chave,preco").eq("visivel", true),
   ]);
-  const listaPrecos = (precosDb ?? []).length
-    ? (precosDb as { dias: number; preco: number }[]).map((p) => ({
-        dias: Number(p.dias),
-        preco: Number(p.preco),
-      }))
-    : PRECOS_PADRAO.map((p) => ({ dias: p.dias, preco: p.preco }));
-  const base = listaPrecos.find((o) => o.dias === dias)?.preco ?? 39.9;
+  const porDia = new Map(
+    PRECOS_PADRAO.map((p) => [p.dias, p.preco] as const),
+  );
+  for (const p of precosDb ?? []) {
+    const d = Number((p as { dias: number }).dias);
+    const preco = Number((p as { preco: number }).preco);
+    if (Number.isFinite(d) && d >= 1 && d <= 30 && Number.isFinite(preco)) {
+      porDia.set(d, preco);
+    }
+  }
+  const base = porDia.get(dias) ?? 39.9;
 
   const listaAdicionais = (adicionaisDb ?? []).length
     ? (adicionaisDb as { chave: string; preco: number }[])

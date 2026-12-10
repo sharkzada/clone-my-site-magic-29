@@ -343,6 +343,8 @@ export const garantirCliente = createServerFn({ method: "POST" })
         email: u.user?.email ?? null,
         codigo_indicacao: novoCodigo(),
         indicado_por: indicadoPor,
+        // Conta nova: 10% de desconto de boas-vindas (promessa do modal).
+        desconto_cupom_pct: 10,
       } as never);
       if (!error) return { ok: true, criado: true };
       if (!String(error.message).includes("codigo_indicacao")) break;
