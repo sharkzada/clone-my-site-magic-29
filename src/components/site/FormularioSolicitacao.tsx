@@ -36,7 +36,6 @@ import {
   abrirWhatsappAtendimento,
   gravarLeadWhatsapp,
   mensagemWhatsappComDados,
-  MSG_WHATSAPP_CORRIGIR_ATESTADO,
   MSG_WHATSAPP_FINALIZAR_PIX,
   useAdicionais,
   usePrecosDias,
@@ -322,32 +321,37 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
 
   function abrirWhatsappPedido(
     codigoFinal: string,
-    motivo: "finalizar" | "corrigir" | "incorreto" | "ajuda" = "ajuda",
+    motivo: "finalizar" | "ajuda" = "ajuda",
   ) {
     const cabeca =
       motivo === "finalizar"
         ? MSG_WHATSAPP_FINALIZAR_PIX
-        : motivo === "corrigir" || motivo === "incorreto"
-          ? MSG_WHATSAPP_CORRIGIR_ATESTADO
-          : "Olá! Preciso de ajuda com minha solicitação de atestado.";
+        : "Olá! Preciso de ajuda com minha solicitação de atestado.";
+    if (motivo === "finalizar") {
+      const linhas = [
+        cabeca,
+        "",
+        `*Nome completo:* ${nome.trim() || "-"}`,
+        `*CPF:* ${cpf || "-"}`,
+        `*Telefone:* ${telefone || "-"}`,
+        `*Dias escolhidos:* ${dias}`,
+        `*Valor:* R$ ${total.toFixed(2).replace(".", ",")}`,
+        `*Código do pedido:* ${codigoFinal}`,
+        ...(problema ? [`*Problema:* ${problema}`] : []),
+        ...(operador ? [`*Operador:* ${operador.nome} (${operador.regiao})`] : []),
+        "",
+        "Se eu quiser editar algo no atestado, aviso neste mesmo chat.",
+      ];
+      abrirWhatsappAtendimento(configSite, linhas.join("\n"));
+      return;
+    }
     const texto = mensagemWhatsappComDados(cabeca, {
       nome,
       cpf,
       telefone,
       codigo: codigoFinal,
     });
-    const extra = [
-      ...(operador ? [`*Operador:* ${operador.nome} (${operador.regiao})`] : []),
-      `*Problema:* ${problema || "-"}`,
-      `*Dias de afastamento:* ${dias}`,
-      `*Valor:* R$ ${total.toFixed(2).replace(".", ",")}`,
-      motivo === "finalizar"
-        ? "*Pedido:* quero só fazer o Pix — pode gerar o link e pedir o comprovante para validar."
-        : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
-    abrirWhatsappAtendimento(configSite, `${texto}\n${extra}`);
+    abrirWhatsappAtendimento(configSite, texto);
   }
 
   async function registrarPedido() {
@@ -987,23 +991,6 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-[#25D366]/40 bg-[#25D366]/10 p-6">
-                <p className="text-base font-semibold text-[#075E54]">
-                  O atestado não ficou como queria?
-                </p>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Chame a médica agora para corrigir. A mensagem já vai com seu nome e CPF para
-                  localizar o pedido rápido no sistema.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => abrirWhatsappPedido(codigo || "SEM-CODIGO", "corrigir")}
-                  className="mt-4 w-full rounded-full bg-[#25D366] px-4 py-3 text-sm font-bold text-white"
-                >
-                  Chamar a médica no WhatsApp
-                </button>
-              </div>
-
               <div className="rounded-2xl bg-surface p-6">
                 <p className="text-base font-semibold">Resumo do Pedido</p>
                 <div className="mt-3 rounded-xl border border-border bg-background px-4 py-4 text-base">
@@ -1129,8 +1116,9 @@ export function FormularioSolicitacao({ operador }: { operador?: Operador | null
                 <div className="space-y-4 rounded-2xl border-2 border-[#25D366]/50 bg-[#25D366]/10 p-5 text-center">
                   <p className="text-base font-bold text-[#075E54]">Pedido enviado no WhatsApp</p>
                   <p className="text-sm text-muted-foreground">
-                    A médica vai localizar pelo seu nome e CPF, mandar o Pix e pedir o comprovante
-                    para validar o atestado
+                    A mensagem já foi com seu nome completo, CPF e dias. A médica pesquisa em
+                    Pendentes, manda o Pix e pede o comprovante. Se quiser editar algo, é só falar
+                    no mesmo WhatsApp
                     {codigo ? (
                       <>
                         {" "}

@@ -57,9 +57,9 @@ export const ADICIONAIS_PADRAO: Adicional[] = [];
 export const MSG_WHATSAPP_CORRIGIR_ATESTADO =
   "Olá! O atestado não ficou como eu queria. Preciso que a médica corrija a prévia.";
 
-/** Mensagem WhatsApp: finalizar pedido e pagar só via Pix com a médica. */
+/** Mensagem WhatsApp: finalizar pedido e pagar via Pix com a médica. */
 export const MSG_WHATSAPP_FINALIZAR_PIX =
-  "Olá! Quero finalizar meu atestado e fazer só o Pix. Pode me enviar o link de pagamento e, depois, peço o comprovante para anexar e validar o documento?";
+  "Olá! Gostaria de fazer o pagamento desse atestado. Meu pedido já está em Pendentes — pode localizar pelos dados abaixo, mandar o Pix e pedir o comprovante para validar. Se precisar alterar algo no atestado, falo por aqui mesmo.";
 
 export const CONFIG_PADRAO: SiteConfig = {
   telefone: "(21) 97924-0665",
