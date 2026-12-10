@@ -83,6 +83,7 @@ import {
   PagaramComprovantePainel,
   temComprovantePdf,
 } from "@/components/admin/ComprovanteValidacao";
+import { extrairComprovantePdf } from "@/lib/comprovante-pagamento";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -1249,7 +1250,11 @@ function Painel({
                         {temComprovantePdf(item) ? (
                           <Acao
                             titulo="Visualizar comprovante"
-                            onClick={() => abrirComprovantePdf(item.comprovante_pagamento)}
+                            onClick={() =>
+                              abrirComprovantePdf(
+                                extrairComprovantePdf(item) || item.comprovante_pagamento,
+                              )
+                            }
                             icone={<FileText className="size-3.5" />}
                             destaque
                           />
@@ -1344,7 +1349,11 @@ function Painel({
                 {temComprovantePdf(previa) ? (
                   <button
                     type="button"
-                    onClick={() => abrirComprovantePdf(previa.comprovante_pagamento)}
+                    onClick={() =>
+                      abrirComprovantePdf(
+                        extrairComprovantePdf(previa) || previa.comprovante_pagamento,
+                      )
+                    }
                     className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold"
                   >
                     <FileText className="size-4" /> Visualizar comprovante

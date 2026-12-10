@@ -10,17 +10,19 @@ import {
   moeda,
   type AtestadoRegistro,
 } from "@/lib/atestado-tipos";
+import {
+  extrairComprovantePdf,
+  temComprovantePdf,
+} from "@/lib/comprovante-pagamento";
 import { formatarTelefone } from "@/lib/formato";
 import { lerPdfComoDataUrl } from "@/lib/imagem-chat";
 import { useNomesOperadores } from "@/lib/operadores";
 import { rotuloTipoDocumento } from "@/lib/tipos-documento-atestado";
 
-export function temComprovantePdf(item: {
-  comprovante_pagamento?: string | null;
-}): boolean {
-  return String(item.comprovante_pagamento ?? "")
-    .trim()
-    .startsWith("data:application/pdf");
+export { temComprovantePdf };
+
+function abrirDoItem(item: AtestadoRegistro) {
+  abrirComprovantePdf(extrairComprovantePdf(item) || item.comprovante_pagamento);
 }
 
 /** Modal: anexa PDF do comprovante e só então valida o documento. */
@@ -266,7 +268,7 @@ export function PagaramComprovantePainel() {
                   <button
                     type="button"
                     disabled={!temComprovantePdf(item)}
-                    onClick={() => abrirComprovantePdf(item.comprovante_pagamento)}
+                    onClick={() => abrirDoItem(item)}
                     className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-40"
                   >
                     <FileText className="size-3.5" /> Visualizar comprovante

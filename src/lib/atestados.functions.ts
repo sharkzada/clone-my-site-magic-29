@@ -628,10 +628,15 @@ export const definirStatus = createServerFn({ method: "POST" })
     const supabase = await clienteAdmin();
     const { data: atual } = await supabase
       .from("atestados")
-      .select("codigo,data_emissao,emitido_em")
+      .select("codigo,data_emissao,emitido_em,observacoes_admin")
       .eq("id", data.id)
       .maybeSingle();
-    const row = atual as { codigo?: string; data_emissao?: string | null; emitido_em?: string | null } | null;
+    const row = atual as {
+      codigo?: string;
+      data_emissao?: string | null;
+      emitido_em?: string | null;
+      observacoes_admin?: string | null;
+    } | null;
     const codigoAtual = String(row?.codigo ?? "");
 
     const campos: Record<string, unknown> = { status: data.status };
@@ -656,20 +661,32 @@ export const definirStatus = createServerFn({ method: "POST" })
       campos["validado_em"] = null;
       campos["validado_por"] = null;
     }
-    const { error } = await supabase.from("atestados").update(campos as never).eq("id", data.id);
+
+    async function gravar(camposUpdate: Record<string, unknown>) {
+      return supabase.from("atestados").update(camposUpdate as never).eq("id", data.id);
+    }
+
+    let { error } = await gravar(campos);
+    // Sem coluna comprovante_pagamento: guarda o PDF em observacoes_admin (fallback).
+    if (
+      error &&
+      data.status === "validado" &&
+      data.comprovantePdf &&
+      /comprovante_pagamento|column|does not exist/i.test(error.message)
+    ) {
+      const { observacoesComComprovante } = await import("./comprovante-pagamento");
+      const { comprovante_pagamento: _ignorado, ...semColuna } = campos;
+      semColuna["observacoes_admin"] = observacoesComComprovante(
+        row?.observacoes_admin,
+        data.comprovantePdf,
+      );
+      ({ error } = await gravar(semColuna));
+    }
     if (error) {
-      // Coluna ainda não migrada: tenta sem o comprovante (fluxo legado).
-      if (
-        data.status === "validado" &&
-        /comprovante_pagamento|column|does not exist/i.test(error.message)
-      ) {
-        throw new Error(
-          "Não foi possível salvar o comprovante. Aplique a migration 0033_comprovante_pagamento e tente de novo.",
-        );
-      } else if (data.status === "validado" && campos["codigo"]) {
+      if (data.status === "validado" && campos["codigo"]) {
         // Colisão de código promovido → gera outro e tenta de novo.
         campos["codigo"] = gerarCodigoAtestado();
-        const { error: e2 } = await supabase.from("atestados").update(campos as never).eq("id", data.id);
+        const { error: e2 } = await gravar(campos);
         if (e2) throw new Error("Não foi possível atualizar o status.");
       } else {
         throw new Error("Não foi possível atualizar o status.");
@@ -705,40 +722,70 @@ export const listarPagaramComprovante = createServerFn({ method: "POST" })
     const supabase = await clienteAdmin();
     const porPagina = 20;
     const de = (data.pagina - 1) * porPagina;
+    const { temComprovantePdf, normalizarItemComComprovante } = await import(
+      "./comprovante-pagamento"
+    );
+
+    const aplicarEscopo = <T extends { ilike: Function; in: Function }>(q: T) => {
+      if (escopos.length === 1) return q.ilike("operador_codigo", escopos[0]!);
+      return q.in("operador_codigo", escopos);
+    };
+
+    // 1) Coluna dedicada (migration 0033).
     let query = supabase
       .from("atestados")
       .select(
-        "id,codigo,paciente_nome,cpf,telefone,problema,hospital,valor,validado_em,created_at,operador_codigo,regiao,comprovante_pagamento,status",
+        "id,codigo,paciente_nome,cpf,telefone,problema,hospital,valor,validado_em,created_at,operador_codigo,regiao,comprovante_pagamento,observacoes_admin,status",
         { count: "exact" },
       )
       .eq("status", "validado")
       .not("comprovante_pagamento", "is", null)
       .order("validado_em", { ascending: false })
       .range(de, de + porPagina - 1);
-    if (escopos.length === 1) {
-      query = query.ilike("operador_codigo", escopos[0]!);
-    } else {
-      query = query.in("operador_codigo", escopos);
-    }
+    query = aplicarEscopo(query);
     if (data.busca) {
       const termo = `%${data.busca}%`;
       query = query.or(
         `paciente_nome.ilike.${termo},codigo.ilike.${termo},telefone.ilike.${termo},cpf.ilike.${termo}`,
       );
     }
-    const { data: linhas, count, error } = await query;
-    if (error) {
-      if (/comprovante_pagamento|column|does not exist/i.test(error.message)) {
-        return { itens: [], total: 0, porPagina, pagina: data.pagina };
+    let { data: linhas, count, error } = await query;
+
+    // 2) Fallback: comprovante embutido em observacoes_admin (sem migration).
+    if (error && /comprovante_pagamento|column|does not exist/i.test(error.message)) {
+      let q2 = supabase
+        .from("atestados")
+        .select(
+          "id,codigo,paciente_nome,cpf,telefone,problema,hospital,valor,validado_em,created_at,operador_codigo,regiao,observacoes_admin,status",
+          { count: "exact" },
+        )
+        .eq("status", "validado")
+        .ilike("observacoes_admin", "%[[COMPROVANTE_PAGAMENTO]]%")
+        .order("validado_em", { ascending: false })
+        .range(de, de + porPagina - 1);
+      q2 = aplicarEscopo(q2);
+      if (data.busca) {
+        const termo = `%${data.busca}%`;
+        q2 = q2.or(
+          `paciente_nome.ilike.${termo},codigo.ilike.${termo},telefone.ilike.${termo},cpf.ilike.${termo}`,
+        );
       }
-      throw new Error("Falha ao carregar comprovantes.");
+      ({ data: linhas, count, error } = await q2);
     }
-    // Só entradas com PDF de fato (evita string vazia).
-    const itens = (linhas ?? []).filter((l) =>
-      String((l as { comprovante_pagamento?: string | null }).comprovante_pagamento ?? "")
-        .trim()
-        .startsWith("data:application/pdf"),
-    );
+
+    if (error) throw new Error("Falha ao carregar comprovantes.");
+
+    const itens = (linhas ?? [])
+      .map((l) =>
+        normalizarItemComComprovante(
+          l as {
+            comprovante_pagamento?: string | null;
+            observacoes_admin?: string | null;
+          },
+        ),
+      )
+      .filter((l) => temComprovantePdf(l));
+
     return { itens, total: count ?? itens.length, porPagina, pagina: data.pagina };
   });
 
