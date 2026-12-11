@@ -6,6 +6,7 @@ import {
   clienteAdmin,
   codigoEscopoOperador,
   codigosEscopoOperador,
+  codigosEscopoParaFiltro,
   exigirEquipe,
   garantirAtestadoDoEscopo,
   papeisDoUsuario,
@@ -435,11 +436,15 @@ export const listarAtestados = createServerFn({ method: "POST" })
       .select("*", { count: "exact" })
       .order("created_at", { ascending: false })
       .range(de, de + porPagina - 1);
-    // Cada conta (admin/operador) só vê documentos do próprio código de operador.
-    if (escopos.length === 1) {
-      query = query.ilike("operador_codigo", escopos[0]!);
+    // Pool compartilhado (Ana Clara ↔ sonhodecriança): todos os códigos do WhatsApp.
+    // Usa `.in()` (não `.or()`): um segundo `.or()` da busca sobrescreveria o escopo.
+    const codigosFiltro = codigosEscopoParaFiltro(escopos);
+    if (codigosFiltro.length === 1) {
+      query = query.ilike("operador_codigo", codigosFiltro[0]!);
+    } else if (codigosFiltro.length > 1) {
+      query = query.in("operador_codigo", codigosFiltro);
     } else {
-      query = query.in("operador_codigo", escopos);
+      query = query.eq("operador_codigo", "__sem_operador__");
     }
     if (data.status) query = query.eq("status", data.status as never);
     if (data.conferido !== null) query = query.eq("conferido", data.conferido as never);
@@ -749,9 +754,11 @@ export const listarPagaramComprovante = createServerFn({ method: "POST" })
       "./comprovante-pagamento"
     );
 
-    const aplicarEscopo = <T extends { ilike: Function; in: Function }>(q: T) => {
-      if (escopos.length === 1) return q.ilike("operador_codigo", escopos[0]!);
-      return q.in("operador_codigo", escopos);
+    const codigosFiltro = codigosEscopoParaFiltro(escopos);
+    const aplicarEscopo = <T extends { ilike: Function; in: Function; eq: Function }>(q: T) => {
+      if (codigosFiltro.length === 1) return q.ilike("operador_codigo", codigosFiltro[0]!) as T;
+      if (codigosFiltro.length > 1) return q.in("operador_codigo", codigosFiltro) as T;
+      return q.eq("operador_codigo", "__sem_operador__") as T;
     };
 
     // 1) Coluna dedicada (migration 0033).
@@ -940,10 +947,13 @@ export const resumoAtestados = createServerFn({ method: "POST" })
       .from("atestados")
       .select("status,valor,dias,conferido,created_at,validado_em,pagamento_status")
       .or(`created_at.gte.${inicioIso},validado_em.gte.${inicioIso}`);
-    if (escopos.length === 1) {
-      qResumo = qResumo.ilike("operador_codigo", escopos[0]!);
+    const codigosFiltro = codigosEscopoParaFiltro(escopos);
+    if (codigosFiltro.length === 1) {
+      qResumo = qResumo.ilike("operador_codigo", codigosFiltro[0]!);
+    } else if (codigosFiltro.length > 1) {
+      qResumo = qResumo.in("operador_codigo", codigosFiltro);
     } else {
-      qResumo = qResumo.in("operador_codigo", escopos);
+      qResumo = qResumo.eq("operador_codigo", "__sem_operador__");
     }
     const [{ data }, { data: precos }] = await Promise.all([
       qResumo,

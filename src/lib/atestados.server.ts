@@ -48,6 +48,19 @@ const ESCOPOS_WHATSAPP_COMPARTILHADOS: readonly (readonly string[])[] = [
   ["sonhodecriancafelizzz@gmail.com", "aclrx777@gmail.com"],
 ];
 
+/** Códigos legados que entram no pool mesmo se o e-mail do operador estiver vazio/errado. */
+const CODIGOS_EXTRA_POR_POOL: Record<string, readonly string[]> = {
+  "sonhodecriancafelizzz@gmail.com": ["aclrx77"],
+};
+
+function normalizarWhatsapp(v: string | null | undefined) {
+  const d = String(v ?? "").replace(/\D/g, "");
+  // Compara pelos 10–11 finais (DDD+número), ignora 55.
+  if (d.length >= 12 && d.startsWith("55")) return d.slice(-11);
+  if (d.length >= 10) return d.slice(-11);
+  return d;
+}
+
 /** E-mails do mesmo pool de WhatsApp (inclui o próprio). */
 export function emailsEscopoWhatsapp(email: string): string[] {
   const e = email.trim().toLowerCase();
@@ -55,12 +68,51 @@ export function emailsEscopoWhatsapp(email: string): string[] {
   for (const grupo of ESCOPOS_WHATSAPP_COMPARTILHADOS) {
     if (grupo.some((x) => x === e)) return [...grupo];
   }
+  // Ana Clara com outro Gmail (ex. anaclara…@gmail.com).
+  const local = e.split("@")[0] ?? "";
+  if (local.includes("anaclara")) {
+    const base = [...ESCOPOS_WHATSAPP_COMPARTILHADOS[0]!];
+    if (!base.includes(e)) base.push(e);
+    return base;
+  }
   return [e];
+}
+
+function adicionarCodigo(destino: string[], visto: Set<string>, bruto: string) {
+  const limpo = bruto.trim();
+  if (!limpo) return;
+  const lower = limpo.toLowerCase();
+  for (const c of lower === limpo ? [lower] : [lower, limpo]) {
+    if (visto.has(c)) continue;
+    visto.add(c);
+    destino.push(c);
+  }
+}
+
+/** Códigos do pool em minúsculas, sem sentinelas — para `.in("operador_codigo", …)`. */
+export function codigosEscopoParaFiltro(escopos: string[]): string[] {
+  return [
+    ...new Set(
+      escopos
+        .map((c) => c.trim().toLowerCase())
+        .filter((c) => c && !c.startsWith("__")),
+    ),
+  ];
+}
+
+/**
+ * Filtro PostgREST (`.or(...)`) quando precisa combinar com `operador_codigo.is.null`
+ * (ex. chat). Para listagens de atestado use `.in()` + `codigosEscopoParaFiltro`.
+ */
+export function filtroOrOperadorCodigo(escopos: string[]): string {
+  const lista = codigosEscopoParaFiltro(escopos);
+  if (!lista.length) return "operador_codigo.eq.__sem_operador__";
+  return lista.map((c) => `operador_codigo.ilike.${c}`).join(",");
 }
 
 /**
  * Todos os códigos de operador vinculados ao e-mail do usuário logado
- * (e aos e-mails do mesmo WhatsApp compartilhado).
+ * (e aos e-mails / WhatsApp do mesmo pool compartilhado).
  * Se houver mais de um registro em `operadores` com o mesmo e-mail, retorna
  * todos os códigos para nenhum documento sumir do histórico.
  */
@@ -73,36 +125,71 @@ export async function codigosEscopoOperador(
     .trim()
     .toLowerCase();
   const admin = await clienteAdmin();
-  // OAuth às vezes omite e-mail no JWT — mesma fallback do statusAdmin.
-  if (!email && userId) {
+  // Auth é a fonte de verdade (JWT às vezes omite/desatualiza o e-mail).
+  if (userId) {
     const { data: authUser } = await admin.auth.admin.getUserById(userId);
-    email = String(authUser.user?.email ?? "")
+    const authEmail = String(authUser.user?.email ?? "")
       .trim()
       .toLowerCase();
+    if (authEmail) email = authEmail;
   }
   if (!email) return ["__sem_email__"];
+
   const emails = emailsEscopoWhatsapp(email);
-  // Preferência: códigos da conta “dona” do WPP (1º e-mail do grupo) primeiro.
   const dono = emails[0] ?? email;
   const codigos: string[] = [];
   const visto = new Set<string>();
+  const whatsapps = new Set<string>();
+
+  // 1) Códigos por e-mail do pool (dona primeiro).
   for (const mail of [dono, ...emails.filter((x) => x !== dono)]) {
     const { data } = await admin
       .from("operadores")
-      .select("codigo")
+      .select("codigo,whatsapp")
       .ilike("email", mail)
       .order("created_at", { ascending: true });
-    for (const r of (data ?? []) as { codigo?: string | null }[]) {
-      const bruto = String(r.codigo ?? "").trim();
-      if (!bruto) continue;
-      const lower = bruto.toLowerCase();
-      for (const c of lower === bruto ? [lower] : [lower, bruto]) {
-        if (visto.has(c)) continue;
-        visto.add(c);
-        codigos.push(c);
-      }
+    for (const r of (data ?? []) as { codigo?: string | null; whatsapp?: string | null }[]) {
+      adicionarCodigo(codigos, visto, String(r.codigo ?? ""));
+      const w = normalizarWhatsapp(r.whatsapp);
+      if (w.length >= 10) whatsapps.add(w);
     }
   }
+
+  // 2) Códigos legados fixos do pool (ex. aclrx77 da migration).
+  for (const mail of emails) {
+    for (const extra of CODIGOS_EXTRA_POR_POOL[mail] ?? []) {
+      adicionarCodigo(codigos, visto, extra);
+    }
+  }
+
+  // 3) Mesmo número de WhatsApp → inclui operadores sem e-mail (cadastro manual “Ana Clara”).
+  if (whatsapps.size) {
+    const { data: todos } = await admin.from("operadores").select("codigo,whatsapp,email");
+    for (const r of (todos ?? []) as {
+      codigo?: string | null;
+      whatsapp?: string | null;
+      email?: string | null;
+    }[]) {
+      const w = normalizarWhatsapp(r.whatsapp);
+      if (!w || !whatsapps.has(w)) continue;
+      adicionarCodigo(codigos, visto, String(r.codigo ?? ""));
+    }
+  }
+
+  // 4) Pool Ana↔Sonho: operadores cujo nome/código indica Ana Clara / ACLRX.
+  const noPoolCompartilhado = emails.some((m) =>
+    ESCOPOS_WHATSAPP_COMPARTILHADOS.some((g) => g.includes(m)),
+  );
+  if (noPoolCompartilhado) {
+    const { data: anaOps } = await admin
+      .from("operadores")
+      .select("codigo")
+      .or("nome.ilike.%ana clara%,nome.ilike.ACLRX%,codigo.ilike.aclrx%");
+    for (const r of (anaOps ?? []) as { codigo?: string | null }[]) {
+      adicionarCodigo(codigos, visto, String(r.codigo ?? ""));
+    }
+  }
+
   if (!codigos.length) return ["__sem_operador__"];
   return codigos;
 }

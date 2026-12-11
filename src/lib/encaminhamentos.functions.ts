@@ -1,6 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { clienteAdmin, codigoEscopoOperador, exigirEquipe } from "./atestados.server";
+import {
+  clienteAdmin,
+  codigoEscopoOperador,
+  codigosEscopoOperador,
+  codigosEscopoParaFiltro,
+  exigirEquipe,
+} from "./atestados.server";
 import {
   CODIGO_ENCAMINHAMENTO_DEMO,
   encaminhamentoDemo,
@@ -146,14 +152,16 @@ export const listarEncaminhamentos = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const papeis = await exigirEquipe(context.supabase, context.userId);
-    const escopo = await codigoEscopoOperador(papeis, context.claims, context.userId);
+    const escopos = await codigosEscopoOperador(papeis, context.claims, context.userId);
     const supabase = await clienteAdmin();
+    const codigosFiltro = codigosEscopoParaFiltro(escopos);
     let q = supabase
       .from("encaminhamentos")
       .select("*")
       .order("created_at", { ascending: false })
       .limit(200);
-    if (escopo && !escopo.startsWith("__")) q = q.ilike("operador_codigo", escopo);
+    if (codigosFiltro.length === 1) q = q.ilike("operador_codigo", codigosFiltro[0]!);
+    else if (codigosFiltro.length > 1) q = q.in("operador_codigo", codigosFiltro);
     else q = q.eq("operador_codigo", "__sem_operador__");
     const { data, error } = await q;
     if (error) throw new Error(error.message);
