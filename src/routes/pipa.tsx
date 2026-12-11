@@ -450,6 +450,7 @@ const ABAS = [
   { chave: "chat", rotulo: "Chat CRM" },
   { chave: "hist-todos", rotulo: "Todos docs" },
   { chave: "hist-atestado", rotulo: "Atestados" },
+  { chave: "hist-escolar", rotulo: "Escolar" },
   { chave: "hist-declaracao", rotulo: "Declarações" },
   { chave: "hist-acompanhamento", rotulo: "Acompanhamento" },
   { chave: "hist-receita", rotulo: "Receitas" },

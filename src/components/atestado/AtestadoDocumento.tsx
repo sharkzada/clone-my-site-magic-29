@@ -89,6 +89,25 @@ function emissaoCompleta(dados: DadosAtestado) {
   return formatarEmissaoBrasil(emitido);
 }
 
+/** Horário do atendimento (HH:mm) a partir da emissão — usado no atestado escolar. */
+function horaEntrada(dados: DadosAtestado): string {
+  const emitido =
+    parseDataHoraBrasil(dados.emitidoEm) ||
+    parseDataHoraBrasil(
+      dados.dataEmissao ? `${String(dados.dataEmissao).slice(0, 10)}T12:00` : null,
+    );
+  if (!emitido) return "—";
+  const parts = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(emitido);
+  const h = parts.find((p) => p.type === "hour")?.value ?? "00";
+  const m = parts.find((p) => p.type === "minute")?.value ?? "00";
+  return `${h}:${m}`;
+}
+
 export type PropsAtestado = {
   dados: DadosAtestado;
   previa?: boolean;
@@ -227,6 +246,7 @@ export function MatrizAtestado({
     acompanhado_cpf: acompanhadoCpfFmt,
     dias: String(dados.dias),
     dias_extenso: porExtenso(dados.dias).toUpperCase(),
+    hora_entrada: horaEntrada(dados),
     inicio: formatarData(inicio),
     cidade: dados.cidade || "—",
     estado: dados.estado ? ` - ${dados.estado}` : "",

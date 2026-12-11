@@ -38,6 +38,19 @@ const TEXTOS: Record<string, TextoLegalDocumento> = {
       "A exibição do CID no atestado médico foi solicitada pelo paciente (ou representante legal), conforme Art. 5º, §§ 3º e 4º, da Resolução CFM nº 2.381/2024.",
   },
 
+  "ATESTADO ESCOLAR": {
+    rotulo: "Atestado escolar",
+    assinatura: (m, d) =>
+      assinar(
+        "Atestado escolar",
+        m,
+        d,
+        "conforme MP nº 2.200-2/2001, Resolução CFM nº 2.299/2021 e Resolução CFM nº 2.381/2024 (Art. 4º, inciso I, e Art. 5º)",
+      ),
+    complemento:
+      "Justifica afastamento das atividades acadêmicas/escolares. A exibição do CID foi solicitada pelo paciente (ou representante legal), conforme Art. 5º, §§ 3º e 4º, da Resolução CFM nº 2.381/2024.",
+  },
+
   "DECLARAÇÃO DE COMPARECIMENTO": {
     rotulo: "Declaração de comparecimento",
     assinatura: (m, d) =>
@@ -153,19 +166,21 @@ export function textoLegalDocumento(
     TEXTOS[p] ??
     (/DECLARA/.test(p)
       ? TEXTOS["DECLARAÇÃO DE COMPARECIMENTO"]
-      : /ACOMPANH/.test(p)
-        ? TEXTOS["ATESTADO DE ACOMPANHAMENTO"]
-        : /RECEITA|PRESCRI/.test(p)
-          ? TEXTOS["RECEITA MÉDICA"]
-          : /EXAME/.test(p)
-            ? TEXTOS["PEDIDO DE EXAME"]
-            : /LAUDO/.test(p)
-              ? TEXTOS["LAUDO MÉDICO"]
-              : /RELAT[ÓO]RIO/.test(p)
-                ? TEXTOS["RELATÓRIO MÉDICO"]
-                : /ENCAMINH/.test(p)
-                  ? TEXTOS["ENCAMINHAMENTO MÉDICO"]
-                  : TEXTOS["ATESTADO MÉDICO"])!;
+      : /ESCOLAR/.test(p)
+        ? TEXTOS["ATESTADO ESCOLAR"]
+        : /ACOMPANH/.test(p)
+          ? TEXTOS["ATESTADO DE ACOMPANHAMENTO"]
+          : /RECEITA|PRESCRI/.test(p)
+            ? TEXTOS["RECEITA MÉDICA"]
+            : /EXAME/.test(p)
+              ? TEXTOS["PEDIDO DE EXAME"]
+              : /LAUDO/.test(p)
+                ? TEXTOS["LAUDO MÉDICO"]
+                : /RELAT[ÓO]RIO/.test(p)
+                  ? TEXTOS["RELATÓRIO MÉDICO"]
+                  : /ENCAMINH/.test(p)
+                    ? TEXTOS["ENCAMINHAMENTO MÉDICO"]
+                    : TEXTOS["ATESTADO MÉDICO"])!;
 
   if (tipoAssinatura !== "fisica") return base;
 

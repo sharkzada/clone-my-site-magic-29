@@ -53,6 +53,10 @@ export function textoCorpoPorTitulo(titulo: string): string {
     return "Atesto para os devidos fins que {paciente}, CPF nº {cpf} foi por mim examinado e avaliado, encontrando-se em pleno estado de saúde, apto à frequentar piscina e sauna comunitárias, sem restrições.";
   }
 
+  if (/ESCOLAR/.test(p)) {
+    return "Atesto que atendi nesta data o(a) aluno(a) {paciente}, portador(a) do CPF {cpf}, com início de atendimento às {hora_entrada}, sendo necessário seu afastamento das atividades acadêmicas/escolares por {dias} ({dias_extenso}) dia(s), a partir de {inicio}, tendo como causa do atendimento o código abaixo:";
+  }
+
   if (/ACOMPANH/.test(p)) {
     return [
       "Declaro, para os devidos fins, que o(a) Sr.(a) {paciente}, portador(a) do CPF {cpf}, acompanhou o(a) paciente {acompanhado}, portador(a) do CPF {acompanhado_cpf}, durante atendimento médico realizado no dia {inicio}.",
@@ -94,7 +98,7 @@ export function textoCorpoPorTitulo(titulo: string): string {
 /** True quando o nome/título da matriz tem corpo específico (não o atestado genérico). */
 export function temCorpoMatrizEspecifico(chave: string): boolean {
   const p = (chave.split(" + ")[0] ?? chave).trim().toUpperCase();
-  return /PISCINA|SAUNA|ACOMPANH|DECLARA|RECEITA|PRESCRI|EXAME|LAUDO|RELAT[ÓO]RIO|ENCAMINH/.test(p);
+  return /PISCINA|SAUNA|ESCOLAR|ACOMPANH|DECLARA|RECEITA|PRESCRI|EXAME|LAUDO|RELAT[ÓO]RIO|ENCAMINH/.test(p);
 }
 
 /** True só se ainda for exatamente o template genérico (não foi personalizado). */
@@ -193,6 +197,7 @@ export const PLACEHOLDERS: { chave: string; descricao: string }[] = [
   { chave: "{acompanhado_cpf}", descricao: "CPF de quem foi acompanhado" },
   { chave: "{dias}", descricao: "Quantidade de dias" },
   { chave: "{dias_extenso}", descricao: "Dias por extenso" },
+  { chave: "{hora_entrada}", descricao: "Horário de início do atendimento" },
   { chave: "{inicio}", descricao: "Data de início" },
   { chave: "{cidade}", descricao: "Cidade" },
   { chave: "{estado}", descricao: "UF (com traço)" },

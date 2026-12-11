@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, MapPin, Plus, Search, Send, Trash2, Upload, Wand2, X } from "lucide-react";
+import { Loader2, MapPin, Plus, RefreshCw, Search, Send, Trash2, Upload, Wand2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PreviaAtestado } from "@/components/atestado/PreviaAtestado";
 import { CampoCid } from "@/components/CampoCid";
@@ -34,6 +34,7 @@ const agora = () => paraInputDataHoraBrasil(new Date().toISOString());
 
 const TITULOS_PRONTOS = [
   "ATESTADO MÉDICO",
+  "ATESTADO ESCOLAR",
   "DECLARAÇÃO DE COMPARECIMENTO",
   "DECLARAÇÃO DE ACOMPANHAMENTO",
   "DECLARAÇÃO MÉDICA",
@@ -84,11 +85,13 @@ function marcaDaTitulo(titulo: string) {
               ? "LAUDO"
               : /relatório/i.test(principal)
                 ? "RELATÓRIO"
-                : /acompanhamento/i.test(principal)
-                  ? "ATESTADO"
-                  : /atestado/i.test(principal)
+                : /escolar/i.test(principal)
+                  ? "ATESTADO ESCOLAR"
+                  : /acompanhamento/i.test(principal)
                     ? "ATESTADO"
-                    : principal;
+                    : /atestado/i.test(principal)
+                      ? "ATESTADO"
+                      : principal;
   const artigo = /declaração|receita/i.test(curto) ? "DA SUA" : "DO SEU";
   return `PRÉVIA ${artigo} ${curto}`.toUpperCase();
 }
@@ -375,6 +378,34 @@ export function AtestadoPersonalizadoPainel({
     }
   }
 
+  /** Limpa paciente/conta pra trocar de cliente sem misturar dados. */
+  function limparCliente() {
+    setCliente(null);
+    setTermo("");
+    setResultados([]);
+    setCodigoCriado("");
+    setValor("");
+    setPago(false);
+    setMsg("");
+    setCepMsg("");
+    setP({
+      nome: "",
+      cpf: "",
+      acompanhadoNome: "",
+      acompanhadoCpf: "",
+      nascimento: "",
+      telefone: "",
+      cep: "",
+      cidade: "",
+      estado: "SP",
+      dias: 1,
+      inicio: hoje(),
+      cid: "",
+      emitidoEm: agora(),
+      enderecoHospital: "",
+    });
+  }
+
   function carregarLogo(file: File | undefined) {
     if (!file) return;
     if (file.size > 500_000) return setMsg("Logo muito grande (máx. 500 KB).");
@@ -515,6 +546,15 @@ export function AtestadoPersonalizadoPainel({
             >
               {buscando ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
               Buscar
+            </button>
+            <button
+              type="button"
+              onClick={limparCliente}
+              title="Limpar paciente e começar outro"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-semibold hover:bg-surface"
+            >
+              <RefreshCw className="size-4" />
+              Limpar
             </button>
           </div>
           {resultados.length > 0 && (

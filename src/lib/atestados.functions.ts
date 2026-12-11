@@ -383,6 +383,7 @@ export const consultarAtestado = createServerFn({ method: "GET" })
 
 /** Títulos personalizados que NÃO são o atestado “clássico” do site. */
 const TIPOS_DOC_OUTROS = [
+  "ATESTADO ESCOLAR",
   "DECLARAÇÃO DE COMPARECIMENTO",
   "DECLARAÇÃO DE ACOMPANHAMENTO",
   "DECLARAÇÃO MÉDICA",

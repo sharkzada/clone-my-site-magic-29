@@ -83,12 +83,21 @@ function preencher(tpl: string, vals: Record<string, string>) {
 }
 
 /** Texto do médico na consulta — mesmo modelo do PDF do atestado. */
+function horaEntradaConsulta(emitidoEm: string | null | undefined, dataEmissao: string | null | undefined) {
+  const bruto = String(emitidoEm ?? "").trim();
+  const match = bruto.match(/T(\d{2}):(\d{2})/) || bruto.match(/\s(\d{2}):(\d{2})/);
+  if (match) return `${match[1]}:${match[2]}`;
+  if (dataEmissao) return "12:00";
+  return "—";
+}
+
 function descricaoAtestado(dados: {
   paciente_nome: string;
   cpf: string | null;
   dias: number;
   inicio_sintomas: string | null;
   data_emissao: string | null;
+  emitido_em?: string | null;
   cid: string | null;
   codigo: string;
   texto_corpo: string | null;
@@ -101,6 +110,7 @@ function descricaoAtestado(dados: {
     cpf: dados.cpf ? formatarCpf(dados.cpf) : "—",
     dias: String(dados.dias),
     dias_extenso: porExtenso(dados.dias).toUpperCase(),
+    hora_entrada: horaEntradaConsulta(dados.emitido_em, dados.data_emissao),
     inicio: formatarData(inicio),
     cid: dados.cid ?? "",
     codigo: dados.codigo,
