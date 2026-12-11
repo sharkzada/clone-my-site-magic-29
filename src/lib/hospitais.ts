@@ -16,6 +16,12 @@ export const HOSPITAIS = [
   { nome: "Bradesco Saúde", rotulo: "Bradesco Saúde", logo: bradescoLogo.url },
   { nome: "UBS - Unidade Básica de Saúde", rotulo: "UBS", logo: ubsLogo.url },
   { nome: "Unimed", rotulo: "UNIMED", logo: unimedLogo.url },
+  { nome: "Unimed Rio Preto", rotulo: "Unimed Rio Preto", logo: unimedLogo.url },
+  {
+    nome: "Unimed Hospital da Criança",
+    rotulo: "Unimed Hospital da Criança",
+    logo: unimedLogo.url,
+  },
   { nome: "Hapvida", rotulo: "Hapvida", logo: hapvidaLogo.url },
   { nome: "SUS", rotulo: "SUS", logo: susLogo.url },
   { nome: "Hospital São Camilo", rotulo: "SÃO CAMILO", logo: saoCamiloLogo.url },
@@ -24,23 +30,37 @@ export const HOSPITAIS = [
 
 export type MatrizHospital = (typeof HOSPITAIS)[number];
 
-/** Encontra a matriz do hospital escolhido no formulário. */
+/** Só casa nome/rótulo exato — não reescreve “Unimed Rio Preto” como “UNIMED”. */
 export function matrizHospital(nome: string | null | undefined): MatrizHospital | null {
   if (!nome) return null;
   const alvo = nome.trim().toLowerCase();
   return (
     HOSPITAIS.find((h) => h.nome.toLowerCase() === alvo) ??
     HOSPITAIS.find((h) => h.rotulo.toLowerCase() === alvo) ??
-    HOSPITAIS.find((h) => alvo.includes(h.nome.split(" ")[0]!.toLowerCase())) ??
     null
   );
 }
 
+/**
+ * Logo da instituição. Nome customizado (ex.: “Unimed Centro”) herda a logo
+ * da rede quando o início do nome bate com uma matriz conhecida.
+ */
 export function logoHospital(nome: string | null | undefined) {
-  return matrizHospital(nome)?.logo ?? null;
+  const exata = matrizHospital(nome);
+  if (exata) return exata.logo;
+  if (!nome) return null;
+  const alvo = nome.trim().toLowerCase();
+  const porRede = HOSPITAIS.find((h) => {
+    const chave = h.nome.split(" ")[0]!.toLowerCase();
+    return chave.length >= 3 && (alvo === chave || alvo.startsWith(`${chave} `));
+  });
+  return porRede?.logo ?? null;
 }
 
-/** Nome da instituição como aparece na matriz oficial daquele hospital. */
+/** Nome impresso em “Consultório:”. Exato da lista; senão o texto digitado. */
 export function rotuloHospital(nome: string | null | undefined) {
-  return matrizHospital(nome)?.rotulo ?? null;
+  const exata = matrizHospital(nome);
+  if (exata) return exata.rotulo;
+  const t = String(nome ?? "").trim();
+  return t || null;
 }

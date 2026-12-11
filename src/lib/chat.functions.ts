@@ -552,15 +552,47 @@ async function medicoDoCodigoOperador(
 async function escopoEquipe(context: { supabase: any; userId: string; claims: unknown }) {
   const papeis = await exigirEquipe(context.supabase, context.userId);
   const db = await clienteAdmin();
-  const email = String((context.claims as { email?: string })?.email ?? "").toLowerCase();
-  const { data } = await db.from("operadores").select("codigo").eq("email", email).maybeSingle();
-  const meu = ((data?.codigo as string) || "").trim() || null;
-  // Admin com perfil de operador usa o mesmo escopo: só fila livre + os próprios.
-  // Assim, quando outro operador pega o chat, some da lista de todos.
+  const { codigosEscopoOperador } = await import("./atestados.server");
+  const codigos = (await codigosEscopoOperador(papeis, context.claims, context.userId)).filter(
+    (c) => !c.startsWith("__"),
+  );
+  const meu = codigos[0] ?? null;
+  // Admin / operador: fila livre + chats dos códigos do mesmo WhatsApp compartilhado.
   if (papeis.includes("admin"))
-    return { db, codigo: meu, responsavel: meu || "admin", ehAdmin: true as const };
+    return {
+      db,
+      codigo: meu,
+      codigos,
+      responsavel: meu || "admin",
+      ehAdmin: true as const,
+    };
   if (!meu) throw new Error("Seu usuário não está vinculado a um operador.");
-  return { db, codigo: meu, responsavel: meu, ehAdmin: false as const };
+  return {
+    db,
+    codigo: meu,
+    codigos,
+    responsavel: meu,
+    ehAdmin: false as const,
+  };
+}
+
+/** Filtro PostgREST: chats da fila livre + qualquer código do pool compartilhado. */
+function filtroConversasDoEscopo(codigos: string[], codigo?: string | null) {
+  const lista = [...new Set([...(codigos ?? []), ...(codigo ? [codigo] : [])])]
+    .map((c) => c.trim().toLowerCase())
+    .filter((c) => c && !c.startsWith("__"));
+  if (!lista.length) return "operador_codigo.is.null";
+  const proprios = lista.map((c) => `operador_codigo.ilike.${c}`).join(",");
+  return `${proprios},operador_codigo.is.null`;
+}
+
+function codigoNoPool(dono: string | null | undefined, codigos: string[], codigo?: string | null) {
+  const d = String(dono ?? "")
+    .trim()
+    .toLowerCase();
+  if (!d) return false;
+  const lista = [...codigos, ...(codigo ? [codigo] : [])].map((c) => c.trim().toLowerCase());
+  return lista.includes(d);
 }
 
 export const listarConversas = createServerFn({ method: "POST" })
@@ -572,7 +604,7 @@ export const listarConversas = createServerFn({ method: "POST" })
       .slice(0, 80),
   }))
   .handler(async ({ data, context }) => {
-    const { db, codigo } = await escopoEquipe(context);
+    const { db, codigo, codigos } = await escopoEquipe(context);
     const termo = data.busca;
     const buscando = termo.length >= 2;
 
@@ -584,9 +616,8 @@ export const listarConversas = createServerFn({ method: "POST" })
       .select("*")
       .order("ultima_mensagem_em", { ascending: false })
       .limit(buscando ? 400 : 200);
-    // Cada um só vê a fila livre + os chats que ele mesmo pegou.
-    if (codigo) q = q.or(`operador_codigo.ilike.${codigo},operador_codigo.is.null`);
-    else q = q.is("operador_codigo", null);
+    // Fila livre + chats do pool (Ana Clara ↔ sonhodecriança no mesmo WPP).
+    q = q.or(filtroConversasDoEscopo(codigos, codigo));
     const { data: conversasBrutas } = await q;
     const conversas = (conversasBrutas ?? []).filter(
       (c) => !String(c.nome ?? "").toUpperCase().startsWith("[EXEMPLO]"),
@@ -662,7 +693,7 @@ export const listarConversas = createServerFn({ method: "POST" })
       // Busca direta por nome (além do lote recente) + docs ligados.
       const idsJa = new Set(conversasBase.map((c) => c.id as string));
       let nomeQ = db.from("conversas").select("*").ilike("nome", like).limit(50);
-      if (codigo) nomeQ = nomeQ.or(`operador_codigo.ilike.${codigo},operador_codigo.is.null`);
+      nomeQ = nomeQ.or(filtroConversasDoEscopo(codigos, codigo));
       const { data: porNome } = await nomeQ;
       for (const c of porNome ?? []) {
         if (!idsJa.has(c.id as string)) {
@@ -675,7 +706,7 @@ export const listarConversas = createServerFn({ method: "POST" })
       const idsEn = [...idsEncBusca];
       if (idsAt.length || idsEn.length) {
         let extraQ = db.from("conversas").select("*").limit(100);
-        if (codigo) extraQ = extraQ.or(`operador_codigo.ilike.${codigo},operador_codigo.is.null`);
+        extraQ = extraQ.or(filtroConversasDoEscopo(codigos, codigo));
         const filtros: string[] = [];
         if (idsAt.length) filtros.push(`atestado_id.in.(${idsAt.join(",")})`);
         if (idsEn.length) filtros.push(`encaminhamento_id.in.(${idsEn.join(",")})`);
@@ -763,15 +794,15 @@ export const assumirConversa = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { conversaId: string }) => ({ conversaId: String(input.conversaId) }))
   .handler(async ({ data, context }) => {
-    const { db, codigo, responsavel } = await escopoEquipe(context);
+    const { db, codigo, codigos, responsavel } = await escopoEquipe(context);
     const { data: conversa } = await db.from("conversas").select("*").eq("id", data.conversaId).maybeSingle();
     if (!conversa) throw new Error("Conversa não encontrada.");
     if ((conversa as { finalizada_em?: string | null }).finalizada_em) {
       throw new Error("Este atendimento já foi finalizado. O paciente precisa solicitar de novo.");
     }
     if (conversa.operador_codigo) {
-      if (codigo && conversa.operador_codigo.toLowerCase() === codigo.toLowerCase()) return { ok: true };
-      if (!codigo) return { ok: true }; // admin vê tudo
+      if (codigoNoPool(conversa.operador_codigo, codigos, codigo)) return { ok: true };
+      if (!codigo) return { ok: true }; // admin sem perfil de operador
       throw new Error("Esta conversa já foi assumida por outro operador.");
     }
     const agora = new Date().toISOString();
@@ -835,7 +866,7 @@ export const transferirConversa = createServerFn({ method: "POST" })
       .slice(0, 24),
   }))
   .handler(async ({ data, context }) => {
-    const { db, codigo, responsavel } = await escopoEquipe(context);
+    const { db, codigo, codigos, responsavel } = await escopoEquipe(context);
     if (!data.operadorCodigo) throw new Error("Escolha um operador.");
     const { data: conversa } = await db.from("conversas").select("*").eq("id", data.conversaId).maybeSingle();
     if (!conversa) throw new Error("Conversa não encontrada.");
@@ -843,7 +874,7 @@ export const transferirConversa = createServerFn({ method: "POST" })
       throw new Error("Atendimento já finalizado.");
     }
     const dono = (conversa.operador_codigo as string | null) ?? null;
-    if (dono && codigo && dono.toLowerCase() !== codigo.toLowerCase()) {
+    if (dono && codigo && !codigoNoPool(dono, codigos, codigo)) {
       throw new Error("Só quem está com o chat pode encaminhar.");
     }
     if (!dono && !codigo && responsavel === "admin") {
@@ -893,13 +924,13 @@ export const finalizarConversa = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { conversaId: string }) => ({ conversaId: String(input.conversaId) }))
   .handler(async ({ data, context }) => {
-    const { db, codigo, responsavel } = await escopoEquipe(context);
+    const { db, codigo, codigos, responsavel } = await escopoEquipe(context);
     const { data: conversa } = await db.from("conversas").select("*").eq("id", data.conversaId).maybeSingle();
     if (!conversa) throw new Error("Conversa não encontrada.");
     if (
       codigo &&
       conversa.operador_codigo &&
-      conversa.operador_codigo.toLowerCase() !== codigo.toLowerCase()
+      !codigoNoPool(conversa.operador_codigo, codigos, codigo)
     ) {
       throw new Error("Só quem assumiu o chat pode finalizar.");
     }
@@ -939,15 +970,19 @@ export const mensagensEquipe = createServerFn({ method: "POST" })
     texto: String(input.texto ?? "").trim().slice(0, 2000),
   }))
   .handler(async ({ data, context }) => {
-    const { db, codigo, responsavel } = await escopoEquipe(context);
+    const { db, codigo, codigos, responsavel } = await escopoEquipe(context);
     const { data: conversa } = await db.from("conversas").select("*").eq("id", data.conversaId).maybeSingle();
     if (!conversa) throw new Error("Conversa não encontrada.");
-    if (codigo && conversa.operador_codigo && conversa.operador_codigo.toLowerCase() !== codigo.toLowerCase())
+    if (
+      codigo &&
+      conversa.operador_codigo &&
+      !codigoNoPool(conversa.operador_codigo, codigos, codigo)
+    )
       throw new Error("Esta conversa já foi assumida por outro operador.");
     const souDono =
       !codigo ||
       !conversa.operador_codigo ||
-      conversa.operador_codigo.toLowerCase() === codigo.toLowerCase();
+      codigoNoPool(conversa.operador_codigo, codigos, codigo);
 
     if (data.texto || data.imagem || data.anexo) {
       if (!souDono) throw new Error("Esta conversa já foi assumida por outro operador.");

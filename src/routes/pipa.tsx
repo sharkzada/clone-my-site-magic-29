@@ -1862,17 +1862,20 @@ function NovoAtestado({ onCriado }: { onCriado: () => void }) {
                 {h.nome}
               </option>
             ))}
-            <option value="__outro__">Outra instituição…</option>
+            <option value="__outro__">Digitar outro nome…</option>
           </select>
           {!!form["hospital"] && !HOSPITAIS.some((h) => h.nome === form["hospital"]) && (
             <input
               autoFocus
               value={form["hospital"].trim()}
               onChange={(e) => setForm((f) => ({ ...f, hospital: e.target.value }))}
-              placeholder="Nome da nova instituição"
+              placeholder="Ex.: Unimed Rio Preto, Unimed Hospital da Criança…"
               className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
             />
           )}
+          <span className="mt-1 block text-[11px] font-normal text-muted-foreground">
+            Esse nome aparece em “Consultório:” no atestado.
+          </span>
         </label>
         {campo("problema", "Título / motivo")}
         <label className="block text-xs font-semibold">
@@ -2108,17 +2111,20 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
                     {h.nome}
                   </option>
                 ))}
-                <option value="__outro__">Outra instituição…</option>
+                <option value="__outro__">Digitar outro nome…</option>
               </select>
               {!!form["hospital"] && !HOSPITAIS.some((h) => h.nome === form["hospital"]) && (
                 <input
                   autoFocus
                   value={form["hospital"].trim()}
                   onChange={(e) => setForm({ ...form, hospital: e.target.value })}
-                  placeholder="Nome da nova instituição"
+                  placeholder="Ex.: Unimed Rio Preto, Unimed Hospital da Criança…"
                   className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
                 />
               )}
+              <span className="mt-1 block text-[11px] font-normal text-muted-foreground">
+                Esse nome aparece em “Consultório:” no atestado.
+              </span>
             </label>
             );
           }
