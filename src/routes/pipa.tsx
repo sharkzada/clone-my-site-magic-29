@@ -515,10 +515,12 @@ function Painel({
   });
   const [editando, setEditando] = useState<AtestadoRegistro | null>(null);
   const [previa, setPrevia] = useState<AtestadoRegistro | null>(null);
+  /** Força remount da prévia após Editar (mesmo id não bastava pro modelo/cache). */
+  const [previaEpoch, setPreviaEpoch] = useState(0);
   const [verDados, setVerDados] = useState<AtestadoRegistro | null>(null);
   const [validando, setValidando] = useState<AtestadoRegistro | null>(null);
   const [tickPendentes, setTickPendentes] = useState(0);
-  const modeloPrevia = useModeloPorId(previa?.modelo_id ?? null);
+  const modeloPrevia = useModeloPorId(previa?.modelo_id ?? null, previaEpoch);
 
   const [copiarAoAbrir, setCopiarAoAbrir] = useState(false);
   const [criando, setCriando] = useState(false);
@@ -1349,7 +1351,7 @@ function Painel({
       {previa && (
         <Modal onFechar={() => setPrevia(null)} titulo={`Atestado ${previa.codigo}`}>
           <PreviaAtestado
-            key={previa.id}
+            key={`${previa.id}-${previaEpoch}`}
             copiarAoAbrir={copiarAoAbrir}
             previa={previa.status !== "validado"}
             validado={previa.status === "validado"}
@@ -1446,8 +1448,18 @@ function Painel({
           <Editor
             key={editando.id}
             item={editando}
-            onSalvo={() => {
+            onSalvo={(atualizado) => {
               setEditando(null);
+              // Pendentes tem lista própria — remonta pra não abrir prévia com item velho.
+              setTickPendentes((n) => n + 1);
+              setPreviaEpoch((n) => n + 1);
+              if (atualizado) {
+                setItens((lista) =>
+                  lista.map((i) => (i.id === atualizado.id ? atualizado : i)),
+                );
+                if (previa?.id === atualizado.id) setPrevia(atualizado);
+                if (verDados?.id === atualizado.id) setVerDados(atualizado);
+              }
               void carregar();
             }}
           />
@@ -2017,7 +2029,13 @@ function paraInputDataHora(iso: string): string {
   return paraInputDataHoraBrasil(iso);
 }
 
-function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void }) {
+function Editor({
+  item,
+  onSalvo,
+}: {
+  item: AtestadoRegistro;
+  onSalvo: (atualizado?: AtestadoRegistro) => void;
+}) {
   const modeloDoc = useModeloPorId(item.modelo_id ?? null);
   const tituloDoc = String(item.problema ?? modeloDoc?.titulo ?? "ATESTADO MÉDICO");
 
@@ -2131,10 +2149,12 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
       campos["medico_uf"] = MEDICO_PADRAO.medico_uf;
     }
     try {
-      await salvarAtestado({ data: { id: item.id, campos } });
-      if (item.modelo_id) invalidarCacheModelo(item.modelo_id);
+      const r = await salvarAtestado({ data: { id: item.id, campos } });
+      const modeloId =
+        (r.atestado as { modelo_id?: string | null } | null)?.modelo_id ?? item.modelo_id;
+      if (modeloId) invalidarCacheModelo(modeloId);
       else invalidarCacheModelo();
-      onSalvo();
+      onSalvo((r.atestado as AtestadoRegistro | null) ?? undefined);
     } catch (err) {
       setMsg((err as Error).message);
     }

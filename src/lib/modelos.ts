@@ -278,8 +278,11 @@ export function useModeloAtestado(override?: ModeloAtestado, hospital?: string |
   return override ? mesclado : comMedicoPadrao(mesclado);
 }
 
-/** Carrega um modelo específico pelo id (documentos criados a partir de uma matriz). */
-export function useModeloPorId(id?: string | null) {
+/**
+ * Carrega um modelo específico pelo id (documentos criados a partir de uma matriz).
+ * @param revisao — incremente após Editar para forçar refetch mesmo com o mesmo id.
+ */
+export function useModeloPorId(id?: string | null, revisao = 0) {
   const [modelo, setModelo] = useState<ModeloAtestado | undefined>(
     id ? cachePorId.get(id) : undefined,
   );
@@ -289,11 +292,9 @@ export function useModeloPorId(id?: string | null) {
       setModelo(undefined);
       return;
     }
+    // Cache só pra pintar na hora; sempre refetch (rodapé/logo mudam no Editar).
     const emCache = cachePorId.get(id);
-    if (emCache) {
-      setModelo(emCache);
-      return;
-    }
+    if (emCache) setModelo(emCache);
     let ativo = true;
     void supabase
       .from("modelos_atestado")
@@ -309,7 +310,7 @@ export function useModeloPorId(id?: string | null) {
     return () => {
       ativo = false;
     };
-  }, [id]);
+  }, [id, revisao]);
 
   return modelo;
 }

@@ -619,7 +619,9 @@ export const salvarAtestado = createServerFn({ method: "POST" })
       entidade: "atestados",
       entidade_id: data.id,
     });
-    return { ok: true };
+    // Devolve a linha fresca pra prévia/lista atualizarem sem esperar outro "Atualizar".
+    const { data: fresco } = await supabase.from("atestados").select("*").eq("id", data.id).maybeSingle();
+    return { ok: true as const, atestado: fresco ?? null };
   });
 
 function limparComprovantePdf(v: unknown) {
