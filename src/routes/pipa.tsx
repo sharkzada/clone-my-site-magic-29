@@ -141,7 +141,16 @@ import {
   ehAbaHistorico,
   ehTipoDocumentoConhecido,
   rotuloTipoDocumento,
+  TIPOS_DOC_ATESTADO,
 } from "@/lib/tipos-documento-atestado";
+
+/** Tipos selecionáveis no Editar (inclui variantes do Personalizado). */
+const TITULOS_EDICAO = [
+  ...TIPOS_DOC_ATESTADO,
+  "ATESTADO DE PISCINA",
+  "DECLARAÇÃO DE ACOMPANHAMENTO",
+  "DECLARAÇÃO MÉDICA",
+] as const;
 import {
   buscarPacientes,
   recriarPedidoAnaClara,
@@ -2081,6 +2090,22 @@ function Editor({
   const [msg, setMsg] = useState("");
   const tituloAtual = String(form["problema"] ?? tituloDoc);
   const acompanhamento = ehDocumentoAcompanhamento(tituloAtual);
+  const escolar = /escolar/i.test(tituloAtual);
+
+  function trocarTipoDocumento(novoTitulo: string) {
+    const anterior = tituloAtual;
+    const corpoAtual = String(form["texto_corpo"] ?? "").trim();
+    const eraTemplate =
+      !corpoAtual ||
+      corpoAtual === textoCorpoPorTitulo(anterior).trim() ||
+      corpoAtual === textoCorpoPorTitulo(tituloDoc).trim();
+    setForm((f) => ({
+      ...f,
+      problema: novoTitulo,
+      ...(eraTemplate ? { texto_corpo: textoCorpoPorTitulo(novoTitulo) } : {}),
+      texto_local: textoLocalPorTitulo(novoTitulo),
+    }));
+  }
 
   // Preenche rodapé a partir da matriz ligada (ou padrão do título).
   useEffect(() => {
@@ -2169,6 +2194,13 @@ function Editor({
           acompanhante e o paciente que foi acompanhado.
         </p>
       ) : null}
+      {escolar ? (
+        <p className="rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-muted-foreground">
+          <strong className="text-foreground">Atestado escolar</strong>: o horário em{" "}
+          <em>Emissão</em> vira <code className="text-[10px]">{"{hora_entrada}"}</code> no texto
+          (afastamento das atividades acadêmicas/escolares).
+        </p>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         {CAMPOS_EDITAVEIS.map((campo) => {
           if (
@@ -2178,10 +2210,50 @@ function Editor({
           ) {
             return null;
           }
+          if (campo.chave === "problema") {
+            const atual = String(form["problema"] ?? "").trim();
+            const naLista = (TITULOS_EDICAO as readonly string[]).includes(atual);
+            return (
+              <label key={campo.chave} className="block text-xs font-semibold sm:col-span-2">
+                Tipo do documento
+                <select
+                  value={naLista ? atual : atual ? "__outro__" : "ATESTADO MÉDICO"}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === "__outro__") return;
+                    trocarTipoDocumento(v);
+                  }}
+                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+                >
+                  {TITULOS_EDICAO.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                  {!naLista && atual ? (
+                    <option value="__outro__">{atual}</option>
+                  ) : null}
+                </select>
+                {!naLista && atual ? (
+                  <input
+                    type="text"
+                    value={atual}
+                    onChange={(e) => setForm({ ...form, problema: e.target.value })}
+                    className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+                    placeholder="Condição / título livre"
+                  />
+                ) : null}
+              </label>
+            );
+          }
           if (campo.chave === "paciente_nome") {
             return (
               <label key={campo.chave} className="block text-xs font-semibold">
-                {acompanhamento ? "Nome do acompanhante" : "Nome do paciente"}
+                {acompanhamento
+                  ? "Nome do acompanhante"
+                  : escolar
+                    ? "Nome do aluno(a)"
+                    : "Nome do paciente"}
                 <input
                   type="text"
                   value={form["paciente_nome"] ?? ""}
@@ -2195,7 +2267,7 @@ function Editor({
             return (
               <div key={campo.chave} className="contents">
                 <label className="block text-xs font-semibold">
-                  {acompanhamento ? "CPF do acompanhante" : "CPF"}
+                  {acompanhamento ? "CPF do acompanhante" : escolar ? "CPF do aluno(a)" : "CPF"}
                   <input
                     type="text"
                     value={form["cpf"] ?? ""}
@@ -2329,9 +2401,17 @@ function Editor({
               </label>
             );
           }
+          const label =
+            campo.chave === "dias" && escolar
+              ? "Dias de afastamento escolar"
+              : campo.chave === "inicio_sintomas" && escolar
+                ? "Início do afastamento"
+                : campo.chave === "emitido_em" && escolar
+                  ? "Emissão (data e horário = hora de entrada)"
+                  : campo.label;
           return (
             <label key={campo.chave} className="block text-xs font-semibold">
-              {campo.label}
+              {label}
               <input
                 type={campo.tipo ?? "text"}
                 value={form[campo.chave] ?? ""}
@@ -2449,7 +2529,9 @@ function Editor({
         <span className="mt-1 block text-[11px] font-normal text-muted-foreground">
           {acompanhamento
             ? "{paciente}/{cpf} = acompanhante · {acompanhado}/{acompanhado_cpf} = paciente acompanhado"
-            : `Marcadores disponíveis: ${PLACEHOLDERS.map((p) => p.chave).join("")}`}
+            : escolar
+              ? "{paciente} = aluno · {hora_entrada} = horário da emissão · {dias}/{dias_extenso}/{inicio}"
+              : `Marcadores disponíveis: ${PLACEHOLDERS.map((p) => p.chave).join("")}`}
         </span>
       </label>
       <label className="block text-xs font-semibold">
