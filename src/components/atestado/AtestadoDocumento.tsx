@@ -259,7 +259,10 @@ export function MatrizAtestado({
     codigo: dados.codigo,
   };
 
+  // Tipo lógico (filtro/corpo): pode ser ATESTADO ESCOLAR etc.
   const titulo = (dados.tituloDocumento || modelo.titulo || "ATESTADO MÉDICO").trim();
+  // Caixa do PDF: escolar usa o mesmo título visual do atestado médico.
+  const tituloExibido = /ESCOLAR/i.test(titulo) ? "ATESTADO MÉDICO" : titulo;
   const legal = textoLegalDocumento(titulo, fisica ? "fisica" : "digital");
   const templateCorpoBruto =
     dados.textoCorpo?.trim() ||
@@ -366,7 +369,7 @@ export function MatrizAtestado({
               boxSizing: "border-box",
             }}
           >
-            <Zona campo="titulo">{titulo}</Zona>
+            <Zona campo="titulo">{tituloExibido}</Zona>
           </div>
         </div>
 

@@ -85,13 +85,11 @@ function marcaDaTitulo(titulo: string) {
               ? "LAUDO"
               : /relatório/i.test(principal)
                 ? "RELATÓRIO"
-                : /escolar/i.test(principal)
-                  ? "ATESTADO ESCOLAR"
-                  : /acompanhamento/i.test(principal)
+                : /escolar|acompanhamento/i.test(principal)
+                  ? "ATESTADO"
+                  : /atestado/i.test(principal)
                     ? "ATESTADO"
-                    : /atestado/i.test(principal)
-                      ? "ATESTADO"
-                      : principal;
+                    : principal;
   const artigo = /declaração|receita/i.test(curto) ? "DA SUA" : "DO SEU";
   return `PRÉVIA ${artigo} ${curto}`.toUpperCase();
 }
