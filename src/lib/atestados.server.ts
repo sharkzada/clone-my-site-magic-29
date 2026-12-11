@@ -117,25 +117,57 @@ export function filtroOrOperadorCodigo(escopos: string[]): string {
   return lista.map((c) => `operador_codigo.ilike.${c}`).join(",");
 }
 
+/** WhatsApp do negócio (Sonho/Ana) — operadores com este número entram no mesmo pool. */
+const WHATSAPP_POOL_SONHO_ANA = "21979240665";
+
 /**
  * Regrava docs/chats dos códigos da Ana no código dono (sonho) —
  * assim a fila fica uma só, sem depender de `.in` com códigos esquecidos.
  */
 export async function unificarFilaPoolCompartilhado(codigos: string[]) {
   const lista = codigosEscopoParaFiltro(codigos);
-  if (lista.length < 2) return;
+  if (!lista.length) return;
   const dono = lista[0]!;
   const outros = lista.slice(1);
-  if (!outros.length) return;
   const admin = await clienteAdmin();
-  await Promise.all([
-    admin.from("atestados").update({ operador_codigo: dono } as never).in("operador_codigo", outros),
-    admin.from("conversas").update({ operador_codigo: dono } as never).in("operador_codigo", outros),
-    admin
-      .from("encaminhamentos")
-      .update({ operador_codigo: dono } as never)
-      .in("operador_codigo", outros),
-  ]);
+  const jobs: Promise<unknown>[] = [];
+  if (outros.length) {
+    jobs.push(
+      admin.from("atestados").update({ operador_codigo: dono } as never).in("operador_codigo", outros),
+      admin.from("conversas").update({ operador_codigo: dono } as never).in("operador_codigo", outros),
+      admin
+        .from("encaminhamentos")
+        .update({ operador_codigo: dono } as never)
+        .in("operador_codigo", outros),
+    );
+  }
+  await Promise.all(jobs);
+}
+
+/** user_ids Auth dos e-mails do pool (Ana / Sonho). */
+async function userIdsDoPool(
+  admin: Awaited<ReturnType<typeof clienteAdmin>>,
+  emails: string[],
+): Promise<string[]> {
+  const alvo = new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean));
+  if (!alvo.size) return [];
+  const ids: string[] = [];
+  try {
+    for (let page = 1; page <= 5; page++) {
+      const { data } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+      const users = data?.users ?? [];
+      for (const u of users) {
+        const em = String(u.email ?? "")
+          .trim()
+          .toLowerCase();
+        if (alvo.has(em) || emailNoPoolSonhoAna(em)) ids.push(u.id);
+      }
+      if (users.length < 200) break;
+    }
+  } catch {
+    /* Auth Admin indisponível */
+  }
+  return [...new Set(ids)];
 }
 
 /**
@@ -191,6 +223,8 @@ export async function codigosEscopoOperador(
     for (const extra of CODIGOS_EXTRA_POR_POOL["aclrx777@gmail.com"] ?? []) {
       adicionarCodigo(codigos, visto, extra);
     }
+    // WhatsApp oficial do negócio (mesmo número do site).
+    whatsapps.add(WHATSAPP_POOL_SONHO_ANA);
   }
 
   // 3) Mesmo WhatsApp nos operadores (cadastro manual sem e-mail).
@@ -218,6 +252,9 @@ export async function codigosEscopoOperador(
           "email.ilike.%aclrx%",
           "email.ilike.%anaclara%",
           "email.ilike.aclrx777@gmail.com",
+          `whatsapp.ilike.%${WHATSAPP_POOL_SONHO_ANA}%`,
+          "whatsapp.ilike.%21979240665%",
+          "whatsapp.ilike.%5521979240665%",
         ].join(","),
       );
     for (const r of (anaOps ?? []) as {
@@ -229,20 +266,72 @@ export async function codigosEscopoOperador(
       if (w.length >= 10) whatsapps.add(w);
     }
 
-    // 5) Garante e-mail da Ana no cadastro de operador (pra próximas buscas acharem o código).
+    // 5) Docs que a Ana (ou o Sonho) validou / criou — cobre código aleatório antigo (ex. Juliana).
+    const userIds = await userIdsDoPool(admin, emails);
+    if (userIds.length) {
+      const { data: usados } = await admin
+        .from("atestados")
+        .select("operador_codigo")
+        .in("validado_por", userIds)
+        .not("operador_codigo", "is", null)
+        .limit(1000);
+      for (const r of (usados ?? []) as { operador_codigo?: string | null }[]) {
+        adicionarCodigo(codigos, visto, String(r.operador_codigo ?? ""));
+      }
+      // Regrava esses docs para o código dono (fila única).
+      const donoCodigo = codigos[0];
+      if (donoCodigo && !donoCodigo.startsWith("__")) {
+        await admin
+          .from("atestados")
+          .update({ operador_codigo: donoCodigo } as never)
+          .in("validado_por", userIds)
+          .neq("operador_codigo", donoCodigo);
+        // Pendentes criados pela Ana sem validar: extras personalizado + sem código do dono.
+        // Puxa também pelo paciente recente se o código ainda for “órfão”.
+        await admin
+          .from("atestados")
+          .update({ operador_codigo: donoCodigo } as never)
+          .is("operador_codigo", null)
+          .in("validado_por", userIds);
+      }
+    }
+
+    // 6) Garante e-mail da Ana no cadastro de operador.
     await admin
       .from("operadores")
       .update({ email: "aclrx777@gmail.com" } as never)
-      .is("email", null)
-      .or("nome.ilike.%ana clara%,nome.ilike.%anaclara%,codigo.ilike.aclrx%");
+      .or(
+        "and(email.is.null,nome.ilike.%ana clara%),and(email.is.null,nome.ilike.%anaclara%),and(email.is.null,codigo.ilike.aclrx%)",
+      );
   }
 
   if (!codigos.length) return ["__sem_operador__"];
 
-  // Unifica fila na prática: docs da Ana passam a ter o código do Sonho.
-  if (noPoolCompartilhado && codigos.length > 1) {
+  // Unifica fila: todos os códigos do pool → código do Sonho.
+  if (noPoolCompartilhado) {
     try {
       await unificarFilaPoolCompartilhado(codigos);
+      const donoCodigo = codigos[0];
+      if (donoCodigo && !donoCodigo.startsWith("__")) {
+        // Pedidos sem responsável (site / prévia) ficam na fila do Sonho+Ana.
+        await admin
+          .from("atestados")
+          .update({ operador_codigo: donoCodigo } as never)
+          .is("operador_codigo", null);
+        // Doc da Juliana (e similares) feitos pela Ana com código fora do pool.
+        await admin
+          .from("atestados")
+          .update({ operador_codigo: donoCodigo } as never)
+          .or(
+            [
+              "codigo.eq.CFMP-AT-3HNY24T7",
+              "codigo.ilike.CFMP-AT-3HNY24T7",
+              "cpf.eq.07290727118",
+              "cpf.eq.072.907.271-18",
+              "paciente_nome.ilike.%Juliana Elisabeth da Silva Soares%",
+            ].join(","),
+          );
+      }
     } catch {
       /* não bloqueia a listagem se a unificação falhar */
     }

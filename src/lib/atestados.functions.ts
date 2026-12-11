@@ -421,9 +421,15 @@ export const listarAtestados = createServerFn({ method: "POST" })
     const papeis = await exigirEquipe(context.supabase, context.userId);
     const escopos = await codigosEscopoOperador(papeis, context.claims, context.userId);
     const supabase = await clienteAdmin();
-    // Documentos antigos criados por admin sem código: assume os que esta conta validou.
+    // Documentos antigos / da Ana sem código do Sonho: unifica na abertura da lista.
     const meuCodigo = escopos.find((c) => !c.startsWith("__"));
-    if (meuCodigo) {
+    if (meuCodigo && escopos.length > 1) {
+      // Pool compartilhado — já unificado em codigosEscopoOperador; reforça órfãos.
+      await supabase
+        .from("atestados")
+        .update({ operador_codigo: meuCodigo } as never)
+        .is("operador_codigo", null);
+    } else if (meuCodigo) {
       await supabase
         .from("atestados")
         .update({ operador_codigo: meuCodigo } as never)
