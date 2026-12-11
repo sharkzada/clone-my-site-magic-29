@@ -1840,43 +1840,62 @@ function NovoAtestado({ onCriado }: { onCriado: () => void }) {
             onChange={(cidade) => setForm((f) => ({ ...f, cidade }))}
           />
         </label>
-        <label className="block text-xs font-semibold">
-          Instituição
-          <select
-            value={
-              form["hospital"] && !HOSPITAIS.some((h) => h.nome === form["hospital"])
-                ? "__outro__"
-                : form["hospital"] ?? ""
-            }
-            onChange={(e) =>
-              setForm((f) => ({
-                ...f,
-                hospital: e.target.value === "__outro__" ? " " : e.target.value,
-              }))
-            }
-            className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
-          >
-            <option value="">Nenhuma instituição</option>
-            {HOSPITAIS.map((h) => (
-              <option key={h.nome} value={h.nome}>
-                {h.nome}
-              </option>
-            ))}
-            <option value="__outro__">Digitar outro nome…</option>
-          </select>
-          {!!form["hospital"] && !HOSPITAIS.some((h) => h.nome === form["hospital"]) && (
+        <div className="space-y-2 sm:col-span-2">
+          <label className="block text-xs font-semibold">
+            Instituição (lista / logo)
+            <select
+              value={
+                form["hospital"]?.trim() &&
+                HOSPITAIS.some((h) => h.nome === form["hospital"]?.trim() || h.rotulo === form["hospital"]?.trim())
+                  ? HOSPITAIS.find(
+                      (h) =>
+                        h.nome === form["hospital"]?.trim() || h.rotulo === form["hospital"]?.trim(),
+                    )?.nome ?? ""
+                  : form["hospital"]?.trim()
+                    ? "__outro__"
+                    : ""
+              }
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === "") {
+                  setForm((f) => ({ ...f, hospital: "" }));
+                  return;
+                }
+                if (v === "__outro__") {
+                  setForm((f) => ({
+                    ...f,
+                    hospital: f["hospital"]?.trim() || " ",
+                  }));
+                  return;
+                }
+                const matriz = HOSPITAIS.find((h) => h.nome === v);
+                setForm((f) => ({ ...f, hospital: matriz?.rotulo || v }));
+              }}
+              className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+            >
+              <option value="">Nenhuma instituição</option>
+              {HOSPITAIS.map((h) => (
+                <option key={h.nome} value={h.nome}>
+                  {h.nome}
+                </option>
+              ))}
+              <option value="__outro__">Nome personalizado…</option>
+            </select>
+          </label>
+          <label className="block text-xs font-semibold">
+            Consultório (texto no documento)
+            <span className="ml-1 font-normal text-muted-foreground">
+              — edite livremente o que aparece em “Consultório:”
+            </span>
             <input
-              autoFocus
-              value={form["hospital"].trim()}
+              type="text"
+              value={(form["hospital"] ?? "").trim()}
               onChange={(e) => setForm((f) => ({ ...f, hospital: e.target.value }))}
-              placeholder="Ex.: Unimed Rio Preto, Unimed Hospital da Criança…"
-              className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+              placeholder="Ex.: Unimed Rio Preto, Unimed Hospital da Criança, UPA Centro…"
+              className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
             />
-          )}
-          <span className="mt-1 block text-[11px] font-normal text-muted-foreground">
-            Esse nome aparece em “Consultório:” no atestado.
-          </span>
-        </label>
+          </label>
+        </div>
         {campo("problema", "Título / motivo")}
         <label className="block text-xs font-semibold">
           CID-10
@@ -2086,46 +2105,58 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
             return null;
           }
           if (campo.chave === "hospital") {
+            const hospitalAtual = (form["hospital"] ?? "").trim();
+            const matrizAtual = HOSPITAIS.find(
+              (h) => h.nome === hospitalAtual || h.rotulo === hospitalAtual,
+            );
+            const selectValor = matrizAtual?.nome ?? (hospitalAtual ? "__outro__" : "");
             return (
-            <label key={campo.chave} className="block text-xs font-semibold">
-              {campo.label}
-              <select
-                value={
-                  HOSPITAIS.some((h) => h.nome === form["hospital"])
-                    ? form["hospital"]
-                    : form["hospital"]
-                      ? "__outro__"
-                      : ""
-                }
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    hospital: e.target.value === "__outro__" ? " " : e.target.value,
-                  })
-                }
-                className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
-              >
-                <option value="">Nenhuma instituição</option>
-                {HOSPITAIS.map((h) => (
-                  <option key={h.nome} value={h.nome}>
-                    {h.nome}
-                  </option>
-                ))}
-                <option value="__outro__">Digitar outro nome…</option>
-              </select>
-              {!!form["hospital"] && !HOSPITAIS.some((h) => h.nome === form["hospital"]) && (
-                <input
-                  autoFocus
-                  value={form["hospital"].trim()}
-                  onChange={(e) => setForm({ ...form, hospital: e.target.value })}
-                  placeholder="Ex.: Unimed Rio Preto, Unimed Hospital da Criança…"
-                  className="mt-2 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
-                />
-              )}
-              <span className="mt-1 block text-[11px] font-normal text-muted-foreground">
-                Esse nome aparece em “Consultório:” no atestado.
-              </span>
-            </label>
+              <div key={campo.chave} className="space-y-2 sm:col-span-2">
+                <label className="block text-xs font-semibold">
+                  Instituição (lista / logo)
+                  <select
+                    value={selectValor}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (v === "") {
+                        setForm({ ...form, hospital: "" });
+                        return;
+                      }
+                      if (v === "__outro__") {
+                        setForm({
+                          ...form,
+                          hospital: matrizAtual ? matrizAtual.rotulo : hospitalAtual || " ",
+                        });
+                        return;
+                      }
+                      const matriz = HOSPITAIS.find((h) => h.nome === v);
+                      setForm({ ...form, hospital: matriz?.rotulo || v });
+                    }}
+                    className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+                  >
+                    <option value="">Nenhuma instituição</option>
+                    {HOSPITAIS.map((h) => (
+                      <option key={h.nome} value={h.nome}>
+                        {h.nome}
+                      </option>
+                    ))}
+                    <option value="__outro__">Nome personalizado…</option>
+                  </select>
+                </label>
+                <label className="block text-xs font-semibold">
+                  Consultório (texto no documento)
+                  <span className="ml-1 font-normal text-muted-foreground">
+                    — edite livremente o que aparece em “Consultório:”
+                  </span>
+                  <input
+                    type="text"
+                    value={hospitalAtual}
+                    onChange={(e) => setForm({ ...form, hospital: e.target.value })}
+                    placeholder="Ex.: Unimed Rio Preto, Unimed Hospital da Criança, UPA Centro…"
+                    className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+                  />
+                </label>
+              </div>
             );
           }
           if (campo.chave === "estado") {
