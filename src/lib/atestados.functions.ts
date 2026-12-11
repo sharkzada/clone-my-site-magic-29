@@ -511,9 +511,14 @@ export const salvarAtestado = createServerFn({ method: "POST" })
     if ("extras" in campos) {
       const brutos = Array.isArray(campos["extras"]) ? (campos["extras"] as unknown[]) : [];
       campos["extras"] = brutos
-        .map((e) => String(e ?? "").trim().slice(0, 40))
+        .map((e) => {
+          const s = String(e ?? "").trim();
+          // Nome do acompanhado precisa de mais que 40 chars.
+          if (/^acompanhado:/i.test(s)) return s.slice(0, 140);
+          return s.slice(0, 40);
+        })
         .filter(Boolean)
-        .slice(0, 10);
+        .slice(0, 12);
     }
     const supabase = await clienteAdmin();
     const { error } = await supabase.from("atestados").update(campos as never).eq("id", data.id);

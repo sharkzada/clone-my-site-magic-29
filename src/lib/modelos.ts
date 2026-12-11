@@ -147,6 +147,45 @@ export function textoLocalPorTitulo(titulo: string): string {
   return /acompanh/i.test(titulo) ? TEXTO_LOCAL_ACOMPANHAMENTO : TEXTO_LOCAL_PADRAO;
 }
 
+export function ehDocumentoAcompanhamento(titulo: string | null | undefined): boolean {
+  return /acompanh/i.test(String(titulo ?? ""));
+}
+
+/** Lê nome/CPF do paciente acompanhado gravados em extras. */
+export function lerAcompanhadoExtras(extras: string[] | null | undefined): {
+  nome: string;
+  cpf: string;
+} {
+  let nome = "";
+  let cpf = "";
+  for (const bruto of extras ?? []) {
+    const e = String(bruto ?? "").trim();
+    const lower = e.toLowerCase();
+    if (lower.startsWith("acompanhado:")) nome = e.slice("acompanhado:".length).trim();
+    if (lower.startsWith("acomp_cpf:")) cpf = e.slice("acomp_cpf:".length).replace(/\D/g, "");
+  }
+  return { nome, cpf };
+}
+
+/** Atualiza tags de acompanhado nos extras (mantém o restante). */
+export function comExtrasAcompanhado(
+  extras: string[] | null | undefined,
+  nome: string,
+  cpf: string,
+): string[] {
+  const base = (extras ?? []).filter((e) => {
+    const lower = String(e ?? "")
+      .trim()
+      .toLowerCase();
+    return !lower.startsWith("acompanhado:") && !lower.startsWith("acomp_cpf:");
+  });
+  const n = nome.trim().slice(0, 120);
+  const c = cpf.replace(/\D/g, "").slice(0, 11);
+  if (n) base.push(`acompanhado:${n}`.slice(0, 140));
+  if (c) base.push(`acomp_cpf:${c}`.slice(0, 40));
+  return base.slice(0, 12);
+}
+
 export const PLACEHOLDERS: { chave: string; descricao: string }[] = [
   { chave: "{paciente}", descricao: "Nome (acompanhante no doc. de acompanhamento)" },
   { chave: "{cpf}", descricao: "CPF formatado" },

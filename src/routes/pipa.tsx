@@ -115,6 +115,11 @@ import {
   MODELO_PADRAO,
   PLACEHOLDERS,
   textoLocalPorTitulo,
+  textoCorpoPorTitulo,
+  ehDocumentoAcompanhamento,
+  lerAcompanhadoExtras,
+  comExtrasAcompanhado,
+  preencher,
 } from "@/lib/modelos";
 import {
   ASSINATURA_FISICA_URL,
@@ -1409,6 +1414,8 @@ function Painel({
               textoCorpo: previa.texto_corpo ?? null,
               tituloDocumento: previa.problema ?? modeloPrevia?.titulo ?? null,
               tipoAssinatura: ehAssinaturaFisica(previa.extras) ? "fisica" : "digital",
+              acompanhadoNome: lerAcompanhadoExtras(previa.extras).nome || null,
+              acompanhadoCpf: lerAcompanhadoExtras(previa.extras).cpf || null,
             }}
           />
         </Modal>
@@ -1437,6 +1444,7 @@ function Painel({
       {editando && (
         <Modal onFechar={() => setEditando(null)} titulo={`Editar ${editando.codigo}`}>
           <Editor
+            key={editando.id}
             item={editando}
             onSalvo={() => {
               setEditando(null);
@@ -2027,6 +2035,22 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
     base["texto_corpo"] = item.texto_corpo ?? "";
     base["texto_local"] = "";
     base["nota_rodape"] = "";
+    const acomp = lerAcompanhadoExtras(item.extras);
+    let acompNome = acomp.nome;
+    let acompCpf = acomp.cpf;
+    // Fallback: documentos antigos já tinham o nome no texto, sem tags em extras.
+    if (!acompNome) {
+      const corpo = String(item.texto_corpo ?? "");
+      const m = corpo.match(
+        /acompanhou\s+o\(a\)\s+paciente\s+([^,]+),\s*portador\(a\)\s+do\s+CPF\s+([\d.\-/]+)/i,
+      );
+      if (m) {
+        acompNome = (m[1] ?? "").trim();
+        acompCpf = (m[2] ?? "").replace(/\D/g, "");
+      }
+    }
+    base["acompanhado_nome"] = acompNome;
+    base["acompanhado_cpf"] = acompCpf ? formatarCpf(acompCpf) : "";
     return base;
   }, [item]);
 
@@ -2036,6 +2060,8 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
   );
   const [rodapeCarregado, setRodapeCarregado] = useState(false);
   const [msg, setMsg] = useState("");
+  const tituloAtual = String(form["problema"] ?? tituloDoc);
+  const acompanhamento = ehDocumentoAcompanhamento(tituloAtual);
 
   // Preenche rodapé a partir da matriz ligada (ou padrão do título).
   useEffect(() => {
@@ -2054,6 +2080,8 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     const campos: Record<string, unknown> = { ...form };
+    delete campos["acompanhado_nome"];
+    delete campos["acompanhado_cpf"];
     campos["dias"] = Number(form["dias"]) || 1;
     campos["valor"] = Number(form["valor"]) || 0;
     if (form["emitido_em"]) {
@@ -2068,9 +2096,28 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
       campos["data_emissao"] = String(form["data_emissao"]).slice(0, 10);
     }
     // Tipo de assinatura: digital = Verônica fixa; física = médico por UF + carimbo.
-    const extrasBase = (item.extras ?? []).filter(
+    let extrasBase = (item.extras ?? []).filter(
       (e) => String(e).trim().toLowerCase() !== EXTRA_ASSINATURA_FISICA,
     );
+    if (acompanhamento) {
+      const acompNome = String(form["acompanhado_nome"] ?? "").trim();
+      const acompCpf = String(form["acompanhado_cpf"] ?? "").trim();
+      if (!acompNome) {
+        setMsg("Informe o nome do paciente que foi acompanhado.");
+        return;
+      }
+      extrasBase = comExtrasAcompanhado(extrasBase, acompNome, acompCpf);
+      // Mantém marcadores no corpo (ou reaplica o texto padrão do acompanhamento).
+      let corpo = String(form["texto_corpo"] ?? "").trim();
+      const template = textoCorpoPorTitulo(tituloAtual);
+      if (!corpo || !/\{acompanhado\}/i.test(corpo)) {
+        corpo = template;
+      }
+      campos["texto_corpo"] = preencher(corpo, {
+        acompanhado: acompNome || "—",
+        acompanhado_cpf: acompCpf ? formatarCpf(acompCpf) : "—",
+      }).slice(0, 4000);
+    }
     if (tipoAssinatura === "fisica") {
       campos["extras"] = comExtraAssinaturaFisica(extrasBase);
       campos["assinatura_url"] = ASSINATURA_FISICA_URL;
@@ -2095,6 +2142,12 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
 
   return (
     <form onSubmit={salvar} className="space-y-4">
+      {acompanhamento ? (
+        <p className="rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-muted-foreground">
+          Documento de <strong className="text-foreground">acompanhamento</strong>: preencha o
+          acompanhante e o paciente que foi acompanhado.
+        </p>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         {CAMPOS_EDITAVEIS.map((campo) => {
           if (
@@ -2103,6 +2156,62 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
             campo.chave === "medico_nome"
           ) {
             return null;
+          }
+          if (campo.chave === "paciente_nome") {
+            return (
+              <label key={campo.chave} className="block text-xs font-semibold">
+                {acompanhamento ? "Nome do acompanhante" : "Nome do paciente"}
+                <input
+                  type="text"
+                  value={form["paciente_nome"] ?? ""}
+                  onChange={(e) => setForm({ ...form, paciente_nome: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+                />
+              </label>
+            );
+          }
+          if (campo.chave === "cpf") {
+            return (
+              <div key={campo.chave} className="contents">
+                <label className="block text-xs font-semibold">
+                  {acompanhamento ? "CPF do acompanhante" : "CPF"}
+                  <input
+                    type="text"
+                    value={form["cpf"] ?? ""}
+                    onChange={(e) => setForm({ ...form, cpf: formatarCpf(e.target.value) })}
+                    className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+                  />
+                </label>
+                {acompanhamento ? (
+                  <>
+                    <label className="block text-xs font-semibold">
+                      Nome do paciente acompanhado
+                      <input
+                        type="text"
+                        value={form["acompanhado_nome"] ?? ""}
+                        onChange={(e) =>
+                          setForm({ ...form, acompanhado_nome: e.target.value })
+                        }
+                        placeholder="Quem recebeu o atendimento"
+                        className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+                      />
+                    </label>
+                    <label className="block text-xs font-semibold">
+                      CPF do paciente acompanhado
+                      <input
+                        type="text"
+                        value={form["acompanhado_cpf"] ?? ""}
+                        onChange={(e) =>
+                          setForm({ ...form, acompanhado_cpf: formatarCpf(e.target.value) })
+                        }
+                        placeholder="000.000.000-00"
+                        className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+                      />
+                    </label>
+                  </>
+                ) : null}
+              </div>
+            );
           }
           if (campo.chave === "hospital") {
             const hospitalAtual = (form["hospital"] ?? "").trim();
@@ -2299,7 +2408,12 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
           Texto do atestado (opcional)
           <button
             type="button"
-            onClick={() => setForm({ ...form, texto_corpo: MODELO_PADRAO.texto_corpo })}
+            onClick={() =>
+              setForm({
+                ...form,
+                texto_corpo: textoCorpoPorTitulo(tituloAtual),
+              })
+            }
             className="text-[11px] font-semibold text-primary underline"
           >
             Preencher com o texto padrão
@@ -2312,7 +2426,9 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
           className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
         />
         <span className="mt-1 block text-[11px] font-normal text-muted-foreground">
-          Marcadores disponíveis: {PLACEHOLDERS.map((p) => p.chave).join("")}
+          {acompanhamento
+            ? "{paciente}/{cpf} = acompanhante · {acompanhado}/{acompanhado_cpf} = paciente acompanhado"
+            : `Marcadores disponíveis: ${PLACEHOLDERS.map((p) => p.chave).join("")}`}
         </span>
       </label>
       <label className="block text-xs font-semibold">
@@ -2324,7 +2440,7 @@ function Editor({ item, onSalvo }: { item: AtestadoRegistro; onSalvo: () => void
               onClick={() =>
                 setForm({
                   ...form,
-                  texto_local: textoLocalPorTitulo(tituloDoc),
+                  texto_local: textoLocalPorTitulo(tituloAtual),
                 })
               }
               className="text-[11px] font-semibold text-primary underline"
