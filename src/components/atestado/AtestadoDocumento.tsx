@@ -11,6 +11,7 @@ import { logoHospital, rotuloHospital } from "@/lib/hospitais";
 import {
   preencher,
   TEXTO_CORPO_ATESTADO,
+  documentoSemCid,
   textoCorpoPorTitulo,
   useModeloAtestado,
   type ModeloAtestado,
@@ -466,7 +467,7 @@ export function MatrizAtestado({
           {corpoTexto}
         </div>
 
-        {dados.cid ? (
+        {dados.cid && !documentoSemCid(titulo) ? (
           <div style={{ marginTop: "2.5cqw", fontSize: "2.5cqw", lineHeight: 1.35 }}>
             <p style={linha}>
               <Zona campo="cid">

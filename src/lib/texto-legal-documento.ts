@@ -51,6 +51,19 @@ const TEXTOS: Record<string, TextoLegalDocumento> = {
       "Justifica afastamento das atividades acadêmicas/escolares. A exibição do CID foi solicitada pelo paciente (ou representante legal), conforme Art. 5º, §§ 3º e 4º, da Resolução CFM nº 2.381/2024.",
   },
 
+  "ATESTADO DE APTIDÃO FÍSICA": {
+    rotulo: "Atestado de aptidão física",
+    assinatura: (m, d) =>
+      assinar(
+        "Atestado de aptidão física",
+        m,
+        d,
+        "conforme MP nº 2.200-2/2001, Resolução CFM nº 2.299/2021 e Resolução CFM nº 2.381/2024 (Art. 4º, inciso I)",
+      ),
+    complemento:
+      "Atesta aptidão para prática de atividades físicas com base em exame clínico, sem indicação de CID, por não se tratar de afastamento por doença.",
+  },
+
   "DECLARAÇÃO DE COMPARECIMENTO": {
     rotulo: "Declaração de comparecimento",
     assinatura: (m, d) =>
@@ -168,7 +181,9 @@ export function textoLegalDocumento(
       ? TEXTOS["DECLARAÇÃO DE COMPARECIMENTO"]
       : /ESCOLAR/.test(p)
         ? TEXTOS["ATESTADO ESCOLAR"]
-        : /ACOMPANH/.test(p)
+        : /APTID[AÃ]O|APTIDAO/.test(p)
+          ? TEXTOS["ATESTADO DE APTIDÃO FÍSICA"]
+          : /ACOMPANH/.test(p)
           ? TEXTOS["ATESTADO DE ACOMPANHAMENTO"]
           : /RECEITA|PRESCRI/.test(p)
             ? TEXTOS["RECEITA MÉDICA"]

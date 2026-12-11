@@ -9,6 +9,7 @@ import {
   MODELO_PADRAO,
   matrizDoHospital,
   normalizarModelo,
+  documentoSemCid,
   temCorpoMatrizEspecifico,
   textoCorpoPorTitulo,
   textoLocalPorTitulo,
@@ -35,6 +36,7 @@ const agora = () => paraInputDataHoraBrasil(new Date().toISOString());
 const TITULOS_PRONTOS = [
   "ATESTADO MÉDICO",
   "ATESTADO ESCOLAR",
+  "ATESTADO DE APTIDÃO FÍSICA",
   "DECLARAÇÃO DE COMPARECIMENTO",
   "DECLARAÇÃO DE ACOMPANHAMENTO",
   "DECLARAÇÃO MÉDICA",
@@ -85,7 +87,7 @@ function marcaDaTitulo(titulo: string) {
               ? "LAUDO"
               : /relatório/i.test(principal)
                 ? "RELATÓRIO"
-                : /escolar|acompanhamento/i.test(principal)
+                : /aptid[aã]o|aptidao|escolar|acompanhamento/i.test(principal)
                   ? "ATESTADO"
                   : /atestado/i.test(principal)
                     ? "ATESTADO"
@@ -141,6 +143,7 @@ export function AtestadoPersonalizadoPainel({
     tituloInicial?.trim() || "ATESTADO MÉDICO",
   );
   const ehAcompanhamento = /acompanh/i.test(modelo.titulo || tituloPrincipal);
+  const semCid = documentoSemCid(modelo.titulo || tituloPrincipal);
   const [adicionais, setAdicionais] = useState<string[]>([]);
   const [novoAdicional, setNovoAdicional] = useState("");
   const inputLogo = useRef<HTMLInputElement>(null);
@@ -435,7 +438,7 @@ export function AtestadoPersonalizadoPainel({
       const r = await enviarPersonalizado({
         data: {
           clienteId: cliente?.user_id ?? null,
-          paciente: p,
+          paciente: semCid ? { ...p, cid: "" } : p,
           modelo: campos as unknown as Record<string, string | boolean | string[] | number | null>,
           valor: valorNum,
           pago,
@@ -478,7 +481,7 @@ export function AtestadoPersonalizadoPainel({
       hospital: modelo.hospital_nome,
       dias: p.dias,
       inicio: p.inicio,
-      cid: p.cid || null,
+      cid: semCid ? null : p.cid || null,
       medicoNome: modelo.medico_nome || null,
       medicoCrm: modelo.medico_crm || null,
       medicoUf: modelo.medico_uf || null,
@@ -490,7 +493,7 @@ export function AtestadoPersonalizadoPainel({
       textoCorpo: modelo.texto_corpo || null,
       tipoAssinatura,
     }),
-    [p, modelo, codigoCriado, ehAcompanhamento, tipoAssinatura],
+    [p, modelo, codigoCriado, ehAcompanhamento, semCid, tipoAssinatura],
   );
 
   const texto = (k: keyof ModeloAtestado, rotulo: string, area = false) => (
@@ -693,10 +696,16 @@ export function AtestadoPersonalizadoPainel({
               <span className="text-sm font-semibold">Início</span>
               <input type="date" value={p.inicio} onChange={(e) => setP({ ...p, inicio: e.target.value })} className={input} />
             </label>
-            <label className="block sm:col-span-2">
-              <span className="text-sm font-semibold">CID</span>
-              <CampoCid value={p.cid} onChange={(cid) => setP({ ...p, cid })} />
-            </label>
+            {!semCid ? (
+              <label className="block sm:col-span-2">
+                <span className="text-sm font-semibold">CID</span>
+                <CampoCid value={p.cid} onChange={(cid) => setP({ ...p, cid })} />
+              </label>
+            ) : (
+              <p className="sm:col-span-2 rounded-xl border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+                Aptidão física / piscina: sem CID no documento (atesta saúde, não doença).
+              </p>
+            )}
           </div>
         </section>
 

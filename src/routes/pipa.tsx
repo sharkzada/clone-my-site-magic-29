@@ -117,6 +117,7 @@ import {
   textoLocalPorTitulo,
   textoCorpoPorTitulo,
   ehDocumentoAcompanhamento,
+  documentoSemCid,
   lerAcompanhadoExtras,
   comExtrasAcompanhado,
   preencher,
@@ -460,6 +461,7 @@ const ABAS = [
   { chave: "hist-todos", rotulo: "Todos docs" },
   { chave: "hist-atestado", rotulo: "Atestados" },
   { chave: "hist-escolar", rotulo: "Escolar" },
+  { chave: "hist-aptidao", rotulo: "Aptidão física" },
   { chave: "hist-declaracao", rotulo: "Declarações" },
   { chave: "hist-acompanhamento", rotulo: "Acompanhamento" },
   { chave: "hist-receita", rotulo: "Receitas" },
@@ -2091,6 +2093,7 @@ function Editor({
   const tituloAtual = String(form["problema"] ?? tituloDoc);
   const acompanhamento = ehDocumentoAcompanhamento(tituloAtual);
   const escolar = /escolar/i.test(tituloAtual);
+  const semCid = documentoSemCid(tituloAtual);
 
   function trocarTipoDocumento(novoTitulo: string) {
     const anterior = tituloAtual;
@@ -2104,6 +2107,7 @@ function Editor({
       problema: novoTitulo,
       ...(eraTemplate ? { texto_corpo: textoCorpoPorTitulo(novoTitulo) } : {}),
       texto_local: textoLocalPorTitulo(novoTitulo),
+      ...(documentoSemCid(novoTitulo) ? { cid: "" } : {}),
     }));
   }
 
@@ -2128,6 +2132,7 @@ function Editor({
     delete campos["acompanhado_cpf"];
     campos["dias"] = Number(form["dias"]) || 1;
     campos["valor"] = Number(form["valor"]) || 0;
+    if (documentoSemCid(tituloAtual)) campos["cid"] = null;
     if (form["emitido_em"]) {
       const bruto = String(form["emitido_em"]).trim();
       const dia = (bruto.match(/^(\d{4}-\d{2}-\d{2})/) ?? [])[1];
@@ -2209,6 +2214,27 @@ function Editor({
             campo.chave === "medico_nome"
           ) {
             return null;
+          }
+          if (campo.chave === "cid") {
+            if (semCid) {
+              return (
+                <p
+                  key={campo.chave}
+                  className="sm:col-span-2 rounded-xl border border-dashed border-border px-3 py-2 text-[11px] text-muted-foreground"
+                >
+                  Aptidão física / piscina: sem CID no documento.
+                </p>
+              );
+            }
+            return (
+              <label key={campo.chave} className="block text-xs font-semibold">
+                CID-10
+                <CampoCid
+                  value={form["cid"] ?? ""}
+                  onChange={(cid) => setForm({ ...form, cid })}
+                />
+              </label>
+            );
           }
           if (campo.chave === "problema") {
             const atual = String(form["problema"] ?? "").trim();

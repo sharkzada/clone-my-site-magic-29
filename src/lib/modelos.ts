@@ -57,6 +57,10 @@ export function textoCorpoPorTitulo(titulo: string): string {
     return "Atesto que atendi nesta data o(a) aluno(a) {paciente}, portador(a) do CPF {cpf}, com início de atendimento às {hora_entrada}, sendo necessário seu afastamento das atividades acadêmicas/escolares por {dias} ({dias_extenso}) dia(s), a partir de {inicio}, tendo como causa do atendimento o código abaixo:";
   }
 
+  if (/APTID[AÃ]O\s+F[IÍ]SICA|APTIDAO\s+FISICA/.test(p)) {
+    return "Atesto que examinei nesta data o(a) paciente {paciente}, portador(a) do CPF {cpf}, encontrando-se o(a) mesmo(a) APTO(A) para a prática de atividades físicas regulares, não apresentando, no momento do exame clínico, contraindicações médicas para tal finalidade.";
+  }
+
   if (/ACOMPANH/.test(p)) {
     return [
       "Declaro, para os devidos fins, que o(a) Sr.(a) {paciente}, portador(a) do CPF {cpf}, acompanhou o(a) paciente {acompanhado}, portador(a) do CPF {acompanhado_cpf}, durante atendimento médico realizado no dia {inicio}.",
@@ -98,7 +102,13 @@ export function textoCorpoPorTitulo(titulo: string): string {
 /** True quando o nome/título da matriz tem corpo específico (não o atestado genérico). */
 export function temCorpoMatrizEspecifico(chave: string): boolean {
   const p = (chave.split(" + ")[0] ?? chave).trim().toUpperCase();
-  return /PISCINA|SAUNA|ESCOLAR|ACOMPANH|DECLARA|RECEITA|PRESCRI|EXAME|LAUDO|RELAT[ÓO]RIO|ENCAMINH/.test(p);
+  return /PISCINA|SAUNA|ESCOLAR|APTID[AÃ]O|APTIDAO|ACOMPANH|DECLARA|RECEITA|PRESCRI|EXAME|LAUDO|RELAT[ÓO]RIO|ENCAMINH/.test(p);
+}
+
+/** Aptidão física / piscina: não exibe CID (atesta saúde, não doença). */
+export function documentoSemCid(titulo: string | null | undefined): boolean {
+  const p = String(titulo ?? "").toUpperCase();
+  return /APTID[AÃ]O\s+F[IÍ]SICA|APTIDAO\s+FISICA|PISCINA|SAUNA/.test(p);
 }
 
 /** True só se ainda for exatamente o template genérico (não foi personalizado). */

@@ -2,6 +2,7 @@
 export const TIPOS_DOC_ATESTADO = [
   "ATESTADO MÉDICO",
   "ATESTADO ESCOLAR",
+  "ATESTADO DE APTIDÃO FÍSICA",
   "DECLARAÇÃO DE COMPARECIMENTO",
   "ATESTADO DE ACOMPANHAMENTO",
   "RECEITA MÉDICA",
@@ -39,6 +40,14 @@ export const ABAS_HISTORICO_DOC = [
     tituloPainel: "Histórico · Atestado escolar",
     botaoNovo: "Novo atestado escolar",
     tituloPersonalizado: "ATESTADO ESCOLAR",
+  },
+  {
+    chave: "hist-aptidao",
+    rotulo: "Aptidão física",
+    tipo: "ATESTADO DE APTIDÃO FÍSICA",
+    tituloPainel: "Histórico · Atestado de aptidão física",
+    botaoNovo: "Novo atestado de aptidão",
+    tituloPersonalizado: "ATESTADO DE APTIDÃO FÍSICA",
   },
   {
     chave: "hist-declaracao",
@@ -112,6 +121,7 @@ export function ehTipoDocumentoConhecido(problema: string | null | undefined): b
 const SLUG_TIPO: Record<string, string> = {
   "ATESTADO MÉDICO": "atestado",
   "ATESTADO ESCOLAR": "atestado-escolar",
+  "ATESTADO DE APTIDÃO FÍSICA": "atestado-aptidao-fisica",
   "DECLARAÇÃO DE COMPARECIMENTO": "declaracao-comparecimento",
   "ATESTADO DE ACOMPANHAMENTO": "atestado-acompanhamento",
   "RECEITA MÉDICA": "receita-medica",
@@ -137,6 +147,7 @@ export function slugArquivoDocumento(tituloOuProblema: string | null | undefined
 const ROTULO_TIPO: Record<string, string> = {
   "ATESTADO MÉDICO": "Atestado Médico",
   "ATESTADO ESCOLAR": "Atestado Escolar",
+  "ATESTADO DE APTIDÃO FÍSICA": "Atestado de Aptidão Física",
   "DECLARAÇÃO DE COMPARECIMENTO": "Declaração de Comparecimento",
   "ATESTADO DE ACOMPANHAMENTO": "Atestado de Acompanhamento",
   "RECEITA MÉDICA": "Receita Médica",
@@ -173,6 +184,7 @@ export function resolverTituloDocumento(
 export function rotuloCampoDias(tituloOuProblema: string | null | undefined): string {
   const p = resolverTituloDocumento(tituloOuProblema);
   if (p === "ATESTADO MÉDICO" || p === "ATESTADO ESCOLAR") return "Afastamento";
+  if (p === "ATESTADO DE APTIDÃO FÍSICA") return "Validade";
   if (p === "DECLARAÇÃO DE COMPARECIMENTO" || p === "ATESTADO DE ACOMPANHAMENTO") return "Período";
   if (p === "RECEITA MÉDICA") return "Validade";
   if (p === "PEDIDO DE EXAME") return "Validade";
@@ -182,6 +194,7 @@ export function rotuloCampoDias(tituloOuProblema: string | null | undefined): st
 /** Tipos personalizados que não entram na aba “Atestados” (site / ATESTADO MÉDICO). */
 export const TIPOS_DOC_NAO_ATESTADO = [
   "ATESTADO ESCOLAR",
+  "ATESTADO DE APTIDÃO FÍSICA",
   "DECLARAÇÃO DE COMPARECIMENTO",
   "ATESTADO DE ACOMPANHAMENTO",
   "RECEITA MÉDICA",
