@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { matrizHospital } from "@/lib/hospitais";
+import { ehLogoMatrizCatalogo, logoHospital, matrizHospital } from "@/lib/hospitais";
 import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
 
 /** Força a médica padrão (Verônica) em qualquer modelo de atestado. */
@@ -279,6 +279,16 @@ export function useModeloAtestado(override?: ModeloAtestado, hospital?: string |
   const hospitalNome = hospitalPedido || override?.hospital_nome?.trim() || "";
   const matriz = matrizPedido ?? matrizDoHospital(hospitalNome);
   const base = override ?? matriz ?? MODELO_PADRAO;
+  const logoRede = logoHospital(hospitalPedido);
+  const logoBase = String(base.logo_url ?? "").trim();
+  // Instituição personalizada: NÃO herda logo de matriz antiga (ex. São Camilo).
+  // Só mantém logo do override se for upload próprio (não é asset do catálogo).
+  const logoFinal = (
+    matrizPedido?.logo_url ||
+    logoRede ||
+    (logoBase && !ehLogoMatrizCatalogo(logoBase) ? logoBase : "") ||
+    ""
+  ).trim();
   const mesclado: ModeloAtestado = {
     ...base,
     hospital_nome: (
@@ -288,7 +298,7 @@ export function useModeloAtestado(override?: ModeloAtestado, hospital?: string |
       matriz?.hospital_nome ||
       ""
     ).trim(),
-    logo_url: (matrizPedido?.logo_url || base.logo_url || matriz?.logo_url || "").trim(),
+    logo_url: logoFinal,
   };
   return override ? mesclado : comMedicoPadrao(mesclado);
 }

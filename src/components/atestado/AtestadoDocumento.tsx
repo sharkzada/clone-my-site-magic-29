@@ -7,7 +7,7 @@ import {
 } from "@/lib/data-brasil";
 import { formatarCpf } from "@/lib/formato";
 import { MEDICO_PADRAO } from "@/lib/encaminhamento-tipos";
-import { logoHospital, rotuloHospital } from "@/lib/hospitais";
+import { ehLogoMatrizCatalogo, logoHospital, rotuloHospital } from "@/lib/hospitais";
 import {
   preencher,
   TEXTO_CORPO_ATESTADO,
@@ -228,18 +228,12 @@ export function MatrizAtestado({
   const instituicao = semInstituicao
     ? ""
     : rotuloHospital(dados.hospital) || hospitalPedido || "";
-  // Logo da matriz do pedido; modelo.logo_url só se a instituição do modelo for a mesma
-  // (evita “Hospital Regional …” herdar marca d’água do São Camilo do modelo base).
+  // Só logo da rede do pedido; upload próprio (não-catálogo) pode entrar.
+  // Nome personalizado (Hospital Regional…) → sem marca d’água de São Camilo/Amil/etc.
   const logoMatriz = logoHospital(dados.hospital);
   const logoModelo = modelo.logo_url?.trim() || "";
-  const hospitalModelo = String(modelo.hospital_nome ?? "").trim().toLowerCase();
-  const logoModeloOk =
-    !!logoModelo &&
-    (!hospitalModelo ||
-      hospitalModelo === hospitalPedido.toLowerCase() ||
-      rotuloHospital(modelo.hospital_nome)?.toLowerCase() ===
-        rotuloHospital(dados.hospital)?.toLowerCase());
-  const logoUrl = semInstituicao ? null : logoMatriz || (logoModeloOk ? logoModelo : null) || null;
+  const logoModeloCustom = logoModelo && !ehLogoMatrizCatalogo(logoModelo) ? logoModelo : "";
+  const logoUrl = semInstituicao ? null : logoMatriz || logoModeloCustom || null;
   const logoExterna = /^https?:\/\//i.test(logoUrl ?? "");
   const marcaTexto = (modelo.marca_texto?.trim() || "PRÉVIA DO SEU ATESTADO").toUpperCase();
 

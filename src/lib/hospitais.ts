@@ -92,3 +92,14 @@ export function rotuloHospital(nome: string | null | undefined) {
   const t = String(nome ?? "").trim();
   return t || null;
 }
+
+/** True se a URL é logo de alguma matriz do catálogo (Amil, São Camilo…). */
+export function ehLogoMatrizCatalogo(url: string | null | undefined): boolean {
+  const u = String(url ?? "").trim();
+  if (!u) return false;
+  if (HOSPITAIS.some((h) => h.logo === u)) return true;
+  // Assets empacotados / paths antigos.
+  return /sao-camilo|amil-matriz|bradesco-matriz|ubs-matriz|unimed|hapvida-matriz|sus-matriz|upa-matriz/i.test(
+    u,
+  );
+}
