@@ -36,12 +36,12 @@ export const Route = createFileRoute("/auth")({
   },
   head: () => ({
     meta: [
-      { title: "Entrar ou criar conta — Clicou Consulta" },
+      { title: "Entrar ou criar conta — MedVitta" },
       {
         name: "description",
         content: "Crie sua conta grátis com e-mail e senha ou Google e solicite atestado médico online.",
       },
-      { property: "og:title", content: "Entrar ou criar conta — Clicou Consulta" },
+      { property: "og:title", content: "Entrar ou criar conta — MedVitta" },
       {
         property: "og:description",
         content: "Conta grátis, documentos salvos e atendimento médico online.",

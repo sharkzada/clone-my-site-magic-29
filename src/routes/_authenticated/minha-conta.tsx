@@ -65,9 +65,9 @@ export const Route = createFileRoute("/_authenticated/minha-conta")({
   }),
   head: () => ({
     meta: [
-      { title: "Minha conta — Clicou Consulta" },
+      { title: "Minha conta — MedVitta" },
       { name: "description", content: "Histórico de atestados, saldo e link de indicação." },
-      { property: "og:title", content: "Minha conta — Clicou Consulta" },
+      { property: "og:title", content: "Minha conta — MedVitta" },
       { property: "og:description", content: "Histórico de atestados, saldo e link de indicação." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

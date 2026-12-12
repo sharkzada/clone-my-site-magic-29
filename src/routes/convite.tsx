@@ -33,13 +33,13 @@ export const Route = createFileRoute("/convite")({
     const ref = (match.search as Busca).ref;
     return {
       meta: [
-        { title: "Você foi convidado — Clicou Consulta" },
+        { title: "Você foi convidado — MedVitta" },
         {
           name: "description",
           content:
             "Seu amigo te indicou: atestado médico online com CRM ativo, Pix e PDF em minutos.",
         },
-        { property: "og:title", content: "Você foi convidado — Clicou Consulta" },
+        { property: "og:title", content: "Você foi convidado — MedVitta" },
         {
           property: "og:description",
           content: "Atestado médico online com CRM ativo. Crie sua conta grátis e solicite.",

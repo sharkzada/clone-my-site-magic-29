@@ -49,7 +49,7 @@ export const Route = createFileRoute("/")({
   },
   head: () => ({
     meta: [
-      { title: "Atendimento Médico Online | Cuidado e Bem-estar | Clicou Consulta" },
+      { title: "Atendimento Médico Online | Cuidado e Bem-estar | MedVitta" },
       {
         name: "description",
         content:
@@ -57,7 +57,7 @@ export const Route = createFileRoute("/")({
       },
       {
         property: "og:title",
-        content: "Atendimento Médico Online | Cuidado e Bem-estar | Clicou Consulta",
+        content: "Atendimento Médico Online | Cuidado e Bem-estar | MedVitta",
       },
       {
         property: "og:description",

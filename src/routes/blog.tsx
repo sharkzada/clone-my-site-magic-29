@@ -20,7 +20,7 @@ import ilustracao from "@/assets/sem-burocracia-ilustracao.png";
 
 const TITULO = `Saúde, bem-estar e cuidado profissional | ${MARCA.nome}`;
 const DESCRICAO =
-  "Conteúdo sobre saúde e bem-estar, a importância de procurar um profissional e como a telemedicina da Clicou Consulta cuida de cada caso com critério clínico.";
+  "Conteúdo sobre saúde e bem-estar, a importância de procurar um profissional e como a telemedicina da MedVitta cuida de cada caso com critério clínico.";
 
 export const Route = createFileRoute("/blog")({
   head: () => ({

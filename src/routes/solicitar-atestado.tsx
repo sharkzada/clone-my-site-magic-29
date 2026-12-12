@@ -1,16 +1,16 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import { FormularioSolicitacao } from "@/components/site/FormularioSolicitacao";
 
 export const Route = createFileRoute("/solicitar-atestado")({
   head: () => ({
     meta: [
-      { title: "Solicitação Expressa de Atestado Médico — Clicou Consulta" },
+      { title: "Solicitação Expressa de Atestado Médico — MedVitta" },
       {
         name: "description",
         content:
           "Solicite seu atestado médico online: triagem rápida, prévia do documento e pagamento via Pix no site.",
       },
-      { property: "og:title", content: "Solicitação Expressa de Atestado Médico — Clicou Consulta" },
+      { property: "og:title", content: "Solicitação Expressa de Atestado Médico — MedVitta" },
       {
         property: "og:description",
         content:

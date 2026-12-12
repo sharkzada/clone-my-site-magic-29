@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+﻿import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   BadgeDollarSign,
@@ -13,13 +13,13 @@ import { Footer } from "@/components/site/Footer";
 export const Route = createFileRoute("/afiliados")({
   head: () => ({
     meta: [
-      { title: "Programa de afiliados — Indique e ganhe | Clicou Consulta" },
+      { title: "Programa de afiliados — Indique e ganhe | MedVitta" },
       {
         name: "description",
         content:
           "Indique amigos e ganhe dinheiro a cada atestado pago. Crie sua conta, copie o link e acompanhe o saldo para desconto ou saque Pix.",
       },
-      { property: "og:title", content: "Programa de afiliados — Indique e ganhe | Clicou Consulta" },
+      { property: "og:title", content: "Programa de afiliados — Indique e ganhe | MedVitta" },
       { property: "og:type", content: "website" },
       { name: "robots", content: "index,follow" },
     ],

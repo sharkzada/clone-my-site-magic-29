@@ -188,11 +188,11 @@ export const Route = createFileRoute("/pipa")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Painel administrativo | Clicou Consulta" },
-      { name: "description", content: "Área restrita da equipe Clicou Consulta." },
+      { title: "Painel administrativo | MedVitta" },
+      { name: "description", content: "Área restrita da equipe MedVitta." },
       { name: "robots", content: "noindex, nofollow" },
-      { property: "og:title", content: "Painel administrativo | Clicou Consulta" },
-      { property: "og:description", content: "Área restrita da equipe Clicou Consulta." },
+      { property: "og:title", content: "Painel administrativo | MedVitta" },
+      { property: "og:description", content: "Área restrita da equipe MedVitta." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -316,7 +316,7 @@ function Login({ onOk }: { onOk: () => void }) {
   return (
     <Centro>
       <ShieldCheck className="mx-auto size-9 text-primary" />
-      <h1 className="mt-3 text-xl font-bold">Painel Clicou Consulta</h1>
+      <h1 className="mt-3 text-xl font-bold">Painel MedVitta</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         Entre com a sua conta Google. O acesso é liberado por um administrador.
       </p>
@@ -879,7 +879,7 @@ function Painel({
             </div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-teal-100/90">
-                Clicou Consulta · CRM
+                MedVitta · CRM
               </p>
               <p className="text-base font-bold leading-tight">Painel da equipe</p>
               <p className="truncate text-[11px] text-teal-100/80">

@@ -6,7 +6,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
  */
 const config: CapacitorConfig = {
   appId: "br.com.clicouconsulta.app",
-  appName: "Clicou Consulta",
+  appName: "MedVitta",
   webDir: "www",
   server: {
     url: "https://validqrcode.online",

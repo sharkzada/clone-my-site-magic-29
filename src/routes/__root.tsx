@@ -89,17 +89,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
-      { name: "apple-mobile-web-app-title", content: "Clicou Consulta" },
-      { title: "Atendimento Médico Online | Cuidado e Bem-estar | Clicou Consulta" },
+      { name: "apple-mobile-web-app-title", content: "MedVitta" },
+      { title: "Atendimento Médico Online | Cuidado e Bem-estar | MedVitta" },
       {
         name: "description",
         content:
           "Telemedicina com profissionais de CRM ativo. Avaliamos cada caso com cuidado e orientamos o que for clinicamente indicado para o seu bem-estar.",
       },
-      { name: "author", content: "Clicou Consulta" },
+      { name: "author", content: "MedVitta" },
       {
         property: "og:title",
-        content: "Atendimento Médico Online | Cuidado e Bem-estar | Clicou Consulta",
+        content: "Atendimento Médico Online | Cuidado e Bem-estar | MedVitta",
       },
       {
         property: "og:description",
@@ -108,13 +108,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://validqrcode.online/" },
-      { property: "og:site_name", content: "Clicou Consulta" },
+      { property: "og:site_name", content: "MedVitta" },
       { property: "og:locale", content: "pt_BR" },
       { property: "og:image", content: "https://validqrcode.online/icon-512.png" },
       { property: "og:image:width", content: "512" },
       { property: "og:image:height", content: "512" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Atendimento Médico Online | Cuidado e Bem-estar | Clicou Consulta" },
+      { name: "twitter:title", content: "Atendimento Médico Online | Cuidado e Bem-estar | MedVitta" },
       {
         name: "twitter:description",
         content:
@@ -162,7 +162,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "@graph": [
             {
               "@type": "Organization",
-              name: "Clicou Consulta",
+              name: "MedVitta",
               url: "https://validqrcode.online/",
               logo: "https://validqrcode.online/icon-512.png",
               description:
@@ -170,7 +170,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             },
             {
               "@type": "WebSite",
-              name: "Clicou Consulta",
+              name: "MedVitta",
               url: "https://validqrcode.online/",
               inLanguage: "pt-BR",
               potentialAction: {
@@ -181,7 +181,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             },
             {
               "@type": "MedicalBusiness",
-              name: "Clicou Consulta",
+              name: "MedVitta",
               url: "https://validqrcode.online/",
               image: "https://validqrcode.online/icon-512.png",
               areaServed: "BR",

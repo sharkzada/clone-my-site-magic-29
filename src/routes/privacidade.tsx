@@ -2,9 +2,9 @@
 import { Lista, PaginaLegal, Secao } from "@/components/site/PaginaLegal";
 import { useSiteConfig } from "@/lib/site-config";
 
-const TITULO = "Política de Privacidade | Clicou Consulta";
+const TITULO = "Política de Privacidade | MedVitta";
 const DESCRICAO =
-  "Como a Clicou Consulta coleta, usa, compartilha e protege os seus dados pessoais e de saúde, conforme a LGPD (Lei nº 13.709/2018).";
+  "Como a MedVitta coleta, usa, compartilha e protege os seus dados pessoais e de saúde, conforme a LGPD (Lei nº 13.709/2018).";
 
 export const Route = createFileRoute("/privacidade")({
   component: Privacidade,
@@ -33,7 +33,7 @@ function Privacidade() {
     >
       <Secao titulo="1. Quem é o controlador dos dados">
         <p>
-          A Clicou Consulta é a controladora dos dados pessoais tratados neste site. Contato para
+          A MedVitta é a controladora dos dados pessoais tratados neste site. Contato para
           assuntos de privacidade e encarregado (DPO): <strong>{config.email}</strong> — telefone{" "}
           <strong>{config.telefone}</strong>.
         </p>

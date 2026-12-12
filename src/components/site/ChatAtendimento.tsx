@@ -346,7 +346,7 @@ export function ChatAtendimento({
     if (ultimaEquipe.current !== undefined && ultima && ultima !== ultimaEquipe.current) {
       const nova = equipe[equipe.length - 1]!;
       if (!abertoRef.current || document.hidden) {
-        notificar(nova.autor_nome || "Atendimento Clicou Consulta", nova.texto.slice(0, 120) || "📷 Foto");
+        notificar(nova.autor_nome || "Atendimento MedVitta", nova.texto.slice(0, 120) || "📷 Foto");
       }
       if (!abertoRef.current) setNaoLidas((n) => n + 1);
     }
@@ -420,7 +420,7 @@ export function ChatAtendimento({
   /** Suporte médico → WhatsApp da doutora. */
   const falarComSuporteMedico = useCallback(() => {
     chamarWhatsappDoutora(
-      "Olá, Dra.! Vim pelo site Clicou Consulta e gostaria de atendimento / suporte médico.",
+      "Olá, Dra.! Vim pelo site MedVitta e gostaria de atendimento / suporte médico.",
     );
     setRoteiro(null);
     setBot([
@@ -992,7 +992,7 @@ export function ChatAtendimento({
                 <a
                   href={linkWhatsappAtendimento(
                     config,
-                    "Olá, Dra.! Vim pelo site Clicou Consulta e gostaria de atendimento médico.",
+                    "Olá, Dra.! Vim pelo site MedVitta e gostaria de atendimento médico.",
                   )}
                   target="_blank"
                   rel="noopener noreferrer"

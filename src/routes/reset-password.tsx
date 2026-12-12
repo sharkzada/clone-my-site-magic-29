@@ -6,10 +6,10 @@ import { BrandLogo } from "@/components/site/BrandLogo";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Redefinir senha — Clicou Consulta" },
-      { name: "description", content: "Crie uma nova senha para sua conta Clicou Consulta." },
-      { property: "og:title", content: "Redefinir senha — Clicou Consulta" },
-      { property: "og:description", content: "Crie uma nova senha para sua conta Clicou Consulta." },
+      { title: "Redefinir senha — MedVitta" },
+      { name: "description", content: "Crie uma nova senha para sua conta MedVitta." },
+      { property: "og:title", content: "Redefinir senha — MedVitta" },
+      { property: "og:description", content: "Crie uma nova senha para sua conta MedVitta." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

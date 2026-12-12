@@ -7,13 +7,13 @@ export const Route = createFileRoute("/consultar/$codigo")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Atendimento personalizado | Clicou Consulta" },
+      { title: "Atendimento personalizado | MedVitta" },
       {
         name: "description",
         content:
           "Preencha seus dados neste atendimento personalizado e receba seu atestado médico com acompanhamento direto do seu atendente.",
       },
-      { property: "og:title", content: "Atendimento personalizado | Clicou Consulta" },
+      { property: "og:title", content: "Atendimento personalizado | MedVitta" },
       {
         property: "og:description",
         content: "Formulário de atendimento personalizado para emissão do seu atestado médico.",

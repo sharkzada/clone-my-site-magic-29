@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+﻿import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Gift, PartyPopper, ShieldCheck, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/promo")({
   },
   head: () => ({
     meta: [
-      { title: "Resgate seu cupom — Clicou Consulta" },
+      { title: "Resgate seu cupom — MedVitta" },
       {
         name: "description",
         content: "Crie sua conta e resgate o desconto especial no próximo atendimento.",
@@ -87,7 +87,7 @@ function Promo() {
           <BrandLogo variante="icone" className="size-11" />
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-teal-800/70">
-              Clicou Consulta
+              MedVitta
             </p>
             <p className="text-sm font-semibold text-teal-950">Cupom especial</p>
           </div>
