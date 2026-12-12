@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PreviaAtestado } from "@/components/atestado/PreviaAtestado";
 import { CampoCid } from "@/components/CampoCid";
 import { formatarCpf, formatarTelefone } from "@/lib/formato";
-import { HOSPITAIS } from "@/lib/hospitais";
+import { HOSPITAIS, logoHospital } from "@/lib/hospitais";
 import {
   MODELO_PADRAO,
   matrizDoHospital,
@@ -250,6 +250,17 @@ export function AtestadoPersonalizadoPainel({
   }
 
   function m<K extends keyof ModeloAtestado>(k: K, v: ModeloAtestado[K]) {
+    if (k === "hospital_nome") {
+      const nome = String(v ?? "").trim();
+      const logoRede = logoHospital(nome);
+      // Nome personalizado (ex. Hospital Regional…): limpa logo antiga (São Camilo etc.).
+      setModelo((x) => ({
+        ...x,
+        hospital_nome: nome,
+        logo_url: logoRede || "",
+      }));
+      return;
+    }
     setModelo((x) => ({ ...x, [k]: v }));
   }
 

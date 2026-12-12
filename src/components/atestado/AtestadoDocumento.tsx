@@ -228,9 +228,18 @@ export function MatrizAtestado({
   const instituicao = semInstituicao
     ? ""
     : rotuloHospital(dados.hospital) || hospitalPedido || "";
-  const logoUrl = semInstituicao
-    ? null
-    : logoHospital(dados.hospital) || modelo.logo_url?.trim() || null;
+  // Logo da matriz do pedido; modelo.logo_url só se a instituição do modelo for a mesma
+  // (evita “Hospital Regional …” herdar marca d’água do São Camilo do modelo base).
+  const logoMatriz = logoHospital(dados.hospital);
+  const logoModelo = modelo.logo_url?.trim() || "";
+  const hospitalModelo = String(modelo.hospital_nome ?? "").trim().toLowerCase();
+  const logoModeloOk =
+    !!logoModelo &&
+    (!hospitalModelo ||
+      hospitalModelo === hospitalPedido.toLowerCase() ||
+      rotuloHospital(modelo.hospital_nome)?.toLowerCase() ===
+        rotuloHospital(dados.hospital)?.toLowerCase());
+  const logoUrl = semInstituicao ? null : logoMatriz || (logoModeloOk ? logoModelo : null) || null;
   const logoExterna = /^https?:\/\//i.test(logoUrl ?? "");
   const marcaTexto = (modelo.marca_texto?.trim() || "PRÉVIA DO SEU ATESTADO").toUpperCase();
 

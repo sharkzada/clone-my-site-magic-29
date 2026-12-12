@@ -42,19 +42,47 @@ export function matrizHospital(nome: string | null | undefined): MatrizHospital 
 }
 
 /**
- * Logo da instituição. Nome customizado (ex.: “Unimed Centro”) herda a logo
- * da rede quando o início do nome bate com uma matriz conhecida.
+ * Prefixos de rede que podem herdar logo em nome customizado
+ * (ex.: “Unimed Centro” → logo Unimed).
+ * Nunca usar “Hospital” — senão qualquer “Hospital Regional …” virava São Camilo.
+ */
+const PREFIXOS_LOGO_REDE = [
+  "unimed",
+  "amil",
+  "hapvida",
+  "bradesco",
+  "ubs",
+  "sus",
+  "upa",
+] as const;
+
+/**
+ * Logo da instituição.
+ * 1) Nome/rótulo exato da lista
+ * 2) Prefixo de rede conhecido (Unimed, Amil…)
+ * 3) São Camilo só se o texto citar “camilo”
  */
 export function logoHospital(nome: string | null | undefined) {
   const exata = matrizHospital(nome);
   if (exata) return exata.logo;
   if (!nome) return null;
   const alvo = nome.trim().toLowerCase();
-  const porRede = HOSPITAIS.find((h) => {
-    const chave = h.nome.split(" ")[0]!.toLowerCase();
-    return chave.length >= 3 && (alvo === chave || alvo.startsWith(`${chave} `));
-  });
-  return porRede?.logo ?? null;
+
+  for (const rede of PREFIXOS_LOGO_REDE) {
+    if (alvo === rede || alvo.startsWith(`${rede} `) || alvo.startsWith(`${rede}-`)) {
+      const h =
+        HOSPITAIS.find((x) => x.nome.toLowerCase() === rede) ??
+        HOSPITAIS.find((x) => x.nome.toLowerCase().startsWith(`${rede} `)) ??
+        HOSPITAIS.find((x) => x.rotulo.toLowerCase() === rede);
+      if (h) return h.logo;
+    }
+  }
+
+  if (/c[aá]milo/i.test(alvo)) {
+    return HOSPITAIS.find((h) => /camilo/i.test(h.nome))?.logo ?? null;
+  }
+
+  return null;
 }
 
 /** Nome impresso em “Consultório:”. Exato da lista; senão o texto digitado. */
