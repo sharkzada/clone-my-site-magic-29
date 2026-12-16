@@ -7,6 +7,7 @@ import { aplicarCupomPedido, descontoPercentualConta } from "@/lib/cupons.functi
 import { PreviaAtestado } from "@/components/atestado/PreviaAtestado";
 import type { DadosAtestado } from "@/components/atestado/AtestadoDocumento";
 import type { ModeloAtestado } from "@/lib/modelos";
+import { lerCorPapel } from "@/lib/cor-receita";
 
 type Pix = { qrCode: string | null; qrCodeText: string | null; valor: number };
 
@@ -151,6 +152,7 @@ export function AtestadoAcoes({
             (c["extras"] as string[]).some((e) => String(e).toLowerCase() === "assinatura_fisica")
               ? "fisica"
               : "digital",
+          corPapel: lerCorPapel(Array.isArray(c["extras"]) ? (c["extras"] as string[]) : null),
         },
         ...(r.modelo ? { modelo: r.modelo as unknown as ModeloAtestado } : {}),
       });

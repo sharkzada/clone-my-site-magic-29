@@ -327,6 +327,11 @@ async function prepararCaptura(alvo: HTMLElement) {
   };
 }
 
+function fundoDoPapel(alvo: HTMLElement): string {
+  const marcado = alvo.getAttribute("data-papel") ?? "";
+  return /^#[0-9a-fA-F]{6}$/.test(marcado) ? marcado : "#ffffff";
+}
+
 /** PNG do documento com o mesmo freeze de layout do PDF (evita rasura só no download). */
 export async function capturarDocumentoBlob(
   alvo: HTMLElement | null,
@@ -338,7 +343,7 @@ export async function capturarDocumentoBlob(
   try {
     return await toBlob(alvo, {
       cacheBust: false,
-      backgroundColor: "#ffffff",
+      backgroundColor: fundoDoPapel(alvo),
       skipAutoScale: true,
       pixelRatio,
       width: prep.w,
@@ -368,7 +373,7 @@ export async function baixarComoPdf(alvo: HTMLElement | null, nomeArquivo: strin
     const opts = {
       // Já embutimos as imgs em data URL — cacheBust quebrava a logo (CORS).
       cacheBust: false,
-      backgroundColor: "#ffffff",
+      backgroundColor: fundoDoPapel(alvo),
       skipAutoScale: true,
       pixelRatio: 2,
       width: w,

@@ -49,7 +49,9 @@ async function calcularValorServidor(
         chave: a.chave,
         preco: a.preco,
       }));
-  const extrasUnicos = [...new Set(extras.filter((e) => e !== "cid" && e !== "qr"))];
+  const extrasUnicos = [
+    ...new Set(extras.filter((e) => e !== "cid" && e !== "qr" && !/^papel:/i.test(e))),
+  ];
   const somaExtras = extrasUnicos.reduce(
     (acc, ch) => acc + (listaAdicionais.find((a) => a.chave === ch)?.preco ?? 0),
     0,

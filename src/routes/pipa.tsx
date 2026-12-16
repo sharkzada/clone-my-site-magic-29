@@ -137,6 +137,8 @@ import { CampoCid } from "@/components/CampoCid";
 import { CampoUf, CampoCidade } from "@/components/CampoBusca";
 import { CampoMedicoPorUf } from "@/components/CampoMedicoPorUf";
 import { CarimboAssinaturaFisica } from "@/components/atestado/CarimboAssinaturaFisica";
+import { AbasCorReceita } from "@/components/admin/AbasCorReceita";
+import { COR_BRANCA, comCorPapel, ehReceitaMedica, ehTagCorPapel, lerCorPapel } from "@/lib/cor-receita";
 import {
   abaHistoricoPorChave,
   ehAbaHistorico,
@@ -1428,6 +1430,7 @@ function Painel({
               textoCorpo: previa.texto_corpo ?? null,
               tituloDocumento: previa.problema ?? modeloPrevia?.titulo ?? null,
               tipoAssinatura: ehAssinaturaFisica(previa.extras) ? "fisica" : "digital",
+              corPapel: lerCorPapel(previa.extras),
               acompanhadoNome: lerAcompanhadoExtras(previa.extras).nome || null,
               acompanhadoCpf: lerAcompanhadoExtras(previa.extras).cpf || null,
             }}
@@ -2088,12 +2091,14 @@ function Editor({
   const [tipoAssinatura, setTipoAssinatura] = useState<TipoAssinatura>(() =>
     ehAssinaturaFisica(item.extras) ? "fisica" : "digital",
   );
+  const [corPapel, setCorPapel] = useState(() => lerCorPapel(item.extras) ?? COR_BRANCA);
   const [rodapeCarregado, setRodapeCarregado] = useState(false);
   const [msg, setMsg] = useState("");
   const tituloAtual = String(form["problema"] ?? tituloDoc);
   const acompanhamento = ehDocumentoAcompanhamento(tituloAtual);
   const escolar = /escolar/i.test(tituloAtual);
   const semCid = documentoSemCid(tituloAtual);
+  const ehReceita = ehReceitaMedica(tituloAtual);
 
   function trocarTipoDocumento(novoTitulo: string) {
     const anterior = tituloAtual;
@@ -2146,7 +2151,7 @@ function Editor({
     }
     // Tipo de assinatura: digital = Verônica fixa; física = médico por UF + carimbo.
     let extrasBase = (item.extras ?? []).filter(
-      (e) => String(e).trim().toLowerCase() !== EXTRA_ASSINATURA_FISICA,
+      (e) => String(e).trim().toLowerCase() !== EXTRA_ASSINATURA_FISICA && !ehTagCorPapel(e),
     );
     if (acompanhamento) {
       const acompNome = String(form["acompanhado_nome"] ?? "").trim();
@@ -2167,12 +2172,13 @@ function Editor({
         acompanhado_cpf: acompCpf ? formatarCpf(acompCpf) : "—",
       }).slice(0, 4000);
     }
+    const extrasAssinatura =
+      tipoAssinatura === "fisica" ? comExtraAssinaturaFisica(extrasBase) : extrasBase;
+    campos["extras"] = comCorPapel(extrasAssinatura, ehReceita ? corPapel : null);
     if (tipoAssinatura === "fisica") {
-      campos["extras"] = comExtraAssinaturaFisica(extrasBase);
       campos["assinatura_url"] = ASSINATURA_FISICA_URL;
       campos["mostrar_assinatura"] = true;
     } else {
-      campos["extras"] = extrasBase;
       campos["assinatura_url"] = "";
       campos["mostrar_assinatura"] = true;
       campos["medico_nome"] = MEDICO_PADRAO.medico_nome;
@@ -2340,6 +2346,9 @@ function Editor({
             const selectValor = matrizAtual?.nome ?? (hospitalAtual ? "__outro__" : "");
             return (
               <div key={campo.chave} className="space-y-2 sm:col-span-2">
+                {ehReceita ? (
+                  <AbasCorReceita valor={corPapel} onChange={setCorPapel} />
+                ) : null}
                 <label className="block text-xs font-semibold">
                   Instituição (lista / logo)
                   <select

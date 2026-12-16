@@ -4,6 +4,7 @@ import { meuAtestado } from "@/lib/clientes.functions";
 import { AtestadoDocumento, type DadosAtestado } from "@/components/atestado/AtestadoDocumento";
 import { AtestadoAcoes } from "./AtestadoContaItem";
 import type { ModeloAtestado } from "@/lib/modelos";
+import { lerCorPapel } from "@/lib/cor-receita";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -98,6 +99,7 @@ export function PedidoChatCard({
             (c["extras"] as string[]).some((e) => String(e).toLowerCase() === "assinatura_fisica")
               ? "fisica"
               : "digital",
+          corPapel: lerCorPapel(Array.isArray(c["extras"]) ? (c["extras"] as string[]) : null),
         },
         ...(r.modelo ? { modelo: r.modelo as unknown as ModeloAtestado } : {}),
       };

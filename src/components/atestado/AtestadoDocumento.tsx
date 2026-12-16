@@ -19,6 +19,7 @@ import {
 import { SeloIcpQualificada } from "@/components/documento/SeloIcpQualificada";
 import { textoLegalDocumento } from "@/lib/texto-legal-documento";
 import { ASSINATURA_FISICA_URL } from "@/lib/assinatura-fisica";
+import { normalizarHex } from "@/lib/cor-receita";
 import { CarimboAssinaturaFisica } from "./CarimboAssinaturaFisica";
 
 export type DadosAtestado = {
@@ -47,6 +48,8 @@ export type DadosAtestado = {
   tituloDocumento?: string | null;
   /** digital = selo ICP + QR; fisica = mesma matriz, carimbo abaixo do CID, sem QR. */
   tipoAssinatura?: "digital" | "fisica" | null;
+  /** Papel da receita (#RRGGBB). Branco ou vazio mantém a folha branca. */
+  corPapel?: string | null;
 };
 
 const MESES = [
@@ -287,10 +290,13 @@ export function MatrizAtestado({
   const linha = { margin: 0, padding: 0 } as const;
   // Física: carimbo só no documento validado (igual regra anterior).
   const mostrarCarimboFisico = fisica && !previa && validado;
+  const corPapel = normalizarHex(dados.corPapel);
+  const papelColorido = corPapel && corPapel !== "#FFFFFF" ? corPapel : null;
 
   return (
     <div
       className="atestado-documento relative w-full overflow-hidden bg-white text-black"
+      {...(papelColorido ? { "data-papel": papelColorido } : {})}
       style={{
         containerType: "inline-size",
         aspectRatio: "210 / 297",
@@ -299,6 +305,9 @@ export function MatrizAtestado({
         // Digital reserva ICP+QR; física precisa menos rodapé (sem QR).
         padding: fisica ? "5.5% 6.5% 14%" : "5.5% 6.5% 26%",
         color: "#000",
+        ...(papelColorido
+          ? { backgroundColor: papelColorido, ["--papel" as string]: papelColorido }
+          : {}),
       }}
     >
       {logoUrl && (

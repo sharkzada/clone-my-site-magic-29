@@ -294,10 +294,15 @@
   color: var(--muted-foreground) !important;
 }
 
-/* Documento médico continua papel branco (prévia/PDF). */
-.painel-noite .atestado-documento,
-.painel-noite .atestado-documento.bg-white {
+/* Documento médico continua papel branco (prévia/PDF), salvo receita com cor de matriz. */
+.painel-noite .atestado-documento:not([data-papel]),
+.painel-noite .atestado-documento.bg-white:not([data-papel]) {
   background-color: #fff !important;
+  color: #000 !important;
+  color-scheme: only light;
+}
+.painel-noite .atestado-documento[data-papel] {
+  background-color: var(--papel, #fff) !important;
   color: #000 !important;
   color-scheme: only light;
 }

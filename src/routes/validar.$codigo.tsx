@@ -6,6 +6,7 @@ import { formatarData, porExtenso } from "@/lib/atestado-tipos";
 import { formatarCpf } from "@/lib/formato";
 import { MODELO_PADRAO, type ModeloAtestado } from "@/lib/modelos";
 import { ehAssinaturaFisica } from "@/lib/assinatura-fisica";
+import { lerCorPapel } from "@/lib/cor-receita";
 import { AtestadoDocumento, type DadosAtestado } from "@/components/atestado/AtestadoDocumento";
 import { baixarComoPdf } from "@/lib/pdf";
 import {
@@ -175,6 +176,7 @@ function Validacao() {
     )
       ? "fisica"
       : "digital",
+    corPapel: lerCorPapel((dados as { extras?: string[] | null }).extras),
   };
 
   if (verDoc) {

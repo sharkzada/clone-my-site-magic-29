@@ -12,6 +12,7 @@ import {
   rotuloMatrizFisica,
   type TipoAssinatura,
 } from "./assinatura-fisica";
+import { comCorPapel, ehReceitaMedica, normalizarHex } from "./cor-receita";
 
 /** Paciente já conhecido no sistema (docs validados / conta). */
 export type PacienteEncontrado = {
@@ -252,6 +253,8 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
       pago?: boolean;
       /** digital = ICP; fisica = matriz manuscrita do Celso. */
       tipoAssinatura?: TipoAssinatura;
+      /** Cor do papel da receita (#RRGGBB). Ignorada nos outros documentos. */
+      corPapel?: string | null;
     }) => {
       const clienteId = String(input?.clienteId ?? "").trim() || null;
       if (!input.paciente?.nome?.trim()) throw new Error("Informe o nome do paciente.");
@@ -265,7 +268,8 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
       }
       const logo = String(input.modelo?.["logo_url"] ?? "");
       if (logo.length > 700_000) throw new Error("A logo é muito grande. Use uma imagem menor.");
-      return { ...input, clienteId, valor, pago, tipoAssinatura };
+      const corPapel = normalizarHex(input.corPapel);
+      return { ...input, clienteId, valor, pago, tipoAssinatura, corPapel };
     },
   )
   .handler(async ({ data, context }) => {
@@ -350,6 +354,7 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
     if (assinaturaFisica) extras.push(EXTRA_ASSINATURA_FISICA);
     if (acompanhadoNome) extras.push(`acompanhado:${acompanhadoNome}`.slice(0, 40));
     if (acompanhadoCpfDigitos) extras.push(`acomp_cpf:${acompanhadoCpfDigitos}`.slice(0, 40));
+    const extrasDoc = ehReceitaMedica(tituloDoc) ? comCorPapel(extras, data.corPapel) : extras;
     // Sem "já pago": entra em Pendentes/Solicitados pra equipe Validar (QR só libera depois).
     // Com "já pago": valida na hora (trigger auto_validar + campos abaixo) e o QR funciona.
     // Sem conta + já pago: ainda assim pode ir pendente se quiser revisão — aqui respeita pago.
@@ -383,7 +388,7 @@ export const enviarPersonalizado = createServerFn({ method: "POST" })
         problema: tituloDoc,
         texto_corpo: textoCorpo,
         sintomas: [],
-        extras,
+        extras: extrasDoc,
         pagamento_status: pago ? "pago" : "nao_iniciado",
         ...(pago
           ? {

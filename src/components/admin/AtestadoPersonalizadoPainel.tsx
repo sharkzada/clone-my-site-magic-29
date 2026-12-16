@@ -28,6 +28,8 @@ import {
   type TipoAssinatura,
 } from "@/lib/assinatura-fisica";
 import { CarimboAssinaturaFisica } from "@/components/atestado/CarimboAssinaturaFisica";
+import { AbasCorReceita } from "@/components/admin/AbasCorReceita";
+import { COR_BRANCA, ehReceitaMedica } from "@/lib/cor-receita";
 
 /** Sempre calendário/horário de Brasília — não o fuso da máquina. */
 const hoje = () => diaBrasilIso(new Date());
@@ -134,6 +136,7 @@ export function AtestadoPersonalizadoPainel({
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [cepMsg, setCepMsg] = useState("");
   const [tipoAssinatura, setTipoAssinatura] = useState<TipoAssinatura>("digital");
+  const [corPapel, setCorPapel] = useState(COR_BRANCA);
   const digitalAntesFisica = useRef<{
     assinatura_url: string;
     mostrar_assinatura: boolean;
@@ -144,6 +147,7 @@ export function AtestadoPersonalizadoPainel({
   );
   const ehAcompanhamento = /acompanh/i.test(modelo.titulo || tituloPrincipal);
   const semCid = documentoSemCid(modelo.titulo || tituloPrincipal);
+  const ehReceita = ehReceitaMedica(modelo.titulo) || ehReceitaMedica(tituloPrincipal);
   const [adicionais, setAdicionais] = useState<string[]>([]);
   const [novoAdicional, setNovoAdicional] = useState("");
   const inputLogo = useRef<HTMLInputElement>(null);
@@ -454,6 +458,7 @@ export function AtestadoPersonalizadoPainel({
           valor: valorNum,
           pago,
           tipoAssinatura,
+          corPapel: ehReceita ? corPapel : null,
         },
       });
       setCodigoCriado(r.codigo);
@@ -503,8 +508,9 @@ export function AtestadoPersonalizadoPainel({
       // Texto / anotações digitadas no formulário → prévia ao vivo.
       textoCorpo: modelo.texto_corpo || null,
       tipoAssinatura,
+      corPapel: ehReceita ? corPapel : null,
     }),
-    [p, modelo, codigoCriado, ehAcompanhamento, semCid, tipoAssinatura],
+    [p, modelo, codigoCriado, ehAcompanhamento, semCid, tipoAssinatura, ehReceita, corPapel],
   );
 
   const texto = (k: keyof ModeloAtestado, rotulo: string, area = false) => (
@@ -722,6 +728,11 @@ export function AtestadoPersonalizadoPainel({
 
         <section className="rounded-2xl bg-background p-5 shadow-sm">
           <p className="text-sm font-semibold">2. Modelo e textos (prévia ao lado)</p>
+          {ehReceita ? (
+            <div className="mt-3">
+              <AbasCorReceita valor={corPapel} onChange={setCorPapel} />
+            </div>
+          ) : null}
           <label className="mt-2 block">
             <span className="text-sm">Começar a partir de</span>
             <select value={baseId} onChange={(e) => escolherBase(e.target.value)} className={input}>
