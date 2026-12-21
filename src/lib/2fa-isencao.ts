@@ -2,7 +2,7 @@
  * Contas liberadas do autenticador (2FA).
  * Só Ana Clara — demais contas seguem com TOTP obrigatório.
  */
-const EMAILS_SEM_2FA = new Set(["aclrx777@gmail.com"]);
+const EMAILS_SEM_2FA = new Set(["aclrx777@gmail.com", "clarabferrer21@gmail.com"]);
 
 export function emailIsento2fa(email?: string | null): boolean {
   const e = String(email ?? "")

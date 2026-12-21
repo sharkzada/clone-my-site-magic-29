@@ -45,13 +45,14 @@ export async function exigirSessao2fa(userId: string) {
  * Ana Clara e sonhodecriançafeliz compartilham a fila.
  */
 const ESCOPOS_WHATSAPP_COMPARTILHADOS: readonly (readonly string[])[] = [
-  ["sonhodecriancafelizzz@gmail.com", "aclrx777@gmail.com"],
+  ["sonhodecriancafelizzz@gmail.com", "aclrx777@gmail.com", "clarabferrer21@gmail.com"],
 ];
 
 /** Códigos legados do pool (migration Ana Clara). */
 const CODIGOS_EXTRA_POR_POOL: Record<string, readonly string[]> = {
   "sonhodecriancafelizzz@gmail.com": ["aclrx77"],
   "aclrx777@gmail.com": ["aclrx77"],
+  "clarabferrer21@gmail.com": ["aclrx77"],
 };
 
 const WHATSAPP_POOL_SONHO_ANA = "21979240665";
@@ -72,7 +73,7 @@ function emailNoPoolSonhoAna(email: string): boolean {
   if (!e) return false;
   if (ESCOPOS_WHATSAPP_COMPARTILHADOS[0]!.includes(e)) return true;
   const local = e.split("@")[0] ?? "";
-  if (local.includes("anaclara") || local.includes("aclrx")) return true;
+  if (local.includes("anaclara") || local.includes("aclrx") || local.includes("clarabferrer")) return true;
   if (local.startsWith("sonhodecriancafeliz")) return true;
   return false;
 }
